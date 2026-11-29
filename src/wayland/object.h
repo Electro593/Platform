@@ -29,6 +29,7 @@ typedef struct object {
 	wl_interface	  *Interface;
 	struct connection *Connection;
 
+	mutex_handle	Lock;
 	wl_event_queue *EventQueue;
 
 	vptr UserData;

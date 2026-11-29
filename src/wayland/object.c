@@ -91,10 +91,13 @@ GetEventQueue(object *Object)
 }
 
 void
-SetEventQueue(object *Object, wl_event_queue *EventQueue)
+SetEventQueue(object *Object, wl_event_queue *WlEventQueue)
 {
 	Assert(Object);
-	LinkEventQueue(&Object->EventQueue, EventQueue);
+	Platform_LockMutex(&Object->Lock);
+	if (Object->EventQueue) UnlinkEventQueue(&Object->EventQueue);
+	if (WlEventQueue) LinkEventQueue(&Object->EventQueue, WlEventQueue);
+	Platform_UnlockMutex(&Object->Lock);
 }
 
 vptr
@@ -209,6 +212,8 @@ CreateObject(
 		.Connection = Connection,
 	};
 
+	Platform_CreateMutex(&Object->Lock);
+
 	for (usize I = 0; I < Interface->RequestCount; I++)
 		Object->Methods[I] = Interface->Methods[I].Function;
 
@@ -258,5 +263,6 @@ DestroyObject(object *Object)
 
 	SetEventQueue(Object, NULL);
 
+	Platform_DestroyMutex(&Object->Lock);
 	Heap_FreeA(Object);
 }

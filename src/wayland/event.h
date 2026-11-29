@@ -7,14 +7,11 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "shared.h"
-#include "platform/shared.h"
 #include "wayland/protocol/wire.h"
 
 struct wl_event_queue {
-	mutex_handle Lock;
-
-	u32 ReferenceCount;
+	_Atomic u32 ReferenceCount;
 };
 
 void LinkEventQueue(wl_event_queue **Reference, wl_event_queue *WlEventQueue);
+void UnlinkEventQueue(wl_event_queue **Reference);
