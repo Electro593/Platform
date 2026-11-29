@@ -114,9 +114,6 @@ typedef u32	 c32;
 } while(0)
 
 #ifdef _DEBUG
-static inline void Platform_Assert(c08 *File, u32 Line, c08 *Expression, c08 *Message);
-static inline void Intrin_DebugBreak(void);
-static inline void Intrin_Nop(void);
 #define Assert(Expression, ...)                                               \
     (void)((Expression) || (                                                  \
 		Platform_Assert(__FILE__, __LINE__, #Expression, "" __VA_ARGS__),     \
@@ -185,12 +182,6 @@ typedef struct type {
 	type_id ID;
 	u16		Size;
 } type;
-
-global type TYPE_NONE = { TYPEID_NONE, 0 };
-#define ENUM(Name, Type) \
-    global type TYPE_##Name = {TYPEID_##Name, sizeof(Type)};
-TYPES
-#undef ENUM
 
 // TODO fix this whole mess up
 inline internal type

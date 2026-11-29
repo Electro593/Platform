@@ -9,70 +9,57 @@
 
 #pragma once
 
-#include <util/string.h>
-#include <util/set.h>
+#include "util/string.h"
 
-typedef s32	   wayland_int;
-typedef u32	   wayland_uint;
-typedef u32	   wayland_fixed;
-typedef s32	   wayland_fd;
-typedef string wayland_string;
+typedef s32	   wl_int;
+typedef u32	   wl_uint;
+typedef u32	   wl_fixed;
+typedef s32	   wl_file;
+typedef string wl_string;
+typedef vptr   wl_object;
 
-typedef struct wayland_array {
+typedef struct wl_array {
 	u32	 Size;
 	u32 *Data;
-} wayland_array;
+} wl_array;
 
-typedef struct wayland_object wayland_object;
-
-typedef struct wayland_prototype_method {
+typedef struct wl_interface_method {
+	c08 *Name;
 	u16	 Since;
 	u16	 Until;
+	vptr Function;
 	c08 *Format;
 
-	struct wayland_prototype **Prototypes;
-} wayland_prototype_method;
+	struct wl_interface **Constructors;
+} wl_interface_method;
 
-typedef struct wayland_prototype {
+typedef struct wl_interface {
 	c08 *Name;
-	u16	 MaxVersion;
-	b08	 Frozen;
+	u32	 MaxVersion;
 	b08	 Deprecated;
+	u16	 RequestCount;
+	u16	 EventCount;
 
-	u16 RequestCount;
-	u16 EventCount;
+	wl_interface_method *Methods;
+} wl_interface;
 
-	wayland_prototype_method *Requests;
-	wayland_prototype_method *Events;
-} wayland_prototype;
+typedef struct wl_event_queue wl_event_queue;
 
-typedef struct wayland_event_queue {
-	array_deque	 Deque;
-	mutex_handle Lock;
-	usize		 RefCount;
-} wayland_event_queue;
+wl_fixed WlFixed(u32 Whole, u08 Fraction);
+r32		 WlFixedToR32(wl_fixed WlFixed);
+wl_fixed WlFixedFromR32(r32 Value);
 
-typedef struct wayland_object_header {
-	u32 Id;
-	u16 Version;
-	u16 Size;
+wl_string WlString(c08 *Text);
+b08		  WlStringIsNull(wl_string WlString);
+b08		  WlStringIsEmpty(wl_string WlString);
+string	  WlStringToString(wl_string WlString);
+wl_string WlStringFromString(string String);
 
-	wayland_prototype *Prototype;
+wl_array WlArray(u32 Size, vptr Data);
+b08		 WlArrayIsEmpty(wl_array WlArray);
 
-	mutex_handle Lock;
+wl_event_queue *WlObjectEventQueue(wl_object *WlObject);
+void WlObjectSetEventQueue(wl_object *WlObject, wl_event_queue *WlEventQueue);
 
-	vptr UserData;
-
-	wayland_event_queue *LinkedEventQueue;
-	wayland_event_queue	InternalEventQueue;
-} wayland_object_header;
-
-typedef struct wayland_message {
-	u32 MessageSize;
-	u32 ControlSize;
-
-	u32			*MessageData;
-	sys_cmsghdr *ControlData;
-} wayland_message;
-
-void Wayland_HandleRequest(wayland_object *This, u16 Opcode, ...);
+vptr WlObjectUserData(wl_object *WlObject);
+void WlObjectSetUserData(wl_object *WlObject, vptr UserData);

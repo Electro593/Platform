@@ -12,10 +12,10 @@
 #include "wire.h"
 #include "wli.h"
 
-#define WL_DISPLAY                                                 \
-	((WlDisplay, wl_display, 1),                                   \
-		R((Sync), N(WL_CALLBACK)),                                 \
-		R((GetRegistry), N(WL_REGISTRY)),                          \
+#define WL_DISPLAY                                              \
+	((WlDisplay, wl_display, 1),                                \
+		R((Sync), N(WL_CALLBACK)),                              \
+		R((GetRegistry), N(WL_REGISTRY)),                       \
 		E((Error), O(Object, WLI_OBJECT), U(Code), S(Message)), \
 		E((DeleteId), U(Id)))
 
@@ -28,7 +28,7 @@ typedef enum wl_display_error : u32 {
 
 #define WL_REGISTRY                                     \
 	((WlRegistry, wl_registry, 1),                      \
-		R((Bind), U(Name), N()),                        \
+		R((Bind), U(Name), N(WLI_OBJECT)),              \
 		E((Global), U(Name), S(Interface), U(Version)), \
 		E((GlobalRemove), U(Name)))
 

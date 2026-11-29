@@ -15,7 +15,7 @@
 #define WLI_MAX_ARGS	32
 
 #define WLI_THIS
-#define WLI_OBJECT ((WlObject, wayland_object, 0, 1))
+#define WLI_OBJECT ((, wl_object))
 
 // Helpers
 
@@ -394,18 +394,6 @@
 #define WLI_ARG_IS_CTOR(Arg)	 WLI_ARG_DISPATCH(_WLI_ARG_IS_CTOR_, Arg)
 #define WLI_ARG_IS_NOT_CTOR(Arg) WLI_NOT(WLI_ARG_IS_CTOR(Arg))
 
-#define _WLI_ARG_FORMAT_NULLABLE(...) WLI_WHEN(WLI_AT(3, __VA_ARGS__))("?")
-#define _WLI_ARG_FORMAT_I(...)		  "i"
-#define _WLI_ARG_FORMAT_U(...)		  "u"
-#define _WLI_ARG_FORMAT_R(...)		  "r"
-#define _WLI_ARG_FORMAT_F(...)		  "f"
-#define _WLI_ARG_FORMAT_S(...)		  "s" _WLI_ARG_FORMAT_NULLABLE(__VA_ARGS__)
-#define _WLI_ARG_FORMAT_A(...)		  "a"
-#define _WLI_ARG_FORMAT_N(...)		  "n"
-#define _WLI_ARG_FORMAT_O(...)		  "o" _WLI_ARG_FORMAT_NULLABLE(__VA_ARGS__)
-#define _WLI_ARG_FORMAT_D(...)		  "d" _WLI_ARG_FORMAT_NULLABLE(__VA_ARGS__)
-#define WLI_ARG_FORMAT(Arg)			  WLI_ARG_DISPATCH(_WLI_ARG_FORMAT_, Arg)
-
 #define _WLI_ARG_INTERFACE_I(...)
 #define _WLI_ARG_INTERFACE_U(...)
 #define _WLI_ARG_INTERFACE_R(...)
@@ -423,6 +411,17 @@
 #define WLI_ARG_INTERFACE(Interface, Arg)                 \
 	WLI_ARG_DISPATCH(_WLI_ARG_INTERFACE_, Arg, Interface)
 
+#define _WLI_ARG_NULLABLE_I(...) 0
+#define _WLI_ARG_NULLABLE_U(...) 0
+#define _WLI_ARG_NULLABLE_R(...) 0
+#define _WLI_ARG_NULLABLE_F(...) 0
+#define _WLI_ARG_NULLABLE_S(...) WLI_ELSE(WLI_AT(3, __VA_ARGS__))(0)
+#define _WLI_ARG_NULLABLE_A(...) 0
+#define _WLI_ARG_NULLABLE_N(...) 0
+#define _WLI_ARG_NULLABLE_O(...) WLI_ELSE(WLI_AT(3, __VA_ARGS__))(0)
+#define _WLI_ARG_NULLABLE_D(...) WLI_ELSE(WLI_AT(3, __VA_ARGS__))(0)
+#define WLI_ARG_NULLABLE(Arg)	 WLI_ARG_DISPATCH(_WLI_ARG_NULLABLE_, Arg)
+
 #define _WLI_ARG_NAME_I(Interface, ...) WLI_HEAD(__VA_ARGS__)
 #define _WLI_ARG_NAME_U(Interface, ...) WLI_HEAD(__VA_ARGS__)
 #define _WLI_ARG_NAME_R(Interface, ...) WLI_HEAD(__VA_ARGS__)
@@ -431,21 +430,23 @@
 #define _WLI_ARG_NAME_A(Interface, ...) WLI_HEAD(__VA_ARGS__)
 #define _WLI_ARG_NAME_N(Interface, ...)                                      \
 	WLI_ELSE(WLI_UNLESS(WLI_IS_SINGLE(__VA_ARGS__))(WLI_HEAD(__VA_ARGS__)))( \
-		WLI_NAME(_WLI_ARG_INTERFACE_N(Interface, __VA_ARGS__))               \
+		WLI_ELSE(WLI_NAME(_WLI_ARG_INTERFACE_N(Interface, __VA_ARGS__)))(    \
+			WlObject                                                         \
+		)                                                                    \
 	)
 #define _WLI_ARG_NAME_O(Interface, ...) WLI_HEAD(__VA_ARGS__)
 #define _WLI_ARG_NAME_D(Interface, ...) WLI_HEAD(__VA_ARGS__)
 #define WLI_ARG_NAME(Interface, Arg)                 \
 	WLI_ARG_DISPATCH(_WLI_ARG_NAME_, Arg, Interface)
 
-#define _WLI_ARG_TYPE_I(Interface, ...)                                      \
-	WLI_IF(WLI_AT(1, __VA_ARGS__))(enum WLI_AT(1, __VA_ARGS__), wayland_int)
-#define _WLI_ARG_TYPE_U(Interface, ...)                                       \
-	WLI_IF(WLI_AT(1, __VA_ARGS__))(enum WLI_AT(1, __VA_ARGS__), wayland_uint)
-#define _WLI_ARG_TYPE_R(...) wayland_fixed
-#define _WLI_ARG_TYPE_F(...) wayland_fd
-#define _WLI_ARG_TYPE_S(...) wayland_string
-#define _WLI_ARG_TYPE_A(...) wayland_array
+#define _WLI_ARG_TYPE_I(Interface, ...)                                 \
+	WLI_IF(WLI_AT(1, __VA_ARGS__))(enum WLI_AT(1, __VA_ARGS__), wl_int)
+#define _WLI_ARG_TYPE_U(Interface, ...)                                  \
+	WLI_IF(WLI_AT(1, __VA_ARGS__))(enum WLI_AT(1, __VA_ARGS__), wl_uint)
+#define _WLI_ARG_TYPE_R(...) wl_fixed
+#define _WLI_ARG_TYPE_F(...) wl_file
+#define _WLI_ARG_TYPE_S(...) wl_string
+#define _WLI_ARG_TYPE_A(...) wl_array
 #define _WLI_ARG_TYPE_N(...) WLI_TYPE(_WLI_ARG_INTERFACE_N(__VA_ARGS__))
 #define _WLI_ARG_TYPE_O(...) WLI_TYPE(_WLI_ARG_INTERFACE_O(__VA_ARGS__))
 #define _WLI_ARG_TYPE_D(...) WLI_TYPE(_WLI_ARG_INTERFACE_D(__VA_ARGS__))
@@ -475,10 +476,9 @@
 #define WLI_NAME(Interface)		   WLI_GET_UPPER(Interface)
 #define WLI_TYPE_NAME(Interface)   WLI_GET_LOWER(Interface)
 #define WLI_TYPE(Interface)		   struct WLI_TYPE_NAME(Interface) *
-#define WLI_PROTO(Interface)	   WLI_CAT(WLI_GET_UPPER(Interface), Prototype)
+#define WLI_INTERFACE(_Interface)  WLI_CAT(WLI_GET_UPPER(_Interface), Interface)
 #define WLI_STR_NAME(Interface)	   WLI_STR(WLI_GET_LOWER(Interface))
-#define WLI_MAX_VERSION(Interface) WLI_ELSE(WLI_GET_VERSION(Interface))(1)
-#define WLI_FROZEN(Interface)	   WLI_EQ(0, WLI_GET_VERSION(Interface))
+#define WLI_MAX_VERSION(Interface) WLI_ELSE(WLI_GET_VERSION(Interface))(0)
 #define WLI_DEPRECATED(Interface)  WLI_ELSE(WLI_GET_DEP(Interface))(0)
 #define WLI_METHODS(Interface)	   WLI_GET_METHODS(Interface)
 #define WLI_REQUESTS(Interface)                                       \
@@ -486,6 +486,8 @@
 #define WLI_EVENTS(Interface)                                       \
 	WLI_FILTER_METHODS(WLI_METHOD_IS_EVENT, WLI_METHODS(Interface))
 
+#define WLI_FOREACH_METHOD(Interface, Mapper, Separator)                  \
+	WLI_MAP_METHODS(Interface, Mapper, Separator, WLI_METHODS(Interface))
 #define WLI_FOREACH_REQUEST(Interface, Mapper, Separator)                  \
 	WLI_MAP_METHODS(Interface, Mapper, Separator, WLI_REQUESTS(Interface))
 #define WLI_FOREACH_EVENT(Interface, Mapper, Separator)                  \
@@ -502,6 +504,8 @@
 	WLI_FILTER_ARGS(WLI_ARG_IS_CTOR, WLI_METHOD_ARGS(Method))
 #define WLI_METHOD_NON_CTORS(Method)                              \
 	WLI_FILTER_ARGS(WLI_ARG_IS_NOT_CTOR, WLI_METHOD_ARGS(Method))
+#define WLI_METHOD_HAS_CTORS(Method)              \
+	WLI_NEQ(0, WLI_LEN(WLI_METHOD_CTORS(Method)))
 #define WLI_METHOD_IS_SINGLE_CTOR_REQUEST(Method) \
 	WLI_AND(WLI_METHOD_IS_REQUEST(Method))(       \
 		WLI_IS_SINGLE(WLI_METHOD_CTORS(Method))   \
@@ -509,31 +513,26 @@
 
 #define WLI_FOREACH_ARG(Interface, Method, Mapper, Separator) \
 	WLI_MAP_ARGS(Interface, Method, Mapper, Separator, WLI_METHOD_ARGS(Method))
+#define WLI_FOREACH_CTOR(Interface, Method, Mapper, Separator) \
+	WLI_MAP_ARGS(Interface, Method, Mapper, Separator, WLI_METHOD_CTORS(Method))
+
+#define WLI_ARG_IS_ANON_CTOR(Interface, Arg)                  \
+	WLI_IS_EMPTY(WLI_NAME(WLI_ARG_INTERFACE(Interface, Arg)))
 
 // Generators
 
-#define WLI_METHOD_FORMAT_ARG(Interface, Method, Arg) WLI_ARG_FORMAT(Arg)
-
-#define WLI_METHOD_FORMAT(Interface, Method)                             \
-	WLI_FOREACH_ARG(Interface, Method, WLI_METHOD_FORMAT_ARG, WLI_SPACE)
-
-#define WLI_EVENT_FUNCTION_POINTER_PARAM(Interface, Method, Arg) \
-	WLI_ARG_TYPE(Interface, Arg) WLI_ARG_NAME(Interface, Arg)
-
-#define WLI_EVENT_FUNCTION_POINTER(Interface, Method) \
-	void (*WLI_METHOD_NAME(Method))(WLI_FOREACH_ARG(  \
-		Interface,                                    \
-		Method,                                       \
-		WLI_EVENT_FUNCTION_POINTER_PARAM,             \
-		WLI_COMMA                                     \
-	))
+#define WLI_ANON_CTOR_NAME(_Interface, Arg)                \
+	WLI_IF(WLI_ARG_INTERFACE(_Interface, Arg))(            \
+		WLI_CAT(WLI_ARG_NAME(_Interface, Arg), Interface), \
+		WlInterface                                        \
+	)
 
 #define WLI_REQUEST_NAME(Interface, Method)               \
 	WLI_CAT(WLI_NAME(Interface), WLI_METHOD_NAME(Method))
 
 #define WLI_REQUEST_HANDLER_CALL(Interface, Method, Index, ArgMapper)          \
-	Wayland_HandleRequest(                                                     \
-		(struct wayland_object *)                                           \
+	G_Wayland->HandleRequest(                                                  \
+		(struct wl_object *)                                                   \
 			ArgMapper(Interface, Method, WLI_HEAD(WLI_METHOD_ARGS(Method))),   \
 		Index WLI_WHEN(WLI_IS_LIST(WLI_METHOD_ARGS(Method)))(, ) WLI_MAP_ARGS( \
 			Interface,                                                         \
@@ -544,20 +543,42 @@
 		)                                                                      \
 	)
 
-#define WLI_SINGLE_CTOR_REQUEST_HEADER_PARAM(Interface, Method, Arg) \
+#define WLI_EVENT_HEADER_PARAM(Interface, Method, Arg)        \
 	WLI_ARG_TYPE(Interface, Arg) WLI_ARG_NAME(Interface, Arg)
 
-#define WLI_SINGLE_CTOR_REQUEST_BODY_PARAM(Interface, Method, Arg) \
-	WLI_WHEN(WLI_ARG_IS_CTOR(Arg))(&) WLI_ARG_NAME(Interface, Arg)
+#define WLI_EVENT_TYPE(Interface, Method)                                     \
+	void (*WLI_METHOD_NAME(Method))(                                          \
+		WLI_FOREACH_ARG(Interface, Method, WLI_EVENT_HEADER_PARAM, WLI_COMMA) \
+	)
 
-#define WLI_SINGLE_CTOR_REQUEST_HEADER(Interface, Method, Index, Ctor) \
-	WLI_ARG_TYPE(Interface, Ctor)                                      \
-	WLI_REQUEST_NAME(Interface, Method)(WLI_MAP_ARGS(                  \
-		Interface,                                                     \
-		Method,                                                        \
-		WLI_SINGLE_CTOR_REQUEST_HEADER_PARAM,                          \
-		WLI_COMMA,                                                     \
-		WLI_METHOD_NON_CTORS(Method)                                   \
+#define WLI_SINGLE_CTOR_REQUEST_HEADER_PARAM(Interface, Method, Arg) \
+	WLI_WHEN(WLI_ARG_IS_ANON_CTOR(Interface, Arg))(                  \
+		wl_interface * WLI_ANON_CTOR_NAME(Interface, Arg),           \
+	) WLI_ARG_TYPE(Interface, Arg) WLI_ARG_NAME(Interface, Arg)
+
+#define WLI_SINGLE_CTOR_REQUEST_BODY_PARAM(_Interface, Method, Arg)  \
+	WLI_WHEN(WLI_ARG_IS_ANON_CTOR(Interface, Arg))(                  \
+		WLI_ANON_CTOR_NAME(Interface, Arg),                          \
+	) WLI_WHEN(WLI_ARG_IS_CTOR(Arg))(&) WLI_ARG_NAME(Interface, Arg)
+
+#define WLI_SINGLE_CTOR_REQUEST_TYPE(Interface, Method, Ctor) \
+	WLI_ARG_TYPE(Interface, Ctor)                             \
+	(*WLI_METHOD_NAME(Method))(WLI_MAP_ARGS(                  \
+		Interface,                                            \
+		Method,                                               \
+		WLI_SINGLE_CTOR_REQUEST_HEADER_PARAM,                 \
+		WLI_COMMA,                                            \
+		WLI_METHOD_NON_CTORS(Method)                          \
+	))
+
+#define WLI_SINGLE_CTOR_REQUEST_HEADER(Interface, Method, Ctor) \
+	WLI_ARG_TYPE(Interface, Ctor)                               \
+	WLI_REQUEST_NAME(Interface, Method)(WLI_MAP_ARGS(           \
+		Interface,                                              \
+		Method,                                                 \
+		WLI_SINGLE_CTOR_REQUEST_HEADER_PARAM,                   \
+		WLI_COMMA,                                              \
+		WLI_METHOD_NON_CTORS(Method)                            \
 	))
 
 #define WLI_SINGLE_CTOR_REQUEST_BODY(Interface, Method, Index, Ctor) \
@@ -572,19 +593,31 @@
 		return WLI_ARG_NAME(Interface, Ctor);                        \
 	}
 
-#define WLI_MULTI_CTOR_REQUEST_HEADER_PARAM(Interface, Method, Arg) \
-	WLI_ARG_TYPE(Interface, Arg)                                    \
-	WLI_WHEN(WLI_ARG_IS_CTOR(Arg))(*) WLI_ARG_NAME(Interface, Arg)
+#define WLI_MULTI_CTOR_REQUEST_HEADER_PARAM(Interface, Method, Arg)  \
+	WLI_WHEN(WLI_ARG_IS_ANON_CTOR(Interface, Arg))(                  \
+		wl_interface * WLI_ANON_CTOR_NAME(Interface, Arg),           \
+	) WLI_ARG_TYPE(Interface, Arg) WLI_WHEN(WLI_ARG_IS_CTOR(Arg))(*) \
+		WLI_ARG_NAME(Interface, Arg)
 
 #define WLI_MULTI_CTOR_REQUEST_BODY_PARAM(Interface, Method, Arg) \
-	WLI_ARG_NAME(Interface, Arg)
+	WLI_WHEN(WLI_ARG_IS_ANON_CTOR(Interface, Arg))(               \
+		WLI_ANON_CTOR_NAME(Interface, Arg),                       \
+	) WLI_ARG_NAME(Interface, Arg)
 
-#define WLI_MULTI_CTOR_REQUEST_HEADER(Interface, Method, Index) \
-	void WLI_REQUEST_NAME(Interface, Method)(WLI_FOREACH_ARG(   \
-		Interface,                                              \
-		Method,                                                 \
-		WLI_MULTI_CTOR_REQUEST_HEADER_PARAM,                    \
-		WLI_COMMA                                               \
+#define WLI_MULTI_CTOR_REQUEST_TYPE(Interface, Method) \
+	void (*WLI_METHOD_NAME(Method))(WLI_FOREACH_ARG(   \
+		Interface,                                     \
+		Method,                                        \
+		WLI_MULTI_CTOR_REQUEST_HEADER_PARAM,           \
+		WLI_COMMA                                      \
+	))
+
+#define WLI_MULTI_CTOR_REQUEST_HEADER(Interface, Method)      \
+	void WLI_REQUEST_NAME(Interface, Method)(WLI_FOREACH_ARG( \
+		Interface,                                            \
+		Method,                                               \
+		WLI_MULTI_CTOR_REQUEST_HEADER_PARAM,                  \
+		WLI_COMMA                                             \
 	))
 
 #define WLI_MULTI_CTOR_REQUEST_BODY(Interface, Method, Index) \
@@ -597,95 +630,106 @@
 		);                                                    \
 	}
 
-#define WLI_ARG_PROTO_PTR(Interface, Method, Arg) \
-	&WLI_PROTO(WLI_ARG_INTERFACE(Interface, Arg))
+#define WLI_REQUEST_TYPE(Interface, Method)            \
+	WLI_IF(WLI_METHOD_IS_SINGLE_CTOR_REQUEST(Method))( \
+		WLI_SINGLE_CTOR_REQUEST_TYPE(                  \
+			Interface,                                 \
+			Method,                                    \
+			WLI_METHOD_CTORS(Method)                   \
+		),                                             \
+		WLI_MULTI_CTOR_REQUEST_TYPE(Interface, Method) \
+	)
 
-#define WLI_METHOD_PROTO_LITERAL(Interface, Method, Index)  \
-	((wayland_prototype_method){                            \
-		.Since		= WLI_METHOD_SINCE(Method),             \
-		.Until		= WLI_METHOD_UNTIL(Interface, Method),  \
-		.Format		= WLI_METHOD_FORMAT(Interface, Method), \
-		.Prototypes = WLI_IF(WLI_METHOD_CTORS(Method))(     \
-			((wayland_prototype *[]){ WLI_MAP_ARGS(         \
-				Interface,                                  \
-				Method,                                     \
-				WLI_ARG_PROTO_PTR,                          \
-				WLI_COMMA,                                  \
-				WLI_METHOD_CTORS(Method)                    \
-			) }),                                           \
-			NULL                                            \
-		),                                                  \
-	})
+#define WLI_CTOR_LITERAL(Interface, Method, Arg)                              \
+	WLI_IF(WLI_ARG_INTERFACE(Arg))(&WLI_INTERFACE(WLI_ARG_INTERFACE(Arg)), 0)
 
-#define WLI_PROTO_LITERAL(Interface)                                       \
-	((wayland_prototype){                                                  \
-		.Name		  = WLI_STR_NAME(Interface),                           \
-		.MaxVersion	  = WLI_MAX_VERSION(Interface),                        \
-		.Frozen		  = WLI_FROZEN(Interface),                             \
-		.Deprecated	  = WLI_DEPRECATED(Interface),                         \
-		.RequestCount = WLI_LEN(WLI_REQUESTS(Interface)),                  \
-		.EventCount	  = WLI_LEN(WLI_EVENTS(Interface)),                    \
-		.Requests	  = (wayland_prototype_method[]){ WLI_FOREACH_REQUEST( \
-			Interface,                                                     \
-			WLI_METHOD_PROTO_LITERAL,                                      \
-			WLI_COMMA                                                      \
-		) },                                                               \
-		.Events		  = (wayland_prototype_method[]){ WLI_FOREACH_EVENT(   \
-			Interface,                                                     \
-			WLI_METHOD_PROTO_LITERAL,                                      \
-			WLI_COMMA                                                      \
-		) },                                                               \
-	})
+#define WLI_FORMAT_ARG(Interface, Method, Arg)                      \
+	WLI_STR(WLI_ARG_KIND(Arg)) WLI_WHEN(WLI_ARG_NULLABLE(Arg))("?")
+
+#define WLI_METHOD_LITERAL(Interface, Method, Index)                           \
+	(const wl_interface_method)                                                \
+	{                                                                          \
+		.Name  = CLString(WLI_STR(WLI_METHOD_NAME(Method))),                   \
+		.Since = WLI_METHOD_SINCE(Method),                                     \
+		.Until = WLI_METHOD_UNTIL(Interface, Method),                          \
+		.Function =                                                            \
+			WLI_IF(WLI_METHOD_IS_REQUEST(Method))(WLI_METHOD_NAME(Method), 0), \
+		.Format =                                                              \
+			WLI_FOREACH_ARG(Interface, Method, WLI_FORMAT_ARG, WLI_SPACE),     \
+		.Constructors = WLI_IF(WLI_METHOD_HAS_CTORS(Method))(                  \
+			(wl_interface * const * const){ WLI_FOREACH_CTOR(                  \
+				Interface,                                                     \
+				Method,                                                        \
+				WLI_CTOR_LITERAL,                                              \
+				WLI_COMMA                                                      \
+			) },                                                               \
+			0                                                                  \
+		),                                                                     \
+	}
+
+#define WLI_LITERAL(Interface)                                                \
+	(const wl_interface)                                                      \
+	{                                                                         \
+		.Name		  = CLString(WLI_STR_NAME(Interface)),                    \
+		.MaxVersion	  = WLI_MAX_VERSION(Interface),                           \
+		.Deprecated	  = WLI_DEPRECATED(Interface),                            \
+		.RequestCount = WLI_LEN(WLI_REQUESTS(Interface)),                     \
+		.EventCount	  = WLI_LEN(WLI_EVENTS(Interface)),                       \
+		.Methods	  = (wl_interface_method	  *const){                        \
+			WLI_FOREACH_REQUEST(Interface, WLI_METHOD_LITERAL, WLI_COMMA)     \
+				WLI_WHEN(WLI_REQUESTS(Interface))(                            \
+					,                                                         \
+				) WLI_FOREACH_EVENT(Interface, WLI_METHOD_LITERAL, WLI_COMMA) \
+		},                                                                    \
+	}
 
 // Declarators
 
-#define WLI_DECLARE_EVENT(Interface, Method, Index) \
-	WLI_EVENT_FUNCTION_POINTER(Interface, Method);
+#define WLI_DECLARE_STRUCT_METHOD(Interface, Method, Index) \
+	WLI_IF(WLI_METHOD_IS_REQUEST(Method))(                  \
+		WLI_REQUEST_TYPE(Interface, Method),                \
+		WLI_EVENT_TYPE(Interface, Method)                   \
+	);
 
-#define WLI_DECLARE_EVENTS(Interface)                          \
-	WLI_FOREACH_EVENT(Interface, WLI_DECLARE_EVENT, WLI_SPACE)
-
-#define WLI_DEFINE_STRUCT(Interface)            \
-	struct WLI_TYPE_NAME(Interface) {           \
-		struct wayland_object_header Header; \
-		WLI_DECLARE_EVENTS(Interface)           \
+#define WLI_DEFINE_STRUCT(Interface)                                         \
+	struct WLI_TYPE_NAME(Interface) {                                        \
+		WLI_FOREACH_REQUEST(Interface, WLI_DECLARE_STRUCT_METHOD, WLI_SPACE) \
+		WLI_FOREACH_EVENT(Interface, WLI_DECLARE_STRUCT_METHOD, WLI_SPACE)   \
 	};
 
-#define WLI_DECLARE_PROTOTYPE(Interface)                  \
-	extern struct wayland_prototype WLI_PROTO(Interface);
+#define WLI_DECLARE_INTERFACE(Interface)                \
+	extern const wl_interface WLI_INTERFACE(Interface);
 
-#define WLI_DEFINE_PROTOTYPE(Interface)             \
-	struct wayland_prototype WLI_PROTO(Interface) = \
-		WLI_PROTO_LITERAL(Interface);
+#define WLI_DEFINE_INTERFACE(Interface)                                   \
+	const wl_interface WLI_INTERFACE(Interface) = WLI_LITERAL(Interface);
 
-#define WLI_DECLARE_REQUEST(Interface, Method, Index)         \
-	WLI_IF(WLI_METHOD_IS_SINGLE_CTOR_REQUEST(Method))(        \
-		WLI_SINGLE_CTOR_REQUEST_HEADER(                       \
-			Interface,                                        \
-			Method,                                           \
-			Index,                                            \
-			WLI_METHOD_CTORS(Method)                          \
-		),                                                    \
-		WLI_MULTI_CTOR_REQUEST_HEADER(Interface, Method, Index) \
+#define WLI_DECLARE_REQUEST(Interface, Method, Index)    \
+	WLI_IF(WLI_METHOD_IS_SINGLE_CTOR_REQUEST(Method))(   \
+		WLI_SINGLE_CTOR_REQUEST_HEADER(                  \
+			Interface,                                   \
+			Method,                                      \
+			WLI_METHOD_CTORS(Method)                     \
+		),                                               \
+		WLI_MULTI_CTOR_REQUEST_HEADER(Interface, Method) \
 	);
 
 #define WLI_DEFINE_SINGLE_CTOR_REQUEST(Interface, Method, Index, Ctor) \
-	WLI_SINGLE_CTOR_REQUEST_HEADER(Interface, Method, Index, Ctor)     \
+	WLI_SINGLE_CTOR_REQUEST_HEADER(Interface, Method, Ctor)            \
 	WLI_SINGLE_CTOR_REQUEST_BODY(Interface, Method, Index, Ctor)
 
 #define WLI_DEFINE_MULTI_CTOR_REQUEST(Interface, Method, Index) \
-	WLI_MULTI_CTOR_REQUEST_HEADER(Interface, Method, Index)     \
+	WLI_MULTI_CTOR_REQUEST_HEADER(Interface, Method)            \
 	WLI_MULTI_CTOR_REQUEST_BODY(Interface, Method, Index)
 
-#define WLI_DEFINE_REQUEST(Interface, Method, Index)     \
-	WLI_IF(WLI_METHOD_IS_SINGLE_CTOR_REQUEST(Method))(   \
-		WLI_SINGLE_CTOR_REQUEST(                         \
-			Interface,                                   \
-			Method,                                      \
-			Index,                                       \
-			WLI_METHOD_CTORS(Method)                     \
-		),                                               \
-		WLI_MULTI_CTOR_REQUEST(Interface, Method, Index) \
+#define WLI_DEFINE_REQUEST(Interface, Method, Index)            \
+	WLI_IF(WLI_METHOD_IS_SINGLE_CTOR_REQUEST(Method))(          \
+		WLI_DEFINE_SINGLE_CTOR_REQUEST(                         \
+			Interface,                                          \
+			Method,                                             \
+			Index,                                              \
+			WLI_METHOD_CTORS(Method)                            \
+		),                                                      \
+		WLI_DEFINE_MULTI_CTOR_REQUEST(Interface, Method, Index) \
 	)
 
 #define WLI_DECLARE_REQUESTS(Interface)                            \
@@ -701,8 +745,8 @@
 
 #define WLI_DECLARE(Interface)       \
 	WLI_DEFINE_STRUCT(Interface)     \
-	WLI_DECLARE_PROTOTYPE(Interface) \
+	WLI_DECLARE_INTERFACE(Interface) \
 	WLI_DECLARE_REQUESTS(Interface)
 
 #define WLI_DEFINE(Interface)                                      \
-	WLI_DEFINE_PROTOTYPE(Interface) WLI_DEFINE_REQUESTS(Interface)
+	WLI_DEFINE_INTERFACE(Interface) WLI_DEFINE_REQUESTS(Interface)

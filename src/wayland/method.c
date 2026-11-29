@@ -12,8 +12,5 @@
 #include "object.h"
 
 wayland_method
-MakeRequestMethodV(wayland_object *Object, u16 Opcode, va_list Args)
-{
-	wayland_prototype		 *Prototype = ObjectPrototype(Object);
-	wayland_prototype_method *Method	= RequestPrototype(Object, Opcode);
-}
+FillMethodV(wayland_object *Object, u16 Opcode, va_list Args)
+{ }
