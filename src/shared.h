@@ -10,6 +10,10 @@
 #ifndef _SHARED_H
 #define _SHARED_H
 
+#ifdef __GNUC__
+#define exported [[gnu::visibility("default")]]
+#endif
+
 typedef signed char	  s08;
 typedef unsigned char u08;
 static_assert(sizeof(s08) == 1, "s08 must be 8-bit!");

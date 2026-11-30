@@ -80,15 +80,20 @@ ContinuationIndentWidth: 4
 Cpp11BracedListStyle: Block
 DerivePointerAlignment: false
 DisableFormat: false
-ForEachMacros: [
-  ARRAY_FOREACH,
-  ARRAY_FOREACH_PTR,
-  ARRAY_LIST_FOREACH,
-  ARRAY_DEQUE_FOREACH,
-  HASHMAP_FOREACH,
-  STRING_FOREACH
-]
-IncludeBlocks: Preserve
+ForEachMacros:
+  - ARRAY_FOREACH
+  - ARRAY_FOREACH_PTR
+  - ARRAY_LIST_FOREACH
+  - ARRAY_DEQUE_FOREACH
+  - HASHMAP_FOREACH
+  - STRING_FOREACH
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^".*"'
+    Priority: 1
+  - Regex: "^<.*>"
+    Priority: 2
+IncludeIsMainRegex: "$"
 IndentCaseBlocks: false
 IndentCaseLabels: true
 IndentGotoLabels: true
@@ -121,7 +126,7 @@ RemoveEmptyLinesInUnwrappedLines: true
 RemoveParentheses: ReturnStatement
 RemoveSemicolon: true
 SkipMacroDefinitionBody: false
-SortIncludes: Never
+SortIncludes: CaseSensitive
 SpaceAfterCStyleCast: true
 SpaceAfterLogicalNot: false
 SpaceAroundPointerQualifiers: Before
@@ -145,7 +150,12 @@ SpacesInParensOptions:
   InEmptyParentheses: false
   Other: false
 SpacesInSquareBrackets: false
-StatementAttributeLikeMacros: [global, persist, internal, external]
+StatementAttributeLikeMacros:
+  - exported
+  - global
+  - persist
+  - internal
+  - external
 StatementMacros: [E, Q, T]
 TabWidth: 4
 TypeNames: []
