@@ -7,6 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "../pch.h"
+#include "external-drm.h"
 
-WLI_DEFINE(WL_DRM)
+WLI_DEFINE_SOURCE(WL_DRM)

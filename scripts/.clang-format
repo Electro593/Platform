@@ -146,7 +146,7 @@ SpacesInParensOptions:
   Other: false
 SpacesInSquareBrackets: false
 StatementAttributeLikeMacros: [global, persist, internal, external]
-StatementMacros: []
+StatementMacros: [E, Q, T]
 TabWidth: 4
 TypeNames: []
 TypenameMacros: []

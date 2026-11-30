@@ -27,7 +27,7 @@ WlFixedFromR32(r32 Value)
 { return (wl_fixed) (Value * 256.0f); }
 
 wl_string
-WlString(c08 *Text)
+WlString(const c08 * restrict Text)
 {
 	if (!Text) return EString();
 	return CLEString(
@@ -65,17 +65,17 @@ WlArrayIsEmpty(wl_array WlArray)
 { return !WlArray.Size; }
 
 wl_event_queue *
-WlObjectEventQueue(wl_object *WlObject)
+WlObjectEventQueue(const wl_object * restrict WlObject)
 { return GetEventQueue(WlObjectToObject(WlObject)); }
 
 void
-WlObjectSetEventQueue(wl_object *WlObject, wl_event_queue *WlEventQueue)
+WlObjectSetEventQueue(wl_object * restrict WlObject, wl_event_queue * restrict WlEventQueue)
 { SetEventQueue(WlObjectToObject(WlObject), WlEventQueue); }
 
-vptr
-WlObjectUserData(wl_object *WlObject)
+void *
+WlObjectUserData(const wl_object * restrict WlObject)
 { return GetUserData(WlObjectToObject(WlObject)); }
 
 void
-WlObjectSetUserData(wl_object *WlObject, vptr UserData)
+WlObjectSetUserData(wl_object * restrict WlObject, void * restrict UserData)
 { SetUserData(WlObjectToObject(WlObject), UserData); }

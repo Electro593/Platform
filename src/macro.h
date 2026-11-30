@@ -7,9 +7,72 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-// CREDIT https://gitlab.inria.fr/gustedt/p99/-/blob/master/p99/p99_for.h
+#define MAC_COMMA(...) ,
+
+#define MAC_NONE(...)
+#define MAC_ALL(...) __VA_ARGS__
 
 #define MAC_EVAL(...) __VA_ARGS__
+
+#define _MAC_HEAD(Head, ...) Head
+#define MAC_HEAD(...)		 _MAC_HEAD(__VA_ARGS__, )
+#define MAC_REST(Head, ...)	 __VA_ARGS__
+
+#define _MAC_CAT2(A, ...) A##__VA_ARGS__
+#define MAC_CAT2(A, ...)  _MAC_CAT2(A, __VA_ARGS__)
+#define _MAC_STR(...)	  #__VA_ARGS__
+#define MAC_STR(...)	  _MAC_STR(__VA_ARGS__)
+
+#define _MAC_IFB_(Then, Else)  Else
+#define _MAC_IFB_0(Then, Else) Else
+#define _MAC_IFB_1(Then, Else) Then
+#define _MAC_IFB(Bit)		   _MAC_IFB_##Bit
+#define MAC_IFB(Bit)		   _MAC_IFB(Bit)
+
+// clang-format off
+#define _MAC_ARG16(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, ...) _16
+#define _MAC_LEN(...) _MAC_ARG16(__VA_ARGS__, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, )
+#define MAC_IS_LIST(...) _MAC_ARG16(__VA_ARGS__, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, )
+// clang-format on
+#define MAC_IF_LIST(...) MAC_IFB(MAC_IS_LIST(__VA_ARGS__))
+
+#define MAC_IS_EMPTY(...) _MAC_HEAD(__VA_OPT__(0, ) 1, )
+#define MAC_IF_EMPTY(...) MAC_IFB(MAC_IS_EMPTY(__VA_ARGS__))
+
+#define MAC_LEN(...) MAC_IF_EMPTY(__VA_ARGS__)(0, _MAC_LEN(, __VA_ARGS__))
+
+#define _MAC_MAP_0(C, M, S)
+#define _MAC_MAP_1(C, M, S, A)		M(C, A)
+#define _MAC_MAP_2(C, M, S, A, ...) M(C, A) S() _MAC_MAP_1(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_3(C, M, S, A, ...) M(C, A) S() _MAC_MAP_2(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_4(C, M, S, A, ...) M(C, A) S() _MAC_MAP_3(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_5(C, M, S, A, ...) M(C, A) S() _MAC_MAP_4(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_6(C, M, S, A, ...) M(C, A) S() _MAC_MAP_5(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_7(C, M, S, A, ...) M(C, A) S() _MAC_MAP_6(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_8(C, M, S, A, ...) M(C, A) S() _MAC_MAP_7(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_9(C, M, S, A, ...) M(C, A) S() _MAC_MAP_8(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_10(C, M, S, A, ...)             \
+	M(C, A) S() _MAC_MAP_9(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_11(C, M, S, A, ...)              \
+	M(C, A) S() _MAC_MAP_10(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_12(C, M, S, A, ...)              \
+	M(C, A) S() _MAC_MAP_11(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_13(C, M, S, A, ...)              \
+	M(C, A) S() _MAC_MAP_12(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_14(C, M, S, A, ...)              \
+	M(C, A) S() _MAC_MAP_13(C, M, S, __VA_ARGS__)
+#define _MAC_MAP_15(C, M, S, A, ...)              \
+	M(C, A) S() _MAC_MAP_14(C, M, S, __VA_ARGS__)
+#define MAC_MAP(Context, Mapper, Separator, ...) \
+	MAC_CAT2(_MAC_MAP_, MAC_LEN(__VA_ARGS__))(   \
+		Context,                                 \
+		Mapper,                                  \
+		Separator,                               \
+		__VA_ARGS__                              \
+	)
+
+// clang-format off
+// CREDIT https://gitlab.inria.fr/gustedt/p99/-/blob/master/p99/p99_for.h
 
 #define MAC_PACKAGE(...) (__VA_ARGS__)
 #define _MAC_UNPACKAGE_(...) __VA_ARGS__
@@ -159,3 +222,5 @@
 #define MAC_FOR_FUNC_VEC_DOT(NAME, ARG, ITER)  (B.ARG*A.ARG)
 #define MAC_FOR_FUNC_CLAMP(NAME, ARG, ITER)    Result.ARG = NAME##_Clamp(V.ARG, S, E)
 #define MAC_FOR_FUNC_LERP(NAME, ARG, ITER)     NAME##_Lerp(A.ARG, B.ARG, T)
+
+// clang-format on

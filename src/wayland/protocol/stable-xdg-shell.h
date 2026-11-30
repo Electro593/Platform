@@ -11,13 +11,13 @@
 
 #include "core.h"
 
-#define XDG_WM_BASE                                                 \
-	((XdgWmBase, xdg_wm_base, 7),                                   \
-		D((Destroy)),                                               \
-		R((CreatePositioner), N(XDG_POSITIONER)),                   \
-		R((GetXdgSurface), N(XDG_SURFACE), O(Surface, WL_SURFACE)), \
-		R((Pong), U(Serial)),                                       \
-		E((Ping), U(Serial)))
+#define XDG_WM_BASE(T, Q, E, C)                           \
+	T(XdgWmBase, xdg_wm_base, 7)                          \
+	Q(D(C, Destroy))                                      \
+	Q(O(C, CreatePositioner), N(XDG_POSITIONER))          \
+	Q(O(C, GetXdgSurface), N(XDG_SURFACE), O(WL_SURFACE)) \
+	Q(O(C, Pong), U(Serial))                              \
+	E(O(C, Ping), U(Serial))
 
 typedef enum xdg_wm_base_error : u32 {
 	XDG_WM_BASE_ERROR_ROLE					= 0,
@@ -29,19 +29,19 @@ typedef enum xdg_wm_base_error : u32 {
 	XDG_WM_BASE_ERROR_UNRESPONSIVE			= 6,
 } xdg_wm_base_error;
 
-#define XDG_POSITIONER                                                      \
-	((XdgPositioner, xdg_positioner, 7),                                    \
-		D((Destroy)),                                                       \
-		R((SetSize), I(Width), I(Height)),                                  \
-		R((SetAnchorRect), I(X), I(Y), I(Width), I(Height)),                \
-		R((SetAnchor), U(Anchor, xdg_positioner_anchor)),                   \
-		R((SetGravity), U(Gravity, xdg_positioner_gravity)),                \
-		R((SetConstraintAdjustment),                                        \
-			U(ConstraintAdjustment, xdg_positioner_constraint_adjustment)), \
-		R((SetOffset), I(X), I(Y)),                                         \
-		R((SetReactive, 3)),                                                \
-		R((SetParentSize, 3), I(ParentWidth), I(ParentHeight)),             \
-		R((SetParentConfigure, 3), U(Serial)))
+#define XDG_POSITIONER(T, Q, E, C)                                     \
+	T(XdgPositioner, xdg_positioner, 7)                                \
+	Q(D(C, Destroy))                                                   \
+	Q(O(C, SetSize), I(Width), I(Height))                              \
+	Q(O(C, SetAnchorRect), I(X), I(Y), I(Width), I(Height))            \
+	Q(O(C, SetAnchor), U(Anchor, xdg_positioner_anchor))               \
+	Q(O(C, SetGravity), U(Gravity, xdg_positioner_gravity))            \
+	Q(O(C, SetConstraintAdjustment),                                   \
+		U(ConstraintAdjustment, xdg_positioner_constraint_adjustment)) \
+	Q(O(C, SetOffset), I(X), I(Y))                                     \
+	Q(O(C, SetReactive, 3))                                            \
+	Q(O(C, SetParentSize, 3), I(ParentWidth), I(ParentHeight))         \
+	Q(O(C, SetParentConfigure, 3), U(Serial))
 
 typedef enum xdg_positioner_error : u32 {
 	XDG_POSITIONER_ERROR_INVALID_INPUT = 0
@@ -81,17 +81,14 @@ typedef enum xdg_positioner_constraint_adjustment : u32 {
 	XDG_POSITIONER_CONSTRAINT_ADJUSTMENT_RESIZE_Y = 32,
 } xdg_positioner_constraint_adjustment;
 
-#define XDG_SURFACE                                              \
-	((XdgSurface, xdg_surface, 7),                               \
-		D((Destroy)),                                            \
-		R((GetToplevel), N(XDG_TOPLEVEL)),                       \
-		R((GetPopup),                                            \
-			N(XDG_POPUP),                                        \
-			O(Parent, WLI_THIS, TRUE),                           \
-			O(Positioner, XDG_POSITIONER)),                      \
-		R((SetWindowGeometry), I(X), I(Y), I(Width), I(Height)), \
-		R((AckConfigure), U(Serial)),                            \
-		E((Configure), U(Serial)))
+#define XDG_SURFACE(T, Q, E, C)                                             \
+	T(XdgSurface, xdg_surface, 7)                                           \
+	Q(D(C, Destroy))                                                        \
+	Q(O(C, GetToplevel), N(XDG_TOPLEVEL))                                   \
+	Q(O(C, GetPopup), N(XDG_POPUP), O(, WLI_THIS, TRUE), O(XDG_POSITIONER)) \
+	Q(O(C, SetWindowGeometry), I(X), I(Y), I(Width), I(Height))             \
+	Q(O(C, AckConfigure), U(Serial))                                        \
+	E(O(C, Configure), U(Serial))
 
 typedef enum xdg_surface_error : u32 {
 	XDG_SURFACE_ERROR_NOT_CONSTRUCTED	  = 1,
@@ -102,29 +99,26 @@ typedef enum xdg_surface_error : u32 {
 	XDG_SURFACE_ERROR_DEFUNCT_ROLE_OBJECT = 6,
 } xdg_surface_error;
 
-#define XDG_TOPLEVEL                                                  \
-	((XdgToplevel, xdg_toplevel, 7),                                  \
-		D((Destroy)),                                                 \
-		R((SetParent), O(Parent, WLI_THIS, TRUE)),                    \
-		R((SetTitle), S(Title)),                                      \
-		R((SetAppId), S(AppId)),                                      \
-		R((ShowWindowMenu), O(Seat, WL_SEAT), U(Serial), I(X), I(Y)), \
-		R((Move), O(Seat, WL_SEAT), U(Serial)),                       \
-		R((Resize),                                                   \
-			O(Seat, WL_SEAT),                                         \
-			U(Serial),                                                \
-			U(Edges, xdg_toplevel_resize_edge)),                      \
-		R((SetMaxSize), I(Width), I(Height)),                         \
-		R((SetMinSize), I(Width), I(Height)),                         \
-		R((SetMaximized)),                                            \
-		R((UnsetMaximized)),                                          \
-		R((SetFullscreen), O(Output, WL_OUTPUT, TRUE)),               \
-		R((UnsetFullscreen)),                                         \
-		R((SetMinimized)),                                            \
-		E((Configure), I(Width), I(Height), A(States)),               \
-		E((Close)),                                                   \
-		E((ConfigureBounds, 4), I(Width), I(Height)),                 \
-		E((WmCapabilities, 5), A(Capabilities)))
+#define XDG_TOPLEVEL(T, Q, E, C)                                               \
+	T(XdgToplevel, xdg_toplevel, 7)                                            \
+	Q(D(C, Destroy))                                                           \
+	Q(O(C, SetParent), O(, WLI_THIS, TRUE))                                    \
+	Q(O(C, SetTitle), S(Title))                                                \
+	Q(O(C, SetAppId), S(AppId))                                                \
+	Q(O(C, ShowWindowMenu), O(WL_SEAT), U(Serial), I(X), I(Y))                 \
+	Q(O(C, Move), O(WL_SEAT), U(Serial))                                       \
+	Q(O(C, Resize), O(WL_SEAT), U(Serial), U(Edges, xdg_toplevel_resize_edge)) \
+	Q(O(C, SetMaxSize), I(Width), I(Height))                                   \
+	Q(O(C, SetMinSize), I(Width), I(Height))                                   \
+	Q(O(C, SetMaximized))                                                      \
+	Q(O(C, UnsetMaximized))                                                    \
+	Q(O(C, SetFullscreen), O(, WL_OUTPUT, TRUE))                               \
+	Q(O(C, UnsetFullscreen))                                                   \
+	Q(O(C, SetMinimized))                                                      \
+	E(O(C, Configure), I(Width), I(Height), A(States))                         \
+	E(O(C, Close))                                                             \
+	E(O(C, ConfigureBounds, 4), I(Width), I(Height))                           \
+	E(O(C, WmCapabilities, 5), A(Capabilities))
 
 typedef enum xdg_toplevel_error : u32 {
 	XDG_TOPLEVEL_ERROR_INVALID_RESIZE_EDGE = 0,
@@ -167,27 +161,27 @@ typedef enum xdg_toplevel_wm_capabilities : u32 {
 	XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE	 = 4,
 } xdg_toplevel_wm_capabilities;
 
-#define XDG_POPUP                                                    \
-	((XdgPopup, xdg_popup, 7),                                       \
-		D((Destroy)),                                                \
-		R((Grab), O(Seat, WL_SEAT), U(Serial)),                      \
-		R((Reposition, 3), O(Positioner, XDG_POSITIONER), U(Token)), \
-		E((Configure), I(X), I(Y), I(Width), I(Height)),             \
-		E((PopupDone)),                                              \
-		E((Repositioned, 3), U(Token)))
+#define XDG_POPUP(T, Q, E, C)                           \
+	T(XdgPopup, xdg_popup, 7)                           \
+	Q(D(C, Destroy))                                    \
+	Q(O(C, Grab), O(WL_SEAT), U(Serial))                \
+	Q(O(C, Reposition, 3), O(XDG_POSITIONER), U(Token)) \
+	E(O(C, Configure), I(X), I(Y), I(Width), I(Height)) \
+	E(O(C, PopupDone))                                  \
+	E(O(C, Repositioned, 3), U(Token))
 
 typedef enum xdg_popup_error : u32 {
 	XDG_POPUP_ERROR_INVALID_GRAB = 0,
 } xdg_popup_error;
 
-WLI_DECLARE_STRUCT(XDG_WM_BASE)
-WLI_DECLARE_STRUCT(XDG_POSITIONER)
-WLI_DECLARE_STRUCT(XDG_SURFACE)
-WLI_DECLARE_STRUCT(XDG_TOPLEVEL)
-WLI_DECLARE_STRUCT(XDG_POPUP)
+WLI_DECLARE_HEADER(XDG_WM_BASE)
+WLI_DECLARE_HEADER(XDG_POSITIONER)
+WLI_DECLARE_HEADER(XDG_SURFACE)
+WLI_DECLARE_HEADER(XDG_TOPLEVEL)
+WLI_DECLARE_HEADER(XDG_POPUP)
 
-WLI_DECLARE(XDG_WM_BASE)
-WLI_DECLARE(XDG_POSITIONER)
-WLI_DECLARE(XDG_SURFACE)
-WLI_DECLARE(XDG_TOPLEVEL)
-WLI_DECLARE(XDG_POPUP)
+WLI_DEFINE_HEADER(XDG_WM_BASE)
+WLI_DEFINE_HEADER(XDG_POSITIONER)
+WLI_DEFINE_HEADER(XDG_SURFACE)
+WLI_DEFINE_HEADER(XDG_TOPLEVEL)
+WLI_DEFINE_HEADER(XDG_POPUP)

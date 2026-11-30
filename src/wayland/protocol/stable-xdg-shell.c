@@ -7,10 +7,10 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "../pch.h"
+#include "stable-xdg-shell.h"
 
-WLI_DEFINE(XDG_WM_BASE)
-WLI_DEFINE(XDG_POSITIONER)
-WLI_DEFINE(XDG_SURFACE)
-WLI_DEFINE(XDG_TOPLEVEL)
-WLI_DEFINE(XDG_POPUP)
+WLI_DEFINE_SOURCE(XDG_WM_BASE)
+WLI_DEFINE_SOURCE(XDG_POSITIONER)
+WLI_DEFINE_SOURCE(XDG_SURFACE)
+WLI_DEFINE_SOURCE(XDG_TOPLEVEL)
+WLI_DEFINE_SOURCE(XDG_POPUP)
