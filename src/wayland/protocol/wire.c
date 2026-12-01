@@ -7,9 +7,15 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/platform.h>
-#include "wayland/protocol/wire.h"
-#include "wayland/object.h"
+#include "wire.h"
+
+#include "../event.h"
+#include "../method.h"
+#include "../object.h"
+
+#include <shared.h>
+#include <util/memory.h>
+#include <util/string.h>
 
 wl_fixed
 WlFixed(u32 Whole, u08 Fraction)
@@ -27,7 +33,7 @@ WlFixedFromR32(r32 Value)
 { return (wl_fixed) (Value * 256.0f); }
 
 wl_string
-WlString(const c08 * restrict Text)
+WlString(c08 * restrict Text)
 {
 	if (!Text) return EString();
 	return CLEString(
@@ -64,18 +70,35 @@ b08
 WlArrayIsEmpty(wl_array WlArray)
 { return !WlArray.Size; }
 
+wl_array
+WlArrayCopy(heap *Heap, wl_array Array)
+{
+	u32 *Data =
+		Heap ? Heap_AllocateA(Heap, Array.Size) : Stack_Allocate(Array.Size);
+	Mem_Cpy(Data, Array.Data, Array.Size);
+	return WlArray(Array.Size, Data);
+}
+
+void
+WlArrayFree(wl_array Array)
+{ Heap_FreeA(Array.Data); }
+
+void
+WlObjectDestroy(wl_object *WlObject)
+{ DestroyObject(WlObjectToObjectMut(WlObject)); }
+
+void
+WlObjectLinkEventQueue(wl_object *WlObject, wl_event_queue *EventQueue)
+{ LinkEventQueue(WlObjectToObjectMut(WlObject), EventQueue); }
+
 wl_event_queue *
-WlObjectEventQueue(const wl_object * restrict WlObject)
-{ return GetEventQueue(WlObjectToObject(WlObject)); }
+WlDisplayCreateEventQueue(wl_display *Display)
+{
+	return CreateEventQueue(
+		WlObjectToObjectMut((wl_object *) Display)->Connection
+	);
+}
 
 void
-WlObjectSetEventQueue(wl_object * restrict WlObject, wl_event_queue * restrict WlEventQueue)
-{ SetEventQueue(WlObjectToObject(WlObject), WlEventQueue); }
-
-void *
-WlObjectUserData(const wl_object * restrict WlObject)
-{ return GetUserData(WlObjectToObject(WlObject)); }
-
-void
-WlObjectSetUserData(wl_object * restrict WlObject, void * restrict UserData)
-{ SetUserData(WlObjectToObject(WlObject), UserData); }
+WlEventQueueDestroy(wl_event_queue *WlEventQueue)
+{ return DestroyEventQueue(WlEventQueue); }

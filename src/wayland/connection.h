@@ -7,17 +7,20 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "util/memory.h"
-#include "wayland/object.h"
+#include <platform/shared.h>
+#include <shared.h>
+#include <util/memory.h>
+
+struct object;
+struct object_id_range;
 
 typedef struct connection {
-	heap *Heap;
+	heap		*Heap;
+	mutex_handle Lock;
 
-	connection_objects Objects;
+	usize					ObjectsCapacity;
+	struct object		  **Objects;
+	struct object_id_range *FreeIds;
 } connection;
 
-b08 IsConnected(connection *Connection);
-
-heap *ConnectionHeap(connection *Connection);
-
-connection_objects *ConnectionObjects(connection *Connection);
+b08 IsConnected(const connection *Connection);

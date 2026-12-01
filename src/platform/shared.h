@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include <shared.h>
+
 typedef struct platform_state  platform_state;
 typedef struct platform_module platform_module;
 typedef struct opengl_funcs	   opengl_funcs;

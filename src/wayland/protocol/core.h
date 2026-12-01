@@ -9,13 +9,16 @@
 
 #pragma once
 
+#include "wire.h"
 #include "wli.h"
 
-#define WL_DISPLAY(T, Q, E, C)                         \
-	T(WlDisplay, wl_display)                           \
-	Q(O(C, Sync), N(WL_CALLBACK))                      \
-	Q(O(C, GetRegistry), N(WL_REGISTRY))               \
-	E(O(C, Error), O(WLI_OBJECT), U(Code), S(Message)) \
+#include <shared.h>
+
+#define WL_DISPLAY(T, Q, E, C)                        \
+	T(WlDisplay, wl_display)                          \
+	Q(O(C, Sync), N(WL_CALLBACK))                     \
+	Q(O(C, GetRegistry), N(WL_REGISTRY))              \
+	E(O(C, Error), O(WL_OBJECT), U(Code), S(Message)) \
 	E(O(C, DeleteId), U(Id))
 
 typedef enum wl_display_error : u32 {
@@ -26,31 +29,31 @@ typedef enum wl_display_error : u32 {
 } wl_display_error;
 
 #define WL_REGISTRY(T, Q, E, C)                        \
-	T(WlRegistry, wl_registry)                         \
-	Q(O(C, Bind), U(Name), N(WLI_OBJECT))              \
+	T(WlRegistry, wl_registry, WL_DISPLAY)             \
+	Q(O(C, Bind), U(Name), N(WL_OBJECT))               \
 	E(O(C, Global), U(Name), S(Interface), U(Version)) \
 	E(O(C, GlobalRemove), U(Name))
 
 #define WL_CALLBACK(T, Q, E, C)    \
-	T(WlCallback, wl_callback, 0)  \
+	T(WlCallback, wl_callback)     \
 	E(D(C, Done), U(CallbackData))
 
-#define WL_COMPOSITOR(T, Q, E, C)         \
-	T(WlCompositor, wl_compostitor, 7)    \
-	Q(O(C, CreateSurface), N(WL_SURFACE)) \
-	Q(O(C, CreateRegion), N(WL_REGION))   \
+#define WL_COMPOSITOR(T, Q, E, C)                \
+	T(WlCompositor, wl_compostitor, WL_REGISTRY) \
+	Q(O(C, CreateSurface), N(WL_SURFACE))        \
+	Q(O(C, CreateRegion), N(WL_REGION))          \
 	Q(D(C, Release, 7))
 
-#define WL_SHM_POOL(T, Q, E, C)   \
-	T(WlShmPool, wl_shm_pool, 3)  \
-	Q(O(C, CreateBuffer),         \
-		N(WL_BUFFER),             \
-		I(Offset),                \
-		I(Width),                 \
-		I(Height),                \
-		I(Stride),                \
-		U(Format, wl_shm_format)) \
-	Q(D(C, Destroy))              \
+#define WL_SHM_POOL(T, Q, E, C)       \
+	T(WlShmPool, wl_shm_pool, WL_SHM) \
+	Q(O(C, CreateBuffer),             \
+		N(WL_BUFFER),                 \
+		I(Offset),                    \
+		I(Width),                     \
+		I(Height),                    \
+		I(Stride),                    \
+		U(Format, wl_shm_format))     \
+	Q(D(C, Destroy))                  \
 	Q(O(C, Resize), I(Size))
 
 typedef enum wl_shm_pool_error : u32 {
@@ -59,7 +62,7 @@ typedef enum wl_shm_pool_error : u32 {
 } wl_shm_pool_error;
 
 #define WL_SHM(T, Q, E, C)                              \
-	T(WlShm, wl_shm, 3)                                 \
+	T(WlShm, wl_shm, WL_REGISTRY, 3)                    \
 	Q(O(C, CreatePool), N(WL_SHM_POOL), F(Fd), I(Size)) \
 	Q(D(C, Release, 2))                                 \
 	E(O(C, Format), U(Format, wl_shm_format))
@@ -224,12 +227,12 @@ typedef enum wl_shm_format : u32 {
 } wl_shm_format;
 
 #define WL_BUFFER(T, Q, E, C) \
-	T(WlBuffer, wl_buffer, 0) \
+	T(WlBuffer, wl_buffer)    \
 	Q(D(C, Destroy))          \
 	E(O(C, Release))
 
 #define WL_DATA_OFFER(T, Q, E, C)                                       \
-	T(WlDataOffer, wl_data_offer, 4)                                    \
+	T(WlDataOffer, wl_data_offer, WL_DATA_DEVICE)                       \
 	Q(O(C, Accept), U(Serial), S(MimeType, TRUE))                       \
 	Q(O(C, Receive), S(MimeType), F(Fd))                                \
 	Q(D(C, Destroy))                                                    \
@@ -250,7 +253,7 @@ typedef enum wl_data_offer_error : u32 {
 } wl_data_offer_error;
 
 #define WL_DATA_SOURCE(T, Q, E, C)                                           \
-	T(WlDataSource, wl_data_source, 4)                                       \
+	T(WlDataSource, wl_data_source, WL_DATA_DEVICE_MANAGER)                  \
 	Q(O(C, Offer), S(MimeType))                                              \
 	Q(D(C, Destroy))                                                         \
 	Q(O(C, SetActions, 3), U(DndActions, wl_data_device_manager_dnd_action)) \
@@ -267,7 +270,7 @@ typedef enum wl_data_source_error : u32 {
 } wl_data_source_error;
 
 #define WL_DATA_DEVICE(T, Q, E, C)                              \
-	T(WlDataDevice, wl_data_device, 4)                          \
+	T(WlDataDevice, wl_data_device, WL_DATA_DEVICE_MANAGER)     \
 	Q(O(C, StartDrag),                                          \
 		O(, WL_DATA_SOURCE, TRUE),                              \
 		O(Origin, WL_SURFACE),                                  \
@@ -292,10 +295,10 @@ typedef enum wl_data_device_error : u32 {
 	WL_DATA_DEVICE_ERROR_USED_SOURCE = 1,
 } wl_data_device_error;
 
-#define WL_DATA_DEVICE_MANAGER(T, Q, E, C)                \
-	T(WlDataDeviceManager, wl_data_device_manager, 4)     \
-	Q(O(C, CreateDataSource), N(WL_DATA_SOURCE))          \
-	Q(O(C, GetDataDevice), N(WL_DATA_DEVICE), O(WL_SEAT)) \
+#define WL_DATA_DEVICE_MANAGER(T, Q, E, C)                         \
+	T(WlDataDeviceManager, wl_data_device_manager, WL_REGISTRY, 4) \
+	Q(O(C, CreateDataSource), N(WL_DATA_SOURCE))                   \
+	Q(O(C, GetDataDevice), N(WL_DATA_DEVICE), O(WL_SEAT))          \
 	Q(D(C, Release, 4))
 
 typedef enum wl_data_device_manager_dnd_action : u32 {
@@ -306,7 +309,7 @@ typedef enum wl_data_device_manager_dnd_action : u32 {
 } wl_data_device_manager_dnd_action;
 
 #define WL_SHELL(T, Q, E, C)                                     \
-	T(WlShell, wl_shell, , TRUE)                                 \
+	T(WlShell, wl_shell, WL_REGISTRY, , TRUE)                    \
 	Q(O(C, GetShellSurface), N(WL_SHELL_SURFACE), O(WL_SURFACE))
 
 typedef enum wl_shell_error : u32 {
@@ -314,7 +317,7 @@ typedef enum wl_shell_error : u32 {
 } wl_shell_error;
 
 #define WL_SHELL_SURFACE(T, Q, E, C)                                           \
-	T(WlShellSurface, wl_shell_surface, , TRUE)                                \
+	T(WlShellSurface, wl_shell_surface, WL_SHELL, , TRUE)                      \
 	Q(O(C, Pong), U(Serial))                                                   \
 	Q(O(C, Move), O(WL_SEAT), U(Serial))                                       \
 	Q(O(C, Resize), O(WL_SEAT), U(Serial), U(Edges, wl_shell_surface_resize))  \
@@ -366,7 +369,7 @@ typedef enum wl_shell_surface_fullscreen_method : u32 {
 } wl_shell_surface_fullscreen_method;
 
 #define WL_SURFACE(T, Q, E, C)                                              \
-	T(WlSurface, wl_surface, 7)                                             \
+	T(WlSurface, wl_surface, WL_COMPOSITOR)                                 \
 	Q(D(C, Destroy))                                                        \
 	Q(O(C, Attach), O(, WL_BUFFER, TRUE), I(X), I(Y))                       \
 	Q(O(C, Damage), I(X), I(Y), I(Width), I(Height))                        \
@@ -394,7 +397,7 @@ typedef enum wl_surface_error : u32 {
 } wl_surface_error;
 
 #define WL_SEAT(T, Q, E, C)                                   \
-	T(WlSeat, wl_seat, 11)                                    \
+	T(WlSeat, wl_seat, WL_REGISTRY, 11)                       \
 	Q(O(C, GetPointer), N(WL_POINTER))                        \
 	Q(O(C, GetKeyboard), N(WL_KEYBOARD))                      \
 	Q(O(C, GetTouch), N(WL_TOUCH))                            \
@@ -413,7 +416,7 @@ typedef enum wl_seat_error : u32 {
 } wl_seat_error;
 
 #define WL_POINTER(T, Q, E, C)                                         \
-	T(WlPointer, wl_pointer, 11)                                       \
+	T(WlPointer, wl_pointer, WL_SEAT)                                  \
 	Q(O(C, SetCursor),                                                 \
 		U(Serial),                                                     \
 		O(, WL_SURFACE, TRUE),                                         \
@@ -466,7 +469,7 @@ typedef enum wl_pointer_axis_relative_direction : u32 {
 } wl_pointer_axis_relative_direction;
 
 #define WL_KEYBOARD(T, Q, E, C)                                               \
-	T(WlKeyboard, wl_keyboard, 11)                                            \
+	T(WlKeyboard, wl_keyboard, WL_SEAT)                                       \
 	Q(D(C, Release, 3))                                                       \
 	E(O(C, Keymap), U(Format, wl_keyboard_keymap_format), F(Fd), U(Size))     \
 	E(O(C, Enter), U(Serial), O(WL_SURFACE), A(Keys))                         \
@@ -492,7 +495,7 @@ typedef enum wl_keyboard_key_state : u32 {
 } wl_keyboard_key_state;
 
 #define WL_TOUCH(T, Q, E, C)                                            \
-	T(WlTouch, wl_touch, 11)                                            \
+	T(WlTouch, wl_touch, WL_SEAT)                                       \
 	Q(D(C, Release, 3))                                                 \
 	E(O(C, Down), U(Serial), U(Time), O(WL_SURFACE), I(Id), R(X), R(Y)) \
 	E(O(C, Up), U(Serial), U(Time), I(Id))                              \
@@ -503,7 +506,7 @@ typedef enum wl_keyboard_key_state : u32 {
 	E(O(C, Orientation, 6), I(Id), R(Orientation))
 
 #define WL_OUTPUT(T, Q, E, C)                                                \
-	T(WlOutput, wl_output, 4)                                                \
+	T(WlOutput, wl_output, WL_REGISTRY, 4)                                   \
 	Q(D(C, Release, 3))                                                      \
 	E(O(C, Geometry),                                                        \
 		I(X),                                                                \
@@ -546,17 +549,17 @@ typedef enum wl_output_mode : u32 {
 } wl_output_mode;
 
 #define WL_REGION(T, Q, E, C)                          \
-	T(WlRegion, wl_region, 7)                          \
+	T(WlRegion, wl_region, WL_COMPOSITOR)              \
 	Q(D(C, Destroy))                                   \
 	Q(O(C, Add), I(X), I(Y), I(Width), I(Height))      \
 	Q(O(C, Subtract), I(X), I(Y), I(Width), I(Height))
 
-#define WL_SUBCOMPOSITOR(T, Q, E, C)     \
-	T(WlSubcompositor, wl_subcompositor) \
-	Q(D(C, Destroy))                     \
-	Q(O(C, GetSubsurface),               \
-		N(WL_SUBSURFACE),                \
-		O(WL_SURFACE),                   \
+#define WL_SUBCOMPOSITOR(T, Q, E, C)                  \
+	T(WlSubcompositor, wl_subcompositor, WL_REGISTRY) \
+	Q(D(C, Destroy))                                  \
+	Q(O(C, GetSubsurface),                            \
+		N(WL_SUBSURFACE),                             \
+		O(WL_SURFACE),                                \
 		O(Parent, WL_SURFACE))
 
 typedef enum wl_subcompositor_error : u32 {
@@ -564,13 +567,13 @@ typedef enum wl_subcompositor_error : u32 {
 	WL_SUBCOMPOSITOR_ERROR_BAD_PARENT  = 1,
 } wl_subcompositor_error;
 
-#define WL_SUBSURFACE(T, Q, E, C)               \
-	T(WlSubsurface, wl_subsurface)              \
-	Q(D(C, Destroy))                            \
-	Q(O(C, SetPosition), I(X), I(Y))            \
-	Q(O(C, PlaceAbove), O(Sibling, WL_SURFACE)) \
-	Q(O(C, PlaceBelow), O(Sibling, WL_SURFACE)) \
-	Q(O(C, SetSync))                            \
+#define WL_SUBSURFACE(T, Q, E, C)                    \
+	T(WlSubsurface, wl_subsurface, WL_SUBCOMPOSITOR) \
+	Q(D(C, Destroy))                                 \
+	Q(O(C, SetPosition), I(X), I(Y))                 \
+	Q(O(C, PlaceAbove), O(Sibling, WL_SURFACE))      \
+	Q(O(C, PlaceBelow), O(Sibling, WL_SURFACE))      \
+	Q(O(C, SetSync))                                 \
 	Q(O(C, SetDesync))
 
 typedef enum wl_subsurface_error : u32 {
@@ -578,7 +581,7 @@ typedef enum wl_subsurface_error : u32 {
 } wl_subsurface_error;
 
 #define WL_FIXES(T, Q, E, C)                             \
-	T(WlFixes, wl_fixes, 2)                              \
+	T(WlFixes, wl_fixes, WL_REGISTRY, 2)                 \
 	Q(D(C, Destroy))                                     \
 	Q(O(C, DestroyRegistry), D(WL_REGISTRY))             \
 	Q(O(C, AckGlobalRemove, 2), O(WL_REGISTRY), U(Name))

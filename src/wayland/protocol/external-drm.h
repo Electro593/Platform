@@ -10,6 +10,7 @@
 #pragma once
 
 #include "core.h"
+#include "wli.h"
 
 typedef enum wl_drm_error {
 	WL_DRM_ERROR_AUTHENTICATE_FAIL = 0,
@@ -86,7 +87,7 @@ typedef enum wl_drm_capability {
 } wl_drm_capability;
 
 #define WL_DRM(T, Q, E, C)                             \
-	T(WlDrm, wl_drm, 2)                                \
+	T(WlDrm, wl_drm, WL_REGISTRY, 2)                   \
 	Q(O(C, Authenticate), U(Id))                       \
 	Q(O(C, CreateBuffer),                              \
 		N(WL_BUFFER),                                  \

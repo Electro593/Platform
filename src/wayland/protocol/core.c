@@ -9,6 +9,9 @@
 
 #include "core.h"
 
+#include "../method.h"
+#include "wli.h"
+
 WLI_DEFINE_SOURCE(WL_DISPLAY)
 WLI_DEFINE_SOURCE(WL_REGISTRY)
 WLI_DEFINE_SOURCE(WL_CALLBACK)

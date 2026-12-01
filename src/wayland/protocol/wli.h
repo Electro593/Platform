@@ -9,10 +9,10 @@
 
 #pragma once
 
-#include "macro.h"
-#include <wayland/protocol/wire.h>
+#include <macro.h>
+#include <shared.h>
 
-#define _WLI_META_(...)				  (__VA_ARGS__, , , )
+#define _WLI_META_(...)				  (__VA_ARGS__, , , , )
 #define _WLI_META(Spec)				  Spec(_WLI_META_, MAC_NONE, MAC_NONE, )
 #define _WLI_META_NAME_(_0, ...)	  MAC_IF_EMPTY(_0)(WlObject, _0)
 #define _WLI_META_NAME(Meta)		  _WLI_META_NAME_ Meta
@@ -20,14 +20,18 @@
 #define _WLI_META_INTERFACE(Meta)	  _WLI_META_INTERFACE_ Meta
 #define _WLI_META_TYPE_(_0, _1, ...)  MAC_IF_EMPTY(_1)(wl_object, _1)
 #define _WLI_META_TYPE(Meta)		  _WLI_META_TYPE_ Meta
-#define _WLI_META_MAX_VERSION_(_0, _1, _2, ...)	   MAC_IF_EMPTY(_2)(1, _2)
-#define _WLI_META_MAX_VERSION(Meta)				   _WLI_META_MAX_VERSION_ Meta
-#define _WLI_META_DEPRECATED_(_0, _1, _2, _3, ...) MAC_IF_EMPTY(_3)(0, _3)
-#define _WLI_META_DEPRECATED(Meta)				   _WLI_META_DEPRECATED_ Meta
+#define _WLI_META_PARENT_(_0, _1, _2, ...) MAC_IF_EMPTY(_2)(WL_OBJECT, _2)
+#define _WLI_META_PARENT(Meta)			   _WLI_META_PARENT_ Meta
+#define _WLI_META_MAX_VERSION_(_0, _1, _2, _3, ...) MAC_IF_EMPTY(_3)(0, _3)
+#define _WLI_META_MAX_VERSION(Meta)					_WLI_META_MAX_VERSION_ Meta
+#define _WLI_META_DEPRECATED_(_0, _1, _2, _3, _4, ...) \
+	MAC_IF_EMPTY(_3)(FALSE, _3)
+#define _WLI_META_DEPRECATED(Meta) _WLI_META_DEPRECATED_ Meta
 
 #define _WLI_NAME(Spec)			 _WLI_META_NAME(_WLI_META(Spec))
 #define _WLI_INTERFACE(Spec)	 _WLI_META_INTERFACE(_WLI_META(Spec))
 #define _WLI_TYPE(Spec)			 _WLI_META_TYPE(_WLI_META(Spec))
+#define _WLI_PARENT(Spec)		 _WLI_META_PARENT(_WLI_META(Spec))
 #define _WLI_MAX_VERSION(Spec)	 _WLI_META_MAX_VERSION(_WLI_META(Spec))
 #define _WLI_DEPRECATED(Spec)	 _WLI_META_DEPRECATED(_WLI_META(Spec))
 #define _WLI_REQUEST_COUNT(Spec) MAC_CAT2(_WLI_NAME(Spec), RequestCount)
@@ -69,8 +73,8 @@
 #define _WLI_METHOD_UNTIL(...)                                 \
 	MAC_EVAL(_WLI_METHOD_UNTIL_ _WLI_METHOD_HEAD(__VA_ARGS__))
 
-#define _WLI_METHOD_HEAD_ARG_O(...) O(This, WLI_THIS)
-#define _WLI_METHOD_HEAD_ARG_D(...) D(This, WLI_THIS)
+#define _WLI_METHOD_HEAD_ARG_O(...) O(This, WL_THIS)
+#define _WLI_METHOD_HEAD_ARG_D(...) D(This, WL_THIS)
 #define _WLI_METHOD_ARGS(...)		_WLI_METHOD_HEAD_ARG_##__VA_ARGS__
 
 #define _WLI_UNPACK_ARG_I(...) I, __VA_ARGS__
@@ -144,8 +148,8 @@
 #define _WLI_ARG_TYPE_D(Meta, _1, Wli, ...) _WLI_OBJ_TYPE(Meta, Wli) *
 #define _WLI_ARG_TYPE_N(Meta, _1, Wli)		_WLI_OBJ_TYPE(Meta, Wli) *
 
-#define _WLI_ANON_N_REQUEST_PARAMS_(Name)             \
-	wl_interface *Name##Interface, u32 Name##Version,
+#define _WLI_ANON_N_REQUEST_PARAMS_(Name)                   \
+	const wl_interface *Name##Interface, u32 Name##Version,
 #define _WLI_ANON_N_REQUEST_PARAMS(Meta, Name, Wli) \
 	MAC_IF_EMPTY(_WLI_OBJ_INTERFACE(Meta, Wli))(    \
 		_WLI_ANON_N_REQUEST_PARAMS_(Name),          \
@@ -163,20 +167,20 @@
 	_WLI_ARG_TYPE_S(__VA_ARGS__) _WLI_ARG_NAME_S(__VA_ARGS__)
 #define _WLI_REQUEST_PARAM_A(...)                             \
 	_WLI_ARG_TYPE_A(__VA_ARGS__) _WLI_ARG_NAME_A(__VA_ARGS__)
-#define _WLI_REQUEST_PARAM_O(...)                             \
-	_WLI_ARG_TYPE_O(__VA_ARGS__) _WLI_ARG_NAME_O(__VA_ARGS__)
+#define _WLI_REQUEST_PARAM_O(...)                                   \
+	const _WLI_ARG_TYPE_O(__VA_ARGS__) _WLI_ARG_NAME_O(__VA_ARGS__)
 #define _WLI_REQUEST_PARAM_D(...)                             \
 	_WLI_ARG_TYPE_D(__VA_ARGS__) _WLI_ARG_NAME_D(__VA_ARGS__)
 #define _WLI_REQUEST_PARAM_N(...)                               \
 	_WLI_ANON_N_REQUEST_PARAMS(__VA_ARGS__)                     \
 	_WLI_ARG_TYPE_N(__VA_ARGS__) * _WLI_ARG_NAME_N(__VA_ARGS__)
 
-#define _WLI_DECLARE_STRUCT_REQUEST(Meta, ...)           \
-	void (*_WLI_METHOD_NAME(__VA_ARGS__))(_WLI_MAP_ARGS( \
-		Meta,                                            \
-		_WLI_REQUEST_PARAM_,                             \
-		MAC_COMMA,                                       \
-		_WLI_METHOD_ARGS(__VA_ARGS__)                    \
+#define _WLI_DECLARE_STRUCT_REQUEST(Meta, ...)                  \
+	void (* const _WLI_METHOD_NAME(__VA_ARGS__))(_WLI_MAP_ARGS( \
+		Meta,                                                   \
+		_WLI_REQUEST_PARAM_,                                    \
+		MAC_COMMA,                                              \
+		_WLI_METHOD_ARGS(__VA_ARGS__)                           \
 	));
 
 #define _WLI_EVENT_PARAM_I(...)                               \
@@ -198,12 +202,12 @@
 #define _WLI_EVENT_PARAM_N(...)                               \
 	_WLI_ARG_TYPE_N(__VA_ARGS__) _WLI_ARG_NAME_N(__VA_ARGS__)
 
-#define _WLI_DECLARE_STRUCT_EVENT(Meta, ...)             \
-	void (*_WLI_METHOD_NAME(__VA_ARGS__))(_WLI_MAP_ARGS( \
-		Meta,                                            \
-		_WLI_EVENT_PARAM_,                               \
-		MAC_COMMA,                                       \
-		_WLI_METHOD_ARGS(__VA_ARGS__)                    \
+#define _WLI_DECLARE_STRUCT_EVENT(Meta, ...)                    \
+	void (* const _WLI_METHOD_NAME(__VA_ARGS__))(_WLI_MAP_ARGS( \
+		Meta,                                                   \
+		_WLI_EVENT_PARAM_,                                      \
+		MAC_COMMA,                                              \
+		_WLI_METHOD_ARGS(__VA_ARGS__)                           \
 	));
 
 #define _WLI_REQUEST_NAME(Meta, ...)                              \
@@ -233,14 +237,14 @@
 #define _WLI_ARG_FORMAT_U(...)					"u"
 #define _WLI_ARG_FORMAT_R(...)					"r"
 #define _WLI_ARG_FORMAT_F(...)					"f"
-#define _WLI_ARG_FORMAT_S(_0, Nullable)			"s" MAC_IFB(Nullable)("?", )
+#define _WLI_ARG_FORMAT_S(_0, Nullable)			"s" MAC_WHEN(Nullable)("?")
 #define _WLI_ARG_FORMAT_A(...)					"a"
-#define _WLI_ARG_FORMAT_O(_0, _1, _2, Nullable) "o" MAC_IFB(Nullable)("?", )
-#define _WLI_ARG_FORMAT_D(_0, _1, _2, Nullable) "d" MAC_IFB(Nullable)("?", )
+#define _WLI_ARG_FORMAT_O(_0, _1, _2, Nullable) "o" MAC_WHEN(Nullable)("?")
+#define _WLI_ARG_FORMAT_D(_0, _1, _2, Nullable) "d" MAC_WHEN(Nullable)("?")
 #define _WLI_ARG_FORMAT_N(...)					"n"
 
-#define _WLI_N_CONSTRUCTOR(WliInterface)         \
-	MAC_IF_EMPTY(WliInterface)(0, &WliInterface)
+#define _WLI_N_CONSTRUCTOR(WliInterface)            \
+	MAC_IF_EMPTY(WliInterface)(NULL, &WliInterface)
 
 #define _WLI_ARG_CONSTRUCTOR_I(...)
 #define _WLI_ARG_CONSTRUCTOR_U(...)
@@ -253,23 +257,23 @@
 #define _WLI_ARG_CONSTRUCTOR_N(Meta, Name, Wli)        \
 	_WLI_N_CONSTRUCTOR(_WLI_OBJ_INTERFACE(Meta, Wli)),
 
-#define _WLI_METHOD_LITERAL(Meta, ...)                                 \
-	(const wl_interface_method){                                       \
-		.Name	= MAC_STR(_WLI_METHOD_NAME(__VA_ARGS__)),              \
-		.Format = _WLI_MAP_ARGS(                                       \
-			Meta,                                                      \
-			_WLI_ARG_FORMAT_,                                          \
-			MAC_NONE,                                                  \
-			_WLI_METHOD_ARGS(__VA_ARGS__)                              \
-		),                                                             \
-		.Since		  = _WLI_METHOD_SINCE(__VA_ARGS__),                \
-		.Until		  = _WLI_METHOD_UNTIL(__VA_ARGS__),                \
-		.Constructors = (const wl_interface * const[]){ _WLI_MAP_ARGS( \
-			Meta,                                                      \
-			_WLI_ARG_CONSTRUCTOR_,                                     \
-			MAC_NONE,                                                  \
-			_WLI_METHOD_ARGS(__VA_ARGS__)                              \
-		) },                                                           \
+#define _WLI_METHOD_LITERAL(Meta, ...)                                    \
+	(const wl_interface_method){                                          \
+		.Name		  = CStringL(MAC_STR(_WLI_METHOD_NAME(__VA_ARGS__))), \
+		.Format		  = CStringL(_WLI_MAP_ARGS(                           \
+			Meta,                                                         \
+			_WLI_ARG_FORMAT_,                                             \
+			MAC_NONE,                                                     \
+			_WLI_METHOD_ARGS(__VA_ARGS__)                                 \
+		)),                                                               \
+		.Since		  = _WLI_METHOD_SINCE(__VA_ARGS__),                   \
+		.Until		  = _WLI_METHOD_UNTIL(__VA_ARGS__),                   \
+		.Constructors = (const wl_interface * const[]){ _WLI_MAP_ARGS(    \
+			Meta,                                                         \
+			_WLI_ARG_CONSTRUCTOR_,                                        \
+			MAC_NONE,                                                     \
+			_WLI_METHOD_ARGS(__VA_ARGS__)                                 \
+		) },                                                              \
 	},
 
 #define _WLI_VTABLE_ENTRY(Meta, ...)                         \
@@ -296,8 +300,8 @@
 #define _WLI_DEFINE_REQUEST(Meta, ...)                       \
 	_WLI_REQUEST_HEADER(Meta, __VA_ARGS__)                   \
 	{                                                        \
-		WlRequest(                                           \
-			(wl_object *) This,                              \
+		HandleRequest(                                       \
+			(const wl_object *) This,                        \
 			_WLI_REQUEST_OPCODE(Meta, __VA_ARGS__)           \
 				MAC_IF_LIST(__VA_ARGS__)(MAC_ALL, MAC_NONE)( \
 					,                                        \
@@ -313,43 +317,54 @@
 
 // External Interface
 
-#define WLI_THIS
-#define WLI_OBJECT(T, Q, E, C) T()
+#define WL_THIS
+#define WL_OBJECT(T, Q, E, C) T()
 
-#define WLI_DECLARE_HEADER(Spec)                    \
-	typedef struct _WLI_TYPE(Spec) _WLI_TYPE(Spec); \
-	extern const wl_interface _WLI_INTERFACE(Spec);
+#define WLI_DECLARE_HEADER(Spec)                        \
+	typedef struct _WLI_TYPE(Spec) _WLI_TYPE(Spec);     \
+	MAC_UNLESS(MAC_IS_EMPTY(_WLI_INTERFACE(Spec)))(     \
+		extern const wl_interface _WLI_INTERFACE(Spec); \
+	)
 
-#define WLI_DEFINE_HEADER(Spec)                                 \
-	struct _WLI_TYPE(Spec) {                                    \
-		_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST) \
-		_WLI_FOREACH_EVENT(Spec, _WLI_DECLARE_STRUCT_EVENT)     \
-	};                                                          \
+#define WLI_DEFINE_HEADER(Spec)                                               \
+	struct _WLI_TYPE(Spec) {                                                  \
+		const u32				   Id;                                        \
+		const u32				   Version;                                   \
+		const wl_interface * const Interface;                                 \
+		wl_display * const		   Display;                                   \
+		_WLI_TYPE(_WLI_PARENT(Spec)) * const Parent;                          \
+		wl_event_queue	 *                                                    \
+			MAC_UNLESS(MAC_IS_EMPTY(_WLI_INTERFACE(Spec)))(const) EventQueue; \
+		void *UserData;                                                       \
+		_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST)               \
+		_WLI_FOREACH_EVENT(Spec, _WLI_DECLARE_STRUCT_EVENT)                   \
+	};                                                                        \
 	_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_REQUEST)
 
-#define WLI_DEFINE_SOURCE(Spec)                                    \
-	enum : u16 {                                                   \
-		_WLI_FOREACH_REQUEST(Spec, _WLI_DEFINE_REQUEST_OPCODE)     \
-			_WLI_REQUEST_COUNT(Spec),                              \
-	};                                                             \
-	enum : u16 {                                                   \
-		_WLI_FOREACH_EVENT(Spec, _WLI_DEFINE_EVENT_OPCODE)         \
-			_WLI_EVENT_COUNT(Spec),                                \
-	};                                                             \
-	const wl_interface _WLI_INTERFACE(Spec) = {                    \
-		.Name		  = MAC_STR(_WLI_TYPE(Spec)),                  \
-		.MaxVersion	  = _WLI_MAX_VERSION(Spec),                    \
-		.Deprecated	  = _WLI_DEPRECATED(Spec),                     \
-		.RequestCount = _WLI_REQUEST_COUNT(Spec),                  \
-		.EventCount	  = _WLI_EVENT_COUNT(Spec),                    \
-		.Requests =                                                \
-			(const wl_interface_method[]){                         \
-				_WLI_FOREACH_REQUEST(Spec, _WLI_METHOD_LITERAL) }, \
-		.Events =                                                  \
-			(const wl_interface_method[]){                         \
-				_WLI_FOREACH_EVENT(Spec, _WLI_METHOD_LITERAL) },   \
-		.VTable =                                                  \
-			(void (* const[])(void)){                              \
-				_WLI_FOREACH_REQUEST(Spec, _WLI_VTABLE_ENTRY) },   \
-	};                                                             \
-	_WLI_FOREACH_REQUEST(Spec, _WLI_DEFINE_REQUEST)
+#define WLI_DEFINE_SOURCE(Spec)                                        \
+	enum : u16 {                                                       \
+		_WLI_FOREACH_REQUEST(Spec, _WLI_DEFINE_REQUEST_OPCODE)         \
+			_WLI_REQUEST_COUNT(Spec),                                  \
+	};                                                                 \
+	enum : u16 {                                                       \
+		_WLI_FOREACH_EVENT(Spec, _WLI_DEFINE_EVENT_OPCODE)             \
+			_WLI_EVENT_COUNT(Spec),                                    \
+	};                                                                 \
+	MAC_UNLESS(MAC_IS_EMPTY(_WLI_INTERFACE(Spec)))(                    \
+		const wl_interface _WLI_INTERFACE(Spec) = {                    \
+			.Name		  = CStringL(MAC_STR(_WLI_TYPE(Spec))),        \
+			.MaxVersion	  = _WLI_MAX_VERSION(Spec),                    \
+			.Deprecated	  = _WLI_DEPRECATED(Spec),                     \
+			.RequestCount = _WLI_REQUEST_COUNT(Spec),                  \
+			.EventCount	  = _WLI_EVENT_COUNT(Spec),                    \
+			.Requests =                                                \
+				(const wl_interface_method[]){                         \
+					_WLI_FOREACH_REQUEST(Spec, _WLI_METHOD_LITERAL) }, \
+			.Events =                                                  \
+				(const wl_interface_method[]){                         \
+					_WLI_FOREACH_EVENT(Spec, _WLI_METHOD_LITERAL) },   \
+			.VTable =                                                  \
+				(void (* const[])(void)){                              \
+					_WLI_FOREACH_REQUEST(Spec, _WLI_VTABLE_ENTRY) },   \
+		};                                                             \
+	) _WLI_FOREACH_REQUEST(Spec, _WLI_DEFINE_REQUEST)

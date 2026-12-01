@@ -43,7 +43,7 @@ typedef struct stack {
 
 #define MEMORY_FUNCS \
    EXPORT(vptr,         Mem_Set,            vptr Dest, s32 Data, usize Size) \
-   EXPORT(vptr,         Mem_Cpy,            vptr Dest, vptr Src, usize Size) \
+   EXPORT(vptr,         Mem_Cpy,            vptr Dest, const void *Src, usize Size) \
    EXPORT(s32,          Mem_Cmp,            vptr A, vptr B, usize Size) \
    EXPORT(usize,        Mem_BytesUntil,     u08 *Data, u08 Byte) \
    \
@@ -130,7 +130,7 @@ Mem_Set(vptr Dest, s32 Data, usize Size)
 }
 
 internal vptr
-Mem_Cpy(vptr Dest, vptr Src, usize Size)
+Mem_Cpy(vptr Dest, const void *Src, usize Size)
 {
 	if (Size == 0) return Dest;
 	if (Dest == Src) return Dest;

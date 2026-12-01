@@ -7,23 +7,46 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/platform.h>
-#include "wayland/event.h"
-#include "wayland/protocol/wire.h"
+#include "event.h"
 
-void
-LinkEventQueue(wl_event_queue **Reference, wl_event_queue *WlEventQueue)
+#include "protocol/wire.h"
+
+#include <shared.h>
+#include <util/memory.h>
+
+wl_event_queue *
+CreateEventQueue(connection *Connection)
 {
-	Assert(Reference);
-	Assert(WlEventQueue);
-	WlEventQueue->ReferenceCount++;
-	*Reference = WlEventQueue;
+	wl_event_queue *WlEventQueue =
+		Heap_AllocateA(Connection->Heap, sizeof(wl_event_queue));
+	WlEventQueue->RefCount	= 1;
+	WlEventQueue->Destroyed = FALSE;
+	return WlEventQueue;
 }
 
 void
-UnlinkEventQueue(wl_event_queue **Reference)
+AcquireEventQueue(wl_event_queue *WlEventQueue)
 {
-	Assert(Reference);
-	(*Reference)->ReferenceCount--;
-	*Reference = NULL;
+	Assert(WlEventQueue);
+	Assert(!WlEventQueue->Destroyed);
+	__atomic_fetch_add(&WlEventQueue->RefCount, 1, __ATOMIC_RELAXED);
+}
+
+void
+ReleaseEventQueue(wl_event_queue *WlEventQueue)
+{
+	Assert(WlEventQueue);
+	Assert(!WlEventQueue->Destroyed);
+	if (!__atomic_sub_fetch(&WlEventQueue->RefCount, 1, __ATOMIC_RELEASE)) {
+		__atomic_thread_fence(__ATOMIC_ACQUIRE);
+		Heap_FreeA(WlEventQueue);
+	}
+}
+
+void
+DestroyEventQueue(wl_event_queue *EventQueue)
+{
+	if (EventQueue->Destroyed) return;
+	EventQueue->Destroyed = TRUE;
+	ReleaseEventQueue(EventQueue);
 }

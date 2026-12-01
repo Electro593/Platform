@@ -7,11 +7,17 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "wayland/protocol/wire.h"
+#include "connection.h"
+#include "protocol/wire.h"
 
-struct wl_event_queue {
-	_Atomic u32 ReferenceCount;
-};
+#include <shared.h>
 
-void LinkEventQueue(wl_event_queue **Reference, wl_event_queue *WlEventQueue);
-void UnlinkEventQueue(wl_event_queue **Reference);
+typedef struct wl_event_queue {
+	u32 RefCount;
+	b08 Destroyed;
+} wl_event_queue;
+
+wl_event_queue *CreateEventQueue(connection *Connection);
+void			AcquireEventQueue(wl_event_queue *WlEventQueue);
+void			ReleaseEventQueue(wl_event_queue *WlEventQueue);
+void			DestroyEventQueue(wl_event_queue *EventQueue);
