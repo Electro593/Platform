@@ -9,7 +9,7 @@
 
 #ifdef INCLUDE_HEADER
 
-// TODO Make an actual document explaining how this mess works
+#define ALLOC_ALIGN_EXP 0
 
 #define HEAP(Type) heap_handle *
 

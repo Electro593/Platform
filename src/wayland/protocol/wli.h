@@ -315,10 +315,35 @@
 		);                                                   \
 	}
 
+#define _WLI_DEFINE_STRUCT(Spec)                                \
+	struct _WLI_TYPE(Spec) {                                    \
+		const u32				   Id;                          \
+		const u32				   Version;                     \
+		const wl_interface * const Interface;                   \
+		wl_display * const		   Display;                     \
+		wl_event_queue * const _Atomic EventQueue;              \
+		void *_Atomic UserData;                                 \
+		_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST) \
+		_WLI_FOREACH_EVENT(Spec, _WLI_DECLARE_STRUCT_EVENT)     \
+	};
+
+#define _WLI_DEFINE_OBJECT_STRUCT(Spec)     \
+	struct _WLI_TYPE(Spec) {                \
+		u32					Id;             \
+		u32					Version;        \
+		const wl_interface *Interface;      \
+		wl_display		   *Display;        \
+		wl_event_queue *_Atomic EventQueue; \
+		void *_Atomic UserData;             \
+		void (*Methods[])(void);            \
+	};
+
 // External Interface
 
 #define WL_THIS
 #define WL_OBJECT(T, Q, E, C) T()
+
+#define WL_PARENT(Spec) _WLI_PARENT(Spec)
 
 #define WLI_DECLARE_HEADER(Spec)                        \
 	typedef struct _WLI_TYPE(Spec) _WLI_TYPE(Spec);     \
@@ -326,20 +351,11 @@
 		extern const wl_interface _WLI_INTERFACE(Spec); \
 	)
 
-#define WLI_DEFINE_HEADER(Spec)                                               \
-	struct _WLI_TYPE(Spec) {                                                  \
-		const u32				   Id;                                        \
-		const u32				   Version;                                   \
-		const wl_interface * const Interface;                                 \
-		wl_display * const		   Display;                                   \
-		_WLI_TYPE(_WLI_PARENT(Spec)) * const Parent;                          \
-		wl_event_queue	 *                                                    \
-			MAC_UNLESS(MAC_IS_EMPTY(_WLI_INTERFACE(Spec)))(const) EventQueue; \
-		void *UserData;                                                       \
-		_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST)               \
-		_WLI_FOREACH_EVENT(Spec, _WLI_DECLARE_STRUCT_EVENT)                   \
-	};                                                                        \
-	_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_REQUEST)
+#define WLI_DEFINE_HEADER(Spec)                        \
+	MAC_IF_EMPTY(_WLI_INTERFACE(Spec))(                \
+		_WLI_DEFINE_OBJECT_STRUCT(Spec),               \
+		_WLI_DEFINE_STRUCT(Spec)                       \
+	) _WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_REQUEST)
 
 #define WLI_DEFINE_SOURCE(Spec)                                        \
 	enum : u16 {                                                       \

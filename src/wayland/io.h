@@ -26,6 +26,7 @@ typedef struct message {
 	sys_cmsghdr *ControlData;
 } message;
 
+// TODO: These can call the user's error handler
 [[gnu::format(printf, 2, 3)]] [[noreturn]] void
 ConnectionError(connection *Connection, c08 *Message, ...);
 [[gnu::format(printf, 2, 3)]] void

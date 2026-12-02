@@ -85,19 +85,15 @@ WlArrayFree(wl_array Array)
 
 void
 WlObjectDestroy(wl_object *WlObject)
-{ DestroyObject(WlObjectToObjectMut(WlObject)); }
+{ DestroyObject(WlObjectToObject(WlObject)); }
 
 void
 WlObjectLinkEventQueue(wl_object *WlObject, wl_event_queue *EventQueue)
-{ LinkEventQueue(WlObjectToObjectMut(WlObject), EventQueue); }
+{ LinkEventQueue(WlObjectToObject(WlObject), EventQueue); }
 
 wl_event_queue *
 WlDisplayCreateEventQueue(wl_display *Display)
-{
-	return CreateEventQueue(
-		WlObjectToObjectMut((wl_object *) Display)->Connection
-	);
-}
+{ return CreateEventQueue(WlDisplayToDisplayObject(Display)->Connection); }
 
 void
 WlEventQueueDestroy(wl_event_queue *WlEventQueue)

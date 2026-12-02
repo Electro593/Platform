@@ -11,7 +11,6 @@
 #include "protocol/wire.h"
 #include "protocol/wli.h"
 
-#include <platform/shared.h>
 #include <shared.h>
 
 WLI_DEFINE_HEADER(WL_OBJECT)
@@ -23,33 +22,37 @@ typedef struct object_id_range {
 } object_id_range;
 
 typedef struct object {
-	wl_object Header;
-
-	u32 RefCount;
 	b08 Destroyed;
 
-	mutex_handle Lock;
-	connection	*Connection;
+	wl_object Wl;
 } object;
+
+typedef struct display_object {
+	connection *Connection;
+	object		Object;
+} display_object;
 
 typedef struct connection_objects {
 } connection_objects;
 
-const object *WlObjectToObject(const wl_object *WlObject);
-object		 *WlObjectToObjectMut(wl_object *WlObject);
-wl_object	 *ObjectToWlObjectMut(object *Object);
+object		   *WlObjectToObject(wl_object *WlObject);
+display_object *WlDisplayToDisplayObject(wl_display *WlDisplay);
+
+connection *GetObjectConnection(object *Object);
 
 void LinkEventQueue(object *Object, wl_event_queue *WlEventQueue);
 
 u32	 AllocateObjectId(connection *Connection);
 void FreeObjectId(connection *Connection, u32 Id);
 
-object *GetObject(const object *Parent, u32 Id);
+object *AcquireObject(connection *Connection, u32 Id);
+void	ReleaseObject(object *Object);
+
 object *CreateObject(
 	connection		   *Connection,
 	const wl_interface *Interface,
 	u32					Id,
 	u32					Version
 );
-object *CreateClientObject(const object *Parent, const wl_interface *Interface);
+object *CreateClientObject(object *Parent, const wl_interface *Interface);
 void	DestroyObject(object *Object);

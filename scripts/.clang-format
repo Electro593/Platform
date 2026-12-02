@@ -151,7 +151,7 @@ SpacesInParensOptions:
   Other: false
 SpacesInSquareBrackets: false
 StatementAttributeLikeMacros:
-  - exported
+  - EXPORTED
   - global
   - persist
   - internal

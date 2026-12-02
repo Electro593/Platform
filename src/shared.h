@@ -11,7 +11,10 @@
 #define _SHARED_H
 
 #ifdef __GNUC__
-#define exported [[gnu::visibility("default")]]
+#define EXPORTED [[gnu::visibility("default")]]
+#define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
+#else
+#define OFFSET_OF(Type, Member) ((usize)&(((Type*)0)->Member))
 #endif
 
 typedef signed char	  s08;
@@ -76,7 +79,6 @@ typedef u32	 c32;
 #define RETURNS(...)
 
 #define FORCE_CAST(OldType, Constant, NewType) (((union { OldType A; NewType B; }){ .A = (Constant) }).B)
-#define OFFSET_OF(Type, Element) ((u64)&(((Type*)0)->Element))
 #define INDEX_2D(X, Y, MaxX) ((X) + ((Y) * (MaxX)))
 #define INDEX_3D(X, Y, Z, MaxX, MaxY) ((X) + ((Y) * (MaxX)) + ((Z) * (MaxX) * (MaxY)))
 #define SWAP(A, B, Type) do { Type _A = A; A = B; B = _A; } while(0)

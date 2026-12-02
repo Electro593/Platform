@@ -225,8 +225,6 @@ internal void
 Platform_LockMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
-
-	s32			 Tid   = Sys_GetTid();
 	_Atomic u32 *Value = &Mutex->Value;
 
 	// If it's unlocked, lock it and return.
@@ -256,8 +254,6 @@ internal void
 Platform_UnlockMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
-
-	s32			 Tid   = Sys_GetTid();
 	_Atomic u32 *Value = &Mutex->Value;
 
 	// Unlock the mutex.
