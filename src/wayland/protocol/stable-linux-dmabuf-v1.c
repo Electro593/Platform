@@ -9,8 +9,9 @@
 
 #include "stable-linux-dmabuf-v1.h"
 
-#include "wli.h"
 #include "../method.h"
+#include "../object.h"
+#include "wli.h"
 
 WLI_DEFINE_SOURCE(ZWP_LINUX_DMABUF_V1)
 WLI_DEFINE_SOURCE(ZWP_LINUX_BUFFER_PARAMS_V1)

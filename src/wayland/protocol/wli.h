@@ -338,6 +338,8 @@
 		void (*Methods[])(void);            \
 	};
 
+#define _WLI_DESTROY_NAME(Spec) MAC_CAT2(WlDestroyClient, _WLI_NAME(Spec))
+
 // External Interface
 
 #define WL_THIS
@@ -351,11 +353,13 @@
 		extern const wl_interface _WLI_INTERFACE(Spec); \
 	)
 
-#define WLI_DEFINE_HEADER(Spec)                        \
-	MAC_IF_EMPTY(_WLI_INTERFACE(Spec))(                \
-		_WLI_DEFINE_OBJECT_STRUCT(Spec),               \
-		_WLI_DEFINE_STRUCT(Spec)                       \
-	) _WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_REQUEST)
+#define WLI_DEFINE_HEADER(Spec)                           \
+	MAC_IF_EMPTY(_WLI_INTERFACE(Spec))(                   \
+		_WLI_DEFINE_OBJECT_STRUCT(Spec),                  \
+		_WLI_DEFINE_STRUCT(Spec)                          \
+	);                                                    \
+	_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_REQUEST);     \
+	void _WLI_DESTROY_NAME(Spec)(_WLI_TYPE(Spec) * This);
 
 #define WLI_DEFINE_SOURCE(Spec)                                        \
 	enum : u16 {                                                       \
@@ -383,4 +387,7 @@
 				(void (* const[])(void)){                              \
 					_WLI_FOREACH_REQUEST(Spec, _WLI_VTABLE_ENTRY) },   \
 		};                                                             \
-	) _WLI_FOREACH_REQUEST(Spec, _WLI_DEFINE_REQUEST)
+	);                                                                 \
+	_WLI_FOREACH_REQUEST(Spec, _WLI_DEFINE_REQUEST);                   \
+	void _WLI_DESTROY_NAME(Spec)(_WLI_TYPE(Spec) * This)               \
+	{ ReleaseObject(WlObjectToObject((wl_object *) This), TRUE); }

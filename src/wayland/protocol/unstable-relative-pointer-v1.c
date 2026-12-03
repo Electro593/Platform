@@ -9,8 +9,9 @@
 
 #include "unstable-relative-pointer-v1.h"
 
-#include "wli.h"
 #include "../method.h"
+#include "../object.h"
+#include "wli.h"
 
 WLI_DEFINE_SOURCE(ZWP_RELATIVE_POINTER_MANAGER_V1)
 WLI_DEFINE_SOURCE(ZWP_RELATIVE_POINTER_V1)
