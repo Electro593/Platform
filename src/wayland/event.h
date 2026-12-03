@@ -13,8 +13,10 @@
 #include <shared.h>
 
 typedef struct wl_event_queue {
-	u32 RefCount;
-	b08 Destroyed;
+	connection *Connection;
+
+	_Atomic u32 RefCount;
+	_Atomic b08 Destroyed;
 } wl_event_queue;
 
 wl_event_queue *CreateEventQueue(connection *Connection);

@@ -22,7 +22,7 @@ typedef struct object_id_range {
 } object_id_range;
 
 typedef struct object {
-	b08 Destroyed;
+	_Atomic b08 Destroyed;
 
 	wl_object Wl;
 } object;

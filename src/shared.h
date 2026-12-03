@@ -10,8 +10,11 @@
 #ifndef _SHARED_H
 #define _SHARED_H
 
-#ifdef __GNUC__
+#if defined(__GNUC__)
 #define EXPORTED [[gnu::visibility("default")]]
+#define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
+#elif defined(_MSC_VER)
+#define EXPORTED __declspec(dllexport)
 #define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
 #else
 #define OFFSET_OF(Type, Member) ((usize)&(((Type*)0)->Member))

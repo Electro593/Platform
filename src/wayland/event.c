@@ -9,9 +9,11 @@
 
 #include "event.h"
 
+#include "io.h"
 #include "protocol/wire.h"
 
 #include <shared.h>
+#include <util/intrin.h>
 #include <util/memory.h>
 
 wl_event_queue *
@@ -29,23 +31,35 @@ void
 AcquireEventQueue(wl_event_queue *WlEventQueue)
 {
 	Assert(WlEventQueue);
-	__atomic_fetch_add(&WlEventQueue->RefCount, 1, __ATOMIC_RELAXED);
+	AtomicFetchAdd(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_NONE);
 }
 
 void
 ReleaseEventQueue(wl_event_queue *WlEventQueue)
 {
 	Assert(WlEventQueue);
-	if (!__atomic_sub_fetch(&WlEventQueue->RefCount, 1, __ATOMIC_RELEASE)) {
-		__atomic_thread_fence(__ATOMIC_ACQUIRE);
-		Heap_FreeA(WlEventQueue);
-	}
+	usize RefCount =
+		AtomicSubFetch(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_STORE);
+	Assert(RefCount);
 }
 
 void
-DestroyEventQueue(wl_event_queue *EventQueue)
+DestroyEventQueue(wl_event_queue *WlEventQueue)
 {
-	if (!EventQueue || EventQueue->Destroyed) return;
-	EventQueue->Destroyed = TRUE;
-	ReleaseEventQueue(EventQueue);
+	if (!WlEventQueue) return;
+	if (AtomicExchange(&WlEventQueue->Destroyed, TRUE)) return;
+
+	u32 RefCount =
+		AtomicSubFetch(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_STORE);
+
+	if (RefCount > 0) {
+		ConnectionError(
+			WlEventQueue->Connection,
+			"Cannot destroy event queue: %d objects still reference it.",
+			RefCount
+		);
+	} else {
+		AtomicFence(ATOMIC_FENCE_LOAD);
+		Heap_FreeA(WlEventQueue);
+	}
 }

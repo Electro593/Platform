@@ -14,6 +14,7 @@
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
+#include <util/intrin.h>
 
 object *
 WlObjectToObject(wl_object *WlObject)
@@ -38,26 +39,10 @@ LinkEventQueue(object *Object, wl_event_queue *WlEventQueue)
 {
 	if (WlEventQueue) AcquireEventQueue(WlEventQueue);
 
-	wl_event_queue *_Atomic OldEventQueue = __atomic_load_n(
-		(wl_event_queue **) &Object->Wl.EventQueue,
-		__ATOMIC_ACQUIRE
-	);
+	wl_event_queue *OldEventQueue =
+		AtomicExchange(&Object->Wl.EventQueue, WlEventQueue);
 
-	while (TRUE) {
-		b08 Success = __atomic_compare_exchange_n(
-			(wl_event_queue **) &Object->Wl.EventQueue,
-			(wl_event_queue **) &OldEventQueue,
-			WlEventQueue,
-			TRUE,
-			__ATOMIC_ACQ_REL,
-			__ATOMIC_RELAXED
-		);
-
-		if (Success) {
-			if (OldEventQueue) ReleaseEventQueue(OldEventQueue);
-			return;
-		}
-	}
+	if (OldEventQueue) ReleaseEventQueue(OldEventQueue);
 }
 
 u32
@@ -119,7 +104,7 @@ FreeObjectId(connection *Connection, u32 Id)
 static usize
 ObjectRefChunkId(u32 Id)
 {
-	usize ChunkId = Id ? 32 - __builtin_clz(Id) : 0;
+	usize ChunkId = Id ? IntrinBitScanReverse(Id) + 1 : 0;
 	if (ChunkId <= INITIAL_OBJECT_CAPACITY_EXP) ChunkId = 0;
 	else ChunkId -= INITIAL_OBJECT_CAPACITY_EXP;
 	return ChunkId;
@@ -134,12 +119,7 @@ ObjectRefChunkSize(usize ChunkId)
 
 static _Atomic usize *
 ObjectRefChunk(const connection *Connection, usize ChunkId)
-{
-	return (_Atomic usize *) __atomic_load_n(
-		(usize **) &Connection->ObjectRefChunks[ChunkId],
-		__ATOMIC_ACQUIRE
-	);
-}
+{ return AtomicLoad(&Connection->ObjectRefChunks[ChunkId]); }
 
 static usize
 ObjectRefChunkOffset(usize ChunkSize, u32 Id)
@@ -150,32 +130,24 @@ RegisterObject(connection *Connection, object *Object)
 {
 	usize Id		  = Object->Wl.Id;
 	usize ChunkId	  = ObjectRefChunkId(Object->Wl.Id);
-	usize ChunkOffset = ObjectRefChunkOffset(ChunkId, Id);
+	usize ChunkSize	  = ObjectRefChunkSize(ChunkId);
+	usize ChunkOffset = ObjectRefChunkOffset(ChunkSize, Id);
 
 	_Atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
 	if (!Chunk) {
 		if (ChunkOffset == 0) {
-			usize ChunkSize = ObjectRefChunkSize(ChunkId);
-
-			Chunk = Heap_AllocateA(Connection->Heap, ChunkSize);
-			Mem_Set(Chunk, 0, ChunkSize);
-
-			__atomic_store_n(
-				(usize **) &Connection->ObjectRefChunks[ChunkId],
-				(usize *) Chunk,
-				__ATOMIC_RELEASE
-			);
+			usize Size = ChunkSize * sizeof(Chunk[0]);
+			Chunk	   = Heap_AllocateA(Connection->Heap, Size);
+			Mem_Set(Chunk, 0, Size);
+			AtomicStore(&Connection->ObjectRefChunks[ChunkId], Chunk);
 		} else {
 			while (!Chunk) Chunk = ObjectRefChunk(Connection, ChunkId);
 		}
 	}
 
 	usize Offset = (usize) Object - (usize) Connection->Heap;
-	__atomic_store_n(
-		(usize *) &Chunk[ChunkOffset],
-		(Offset << (8 - ALLOC_ALIGN_EXP)) | 1,
-		__ATOMIC_RELEASE
-	);
+	Assert(!Chunk[ChunkOffset]);
+	AtomicStore(&Chunk[ChunkOffset], (Offset << (8 - ALLOC_ALIGN_EXP)) | 1);
 }
 
 object *
@@ -184,13 +156,13 @@ AcquireObject(connection *Connection, u32 Id)
 	Assert(Connection);
 
 	usize ChunkId	  = ObjectRefChunkId(Id);
-	usize ChunkOffset = ObjectRefChunkOffset(ChunkId, Id);
+	usize ChunkSize	  = ObjectRefChunkSize(ChunkId);
+	usize ChunkOffset = ObjectRefChunkOffset(ChunkSize, Id);
 
 	_Atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
 	if (!Chunk) return NULL;
 
-	usize Ref =
-		__atomic_load_n((usize *) &Chunk[ChunkOffset], __ATOMIC_ACQUIRE);
+	usize Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 
 	while (TRUE) {
 		if (!Ref) return NULL;
@@ -205,13 +177,11 @@ AcquireObject(connection *Connection, u32 Id)
 				Id
 			);
 
-		b08 Success = __atomic_compare_exchange_n(
-			(usize *) &Chunk[ChunkOffset],
+		b08 Success = AtomicCompareExchange(
+			&Chunk[ChunkOffset],
 			&Ref,
 			NextRef,
-			TRUE,
-			__ATOMIC_ACQUIRE,
-			__ATOMIC_RELAXED
+			ATOMIC_FENCE_LOAD
 		);
 
 		// TODO: Heap must be max 2^(WORD_SIZE - 8 + ALLOC_ALIGN_EXP)
@@ -229,41 +199,31 @@ ReleaseObject(object *Object)
 
 	usize Id		  = Object->Wl.Id;
 	usize ChunkId	  = ObjectRefChunkId(Id);
-	usize ChunkOffset = ObjectRefChunkOffset(ChunkId, Id);
+	usize ChunkSize	  = ObjectRefChunkSize(ChunkId);
+	usize ChunkOffset = ObjectRefChunkOffset(ChunkSize, Id);
 
 	_Atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
 
-	usize Ref =
-		__atomic_load_n((usize *) &Chunk[ChunkOffset], __ATOMIC_ACQUIRE);
+	usize Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (TRUE) {
 		u08 Count = Ref & 0xFF;
 
 		if (Count == 1) {
-			b08 Success = __atomic_compare_exchange_n(
-				(usize *) &Chunk[ChunkOffset],
-				&Ref,
-				0,
-				TRUE,
-				__ATOMIC_ACQ_REL,
-				__ATOMIC_RELAXED
-			);
+			b08 Success = AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0);
 
 			if (Success) {
-				if (Object->Wl.EventQueue)
-					ReleaseEventQueue(Object->Wl.EventQueue);
+				LinkEventQueue(Object, NULL);
 				Heap_FreeA(Object);
 				return;
 			}
 		} else {
 			Assert(Count);
 
-			b08 Success = __atomic_compare_exchange_n(
-				(usize *) &Chunk[ChunkOffset],
+			b08 Success = AtomicCompareExchange(
+				&Chunk[ChunkOffset],
 				&Ref,
 				(Ref & ~(usize) 0xFF) | (Count - 1),
-				TRUE,
-				__ATOMIC_RELEASE,
-				__ATOMIC_RELAXED
+				ATOMIC_FENCE_STORE
 			);
 
 			if (Success) return;
@@ -334,6 +294,6 @@ void
 DestroyObject(object *Object)
 {
 	if (!Object) return;
-	if (__atomic_exchange_n(&Object->Destroyed, TRUE, __ATOMIC_ACQ_REL)) return;
+	if (AtomicExchange(&Object->Destroyed, TRUE)) return;
 	ReleaseObject(Object);
 }
