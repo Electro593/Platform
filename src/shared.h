@@ -90,6 +90,8 @@ typedef u32	 c32;
 #define FLAG_SET(Value, Flag) (((Value) & (Flag)) == (Flag))
 #define ALIGN_UP(Value, Size) (((Value) + ((Size) - 1)) & ~((Size) - 1))
 
+#define MASK(Bits) (((usize) 1 << (Bits)) - 1)
+
 #define ARRAY_COUNT(Array) (sizeof(Array) / sizeof((Array)[0]))
 
 #define _FOREACH(Name, Count, ...) MAC_CONCAT(_FOREACH_, MAC_ARGCOUNT(MAC_SKIP(Count, _, _, __VA_ARGS__)) (Name, __VA_ARGS__))

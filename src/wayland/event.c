@@ -22,8 +22,10 @@ CreateEventQueue(connection *Connection)
 	Assert(Connection);
 	wl_event_queue *WlEventQueue =
 		Heap_AllocateA(Connection->Heap, sizeof(wl_event_queue));
-	WlEventQueue->RefCount	= 1;
-	WlEventQueue->Destroyed = FALSE;
+	*WlEventQueue = (wl_event_queue){
+		.Connection = Connection,
+		.RefCount	= 1,
+	};
 	return WlEventQueue;
 }
 
@@ -47,7 +49,8 @@ void
 DestroyEventQueue(wl_event_queue *WlEventQueue)
 {
 	if (!WlEventQueue) return;
-	if (AtomicExchange(&WlEventQueue->Destroyed, TRUE)) return;
+	if (WlEventQueue->Destroyed) return;
+	WlEventQueue->Destroyed = TRUE;
 
 	u32 RefCount =
 		AtomicSubFetch(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_STORE);

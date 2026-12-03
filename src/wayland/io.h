@@ -9,11 +9,12 @@
 
 #pragma once
 
-#include "shared.h"
-#include "platform/linux/linux.h"
-#include "wayland/protocol/wire.h"
-#include "wayland/connection.h"
-#include "wayland/object.h"
+#include "connection.h"
+#include "object.h"
+#include "protocol/wire.h"
+
+#include <platform/linux/linux.h>
+#include <shared.h>
 
 typedef struct message {
 	object *Object;
@@ -27,15 +28,15 @@ typedef struct message {
 } message;
 
 // TODO: These can call the user's error handler
-[[gnu::format(printf, 2, 3)]] [[noreturn]] void
+[[gnu::format(printf, 2, 3)]] void
 ConnectionError(connection *Connection, c08 *Message, ...);
 [[gnu::format(printf, 2, 3)]] void
 ObjectWarning(object *Object, c08 *Message, ...);
-[[gnu::format(printf, 2, 3)]] [[noreturn]] void
+[[gnu::format(printf, 2, 3)]] void
 ObjectError(object *Object, c08 *Message, ...);
-[[gnu::format(printf, 3, 4)]] [[noreturn]] void
+[[gnu::format(printf, 3, 4)]] void
 RequestError(object *Object, u16 Opcode, c08 *Message, ...);
-[[gnu::format(printf, 4, 5)]] [[noreturn]] void
+[[gnu::format(printf, 4, 5)]] void
 RequestArgError(object *Object, u16 Opcode, u16 ArgIndex, c08 *Message, ...);
 
 message CreateMessage(object *Object, u16 Opcode, u32 WordCount, u32 FileCount);

@@ -83,17 +83,13 @@ void
 WlArrayFree(wl_array Array)
 { Heap_FreeA(Array.Data); }
 
-void
-WlObjectDestroy(wl_object *WlObject)
-{ DestroyObject(WlObjectToObject(WlObject)); }
-
-void
-WlObjectLinkEventQueue(wl_object *WlObject, wl_event_queue *EventQueue)
-{ LinkEventQueue(WlObjectToObject(WlObject), EventQueue); }
-
 wl_event_queue *
-WlDisplayCreateEventQueue(wl_display *Display)
-{ return CreateEventQueue(WlDisplayToDisplayObject(Display)->Connection); }
+WlEventQueueCreate(wl_display *Display)
+{
+	return CreateEventQueue(
+		GetObjectConnection(WlObjectToObject((wl_object *) Display))
+	);
+}
 
 void
 WlEventQueueDestroy(wl_event_queue *WlEventQueue)

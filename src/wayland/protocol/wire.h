@@ -69,11 +69,5 @@ EXPORTED b08	  WlArrayIsEmpty(wl_array WlArray);
 EXPORTED wl_array WlArrayCopy(heap *Heap, wl_array Array);
 EXPORTED void	  WlArrayFree(wl_array Array);
 
-EXPORTED void WlObjectDestroy(wl_object *WlObject);
-
-EXPORTED void
-WlObjectLinkEventQueue(wl_object *WlObject, wl_event_queue *EventQueue);
-
-EXPORTED void
-WlObjectLinkEventQueue(wl_object *WlObject, wl_event_queue *EventQueue);
-EXPORTED wl_event_queue *WlDisplayCreateEventQueue(wl_display *Display);
+EXPORTED wl_event_queue *WlEventQueueCreate(wl_display *Display);
+EXPORTED void WlEventQueueDestroy(wl_event_queue *WlEventQueue);
