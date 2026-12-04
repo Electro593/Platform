@@ -7,15 +7,29 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "connection.h"
+#pragma once
+
 #include "protocol/wire.h"
 #include "protocol/wli.h"
 
 #include <shared.h>
 
-#define OBJECT_REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
+#define MIN_CLIENT_OBJECT_ID 1
+#define MIN_SERVER_OBJECT_ID 0xFF000000
+
+// The first 25 chunks (32 - (8 - 1)) store client object refs, and
+// increase in capacity: 2^8, 2^8, 2^9, 2^10, ..., 2^30, (2^31 - 2^24). The
+// following 17 chunks store server object refs, and go as follows: 2^8,
+// 2^8, 2^9, ..., 2^22, 2^23.
+#define INITIAL_OBJECT_CAPACITY_EXP 8
+#define CLIENT_CHUNK_COUNT			(32 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
+#define SERVER_CHUNK_COUNT			(24 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
+
+typedef struct connection connection;
 
 WLI_DEFINE_HEADER(WL_OBJECT)
+
+typedef usize object_ref;
 
 typedef struct object_id_range {
 	struct object_id_range *Next;
@@ -28,12 +42,11 @@ typedef struct object {
 } object;
 
 typedef struct display_object {
-	object		Object;
-	connection *Connection;
+	object			   Object;
+	connection * const Connection;
 } display_object;
 
-object *WlObjectToObject(wl_object *WlObject);
-
+object	   *WlObjectToObject(wl_object *WlObject);
 connection *GetObjectConnection(object *Object);
 
 void LinkEventQueue(object *Object, wl_event_queue *EventQueue);

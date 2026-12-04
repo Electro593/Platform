@@ -7,6 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#pragma once
+
 #include "protocol/wire.h"
 
 #include <shared.h>

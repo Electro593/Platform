@@ -49,8 +49,6 @@ void
 DestroyEventQueue(wl_event_queue *WlEventQueue)
 {
 	if (!WlEventQueue) return;
-	if (WlEventQueue->Destroyed) return;
-	WlEventQueue->Destroyed = TRUE;
 
 	u32 RefCount =
 		AtomicSubFetch(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_STORE);
