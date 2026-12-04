@@ -23,10 +23,7 @@ CreateEventQueue(connection *Connection)
 	Assert(Connection);
 	wl_event_queue *WlEventQueue =
 		Heap_AllocateA(Connection->Heap, sizeof(wl_event_queue));
-	*WlEventQueue = (wl_event_queue){
-		.Connection = Connection,
-		.RefCount	= 1,
-	};
+	*WlEventQueue = (wl_event_queue){Connection, 1};
 	return WlEventQueue;
 }
 

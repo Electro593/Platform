@@ -119,10 +119,10 @@ static unpacked_ref
 UnpackRef(object_ref Ref)
 {
 	return (unpacked_ref){
-		.Offset	   = (Ref >> OFFSET_SHIFT) & ~MASK(ALLOC_ALIGN_EXP),
-		.Released  = (Ref >> (REFCOUNT_BITS + 1)) & 1,
-		.Destroyed = (Ref >> REFCOUNT_BITS) & 1,
-		.RefCount  = Ref & MASK(REFCOUNT_BITS),
+		(Ref >> OFFSET_SHIFT) & ~MASK(ALLOC_ALIGN_EXP),
+		(Ref >> (REFCOUNT_BITS + 1)) & 1,
+		(Ref >> REFCOUNT_BITS) & 1,
+		Ref & MASK(REFCOUNT_BITS)
 	};
 }
 
@@ -131,10 +131,9 @@ NewObjectRef(const connection *Connection, const object *Object)
 {
 	Assert(Connection);
 	Assert(Object);
-	return PackRef((unpacked_ref){
-		.Offset	  = (usize) Object - (usize) Connection->Heap,
-		.RefCount = 1,
-	});
+	return PackRef((
+		unpacked_ref
+	){(usize) Object - (usize) Connection->Heap, false, false, 1});
 }
 
 static object *
@@ -185,7 +184,7 @@ FreeObjectIdImmediately(connection *Connection, u32 Id)
 		object_id_range *NewRange =
 			Heap_AllocateA(Connection->Heap, sizeof(*NewRange));
 
-		*NewRange = (object_id_range){ .Start = Id, .End = Id, .Next = *Range };
+		*NewRange = (object_id_range){*Range, Id, Id};
 		*Range	  = NewRange;
 	} else if (Id == (*Range)->End + 1) {
 		object_id_range *Next = (*Range)->Next;
@@ -287,30 +286,27 @@ InitializeObject(
 	usize	ObjectSize = Id == 1 ? sizeof(display_object) : sizeof(object);
 	object *Object	   = Heap_AllocateA(Connection->Heap, ObjectSize);
 
-	object ObjectDefn = {
-		.Wl = {
-			.Id		   = Id,
-			.Version   = Version ? Version : 1,
-			.Interface = IsShim ? nullptr : Interface,
-			.Display   = !IsShim && Id == 1 ? (wl_display*)Object : Connection->Display,
-			.EventQueue = EventQueue,
-			.CreateShim = Interface->VTable.CreateShim,
-			.LinkEventQueue = Interface->VTable.LinkEventQueue,
-			.DestroyClient = Interface->VTable.DestroyClient,
-			.Requests = Interface->VTable.Requests,
-			.Events = Events,
-		},
-	};
+	if (!Version) Version = 1;
+	wl_display *Display =
+		!IsShim && Id == 1 ? (wl_display *) Object : Connection->Display;
 
-	if (Id == 1) {
-		Mem_Cpy(
-			Object,
-			&(display_object){ .Object = ObjectDefn, .Connection = Connection },
-			ObjectSize
-		);
-	} else {
-		Mem_Cpy(Object, &ObjectDefn, ObjectSize);
-	}
+	object ObjectDefn = {{
+		Id,
+		Version,
+		IsShim ? nullptr : Interface,
+		Display,
+		EventQueue,
+		nullptr,
+		Interface->VTable.CreateShim,
+		Interface->VTable.LinkEventQueue,
+		Interface->VTable.DestroyClient,
+		Interface->VTable.Requests,
+		Events,
+	}};
+
+	if (Id == 1)
+		Mem_Cpy(Object, &(display_object){ObjectDefn, Connection}, ObjectSize);
+	else Mem_Cpy(Object, &ObjectDefn, ObjectSize);
 
 	return Object;
 }

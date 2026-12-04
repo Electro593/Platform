@@ -40,7 +40,7 @@ WlFixedFromR64(r64 Value)
 
 wl_array
 WlArray(wl_uint Size, void *Data)
-{ return (wl_array){ .Size = Size, .Data = Data }; }
+{ return (wl_array){Size, Data}; }
 
 wl_array
 WlArrayClone(heap *Heap, wl_array Array)

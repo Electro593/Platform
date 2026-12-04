@@ -1,6 +1,6 @@
 BasedOnStyle: LLVM
 AlignAfterOpenBracket: BlockIndent
-AlignArrayOfStructures: Right
+AlignArrayOfStructures: None
 AlignConsecutiveAssignments:
   Enabled: true
   AcrossEmptyLines: false
@@ -79,7 +79,7 @@ BreakBinaryOperations: RespectPrecedence
 BreakStringLiterals: true
 ColumnLimit: 80
 ContinuationIndentWidth: 4
-Cpp11BracedListStyle: false
+Cpp11BracedListStyle: true
 DerivePointerAlignment: false
 DisableFormat: false
 ForEachMacros:
