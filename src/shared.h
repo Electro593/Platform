@@ -11,8 +11,6 @@
 #define _SHARED_H
 
 #define atomic _Atomic
-#define bool _Bool
-#define ASSERT _Static_assert
 
 #if defined(__GNUC__) || defined(__clang__)
 #define exported [[gnu::visibility("default")]]
@@ -40,8 +38,13 @@ static_assert(sizeof(s32) == 4, "s32 must be 32-bit!");
 static_assert(sizeof(u32) == 4, "u32 must be 32-bit!");
 
 #if _WORD_SIZE == 64
+#if defined(_MSC_VER)
 typedef signed long long   s64;
 typedef unsigned long long u64;
+#else
+typedef signed long   s64;
+typedef unsigned long u64;
+#endif
 static_assert(sizeof(s64) == 8, "s64 must be 64-bit!");
 static_assert(sizeof(u64) == 8, "u64 must be 64-bit!");
 #endif

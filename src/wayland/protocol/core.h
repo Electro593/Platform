@@ -47,12 +47,12 @@ typedef enum wl_display_error : u32 {
 #define WL_SHM_POOL(T, Q, E, C)       \
 	T(WlShmPool, wl_shm_pool, WL_SHM) \
 	Q(O(C, CreateBuffer),             \
-		N(WL_BUFFER),                 \
-		I(Offset),                    \
-		I(Width),                     \
-		I(Height),                    \
-		I(Stride),                    \
-		U(Format, wl_shm_format))     \
+	  N(WL_BUFFER),                   \
+	  I(Offset),                      \
+	  I(Width),                       \
+	  I(Height),                      \
+	  I(Stride),                      \
+	  U(Format, wl_shm_format))       \
 	Q(D(C, Destroy))                  \
 	Q(O(C, Resize), I(Size))
 
@@ -238,11 +238,11 @@ typedef enum wl_shm_format : u32 {
 	Q(D(C, Destroy))                                                    \
 	Q(O(C, Finish, 3))                                                  \
 	Q(O(C, SetActions, 3),                                              \
-		U(DndActions, wl_data_device_manager_dnd_action),               \
-		U(PreferredAction, wl_data_device_manager_dnd_action))          \
+	  U(DndActions, wl_data_device_manager_dnd_action),                 \
+	  U(PreferredAction, wl_data_device_manager_dnd_action))            \
 	E(O(C, Offer), S(MimeType))                                         \
 	E(O(C, SourceActions, 3),                                           \
-		U(SourceActions, wl_data_device_manager_dnd_action))            \
+	  U(SourceActions, wl_data_device_manager_dnd_action))              \
 	E(O(C, Action, 3), U(DndAction, wl_data_device_manager_dnd_action))
 
 typedef enum wl_data_offer_error : u32 {
@@ -272,19 +272,19 @@ typedef enum wl_data_source_error : u32 {
 #define WL_DATA_DEVICE(T, Q, E, C)                              \
 	T(WlDataDevice, wl_data_device, WL_DATA_DEVICE_MANAGER)     \
 	Q(O(C, StartDrag),                                          \
-		O(, WL_DATA_SOURCE, TRUE),                              \
-		O(Origin, WL_SURFACE),                                  \
-		O(Icon, WL_SURFACE, TRUE),                              \
-		U(Serial))                                              \
+	  O(, WL_DATA_SOURCE, TRUE),                                \
+	  O(Origin, WL_SURFACE),                                    \
+	  O(Icon, WL_SURFACE, TRUE),                                \
+	  U(Serial))                                                \
 	Q(O(C, SetSelection), O(, WL_DATA_SOURCE, TRUE), U(Serial)) \
 	Q(D(C, Release, 2))                                         \
 	E(O(C, DataOffer), N(WL_DATA_OFFER))                        \
 	E(O(C, Enter),                                              \
-		U(Serial),                                              \
-		O(WL_SURFACE),                                          \
-		R(X),                                                   \
-		R(Y),                                                   \
-		O(, WL_DATA_OFFER, TRUE))                               \
+	  U(Serial),                                                \
+	  O(WL_SURFACE),                                            \
+	  R(X),                                                     \
+	  R(Y),                                                     \
+	  O(, WL_DATA_OFFER, TRUE))                                 \
 	E(O(C, Leave))                                              \
 	E(O(C, Motion), U(Time), R(X), R(Y))                        \
 	E(O(C, Drop))                                               \
@@ -323,21 +323,21 @@ typedef enum wl_shell_error : u32 {
 	Q(O(C, Resize), O(WL_SEAT), U(Serial), U(Edges, wl_shell_surface_resize))  \
 	Q(O(C, SetToplevel))                                                       \
 	Q(O(C, SetTransient),                                                      \
-		O(Parent, WL_SURFACE),                                                 \
-		I(X),                                                                  \
-		I(Y),                                                                  \
-		U(Flags, wl_shell_surface_transient))                                  \
+	  O(Parent, WL_SURFACE),                                                   \
+	  I(X),                                                                    \
+	  I(Y),                                                                    \
+	  U(Flags, wl_shell_surface_transient))                                    \
 	Q(O(C, SetFullscreen),                                                     \
-		U(Method, wl_shell_surface_fullscreen_method),                         \
-		U(Framerate),                                                          \
-		O(, WL_OUTPUT, TRUE))                                                  \
+	  U(Method, wl_shell_surface_fullscreen_method),                           \
+	  U(Framerate),                                                            \
+	  O(, WL_OUTPUT, TRUE))                                                    \
 	Q(O(C, SetPopup),                                                          \
-		O(WL_SEAT),                                                            \
-		U(Serial),                                                             \
-		O(Parent, WL_SURFACE),                                                 \
-		I(X),                                                                  \
-		I(Y),                                                                  \
-		U(Flags, wl_shell_surface_transient))                                  \
+	  O(WL_SEAT),                                                              \
+	  U(Serial),                                                               \
+	  O(Parent, WL_SURFACE),                                                   \
+	  I(X),                                                                    \
+	  I(Y),                                                                    \
+	  U(Flags, wl_shell_surface_transient))                                    \
 	Q(O(C, SetMaximized), O(, WL_OUTPUT, TRUE))                                \
 	Q(O(C, SetTitle), S(Title))                                                \
 	Q(O(C, SetClass), S(Class))                                                \
@@ -418,19 +418,19 @@ typedef enum wl_seat_error : u32 {
 #define WL_POINTER(T, Q, E, C)                                         \
 	T(WlPointer, wl_pointer, WL_SEAT)                                  \
 	Q(O(C, SetCursor),                                                 \
-		U(Serial),                                                     \
-		O(, WL_SURFACE, TRUE),                                         \
-		I(HotspotX),                                                   \
-		I(HotspotY))                                                   \
+	  U(Serial),                                                       \
+	  O(, WL_SURFACE, TRUE),                                           \
+	  I(HotspotX),                                                     \
+	  I(HotspotY))                                                     \
 	Q(D(C, Release, 3))                                                \
 	E(O(C, Enter), U(Serial), O(WL_SURFACE), R(SurfaceX), R(SurfaceY)) \
 	E(O(C, Leave), U(Serial), O(WL_SURFACE))                           \
 	E(O(C, Motion), U(Time), R(SurfaceX), R(SurfaceY))                 \
 	E(O(C, Button),                                                    \
-		U(Serial),                                                     \
-		U(Time),                                                       \
-		U(Button),                                                     \
-		U(State, wl_pointer_button_state))                             \
+	  U(Serial),                                                       \
+	  U(Time),                                                         \
+	  U(Button),                                                       \
+	  U(State, wl_pointer_button_state))                               \
 	E(O(C, Axis), U(Time), U(Axis, wl_pointer_axis), R(Value))         \
 	E(O(C, Frame, 5))                                                  \
 	E(O(C, AxisSource, 5), U(AxisSource, wl_pointer_axis_source))      \
@@ -438,8 +438,8 @@ typedef enum wl_seat_error : u32 {
 	E(O(C, AxisDiscrete, 5, 7), U(Axis, wl_pointer_axis), I(Discrete)) \
 	E(O(C, AxisValue120, 8), U(Axis, wl_pointer_axis), I(Value120))    \
 	E(O(C, AxisRelativeDirection, 9),                                  \
-		U(Axis, wl_pointer_axis),                                      \
-		U(Direction, wl_pointer_axis_relative_direction))              \
+	  U(Axis, wl_pointer_axis),                                        \
+	  U(Direction, wl_pointer_axis_relative_direction))                \
 	E(O(C, Warp, 11), R(SurfaceX), R(SurfaceY))
 
 typedef enum wl_pointer_error : u32 {
@@ -476,11 +476,11 @@ typedef enum wl_pointer_axis_relative_direction : u32 {
 	E(O(C, Leave), U(Serial), O(WL_SURFACE))                                  \
 	E(O(C, Key), U(Serial), U(Time), U(Key), U(State, wl_keyboard_key_state)) \
 	E(O(C, Modifiers),                                                        \
-		U(Serial),                                                            \
-		U(ModsDepressed),                                                     \
-		U(ModsLatched),                                                       \
-		U(ModsLocked),                                                        \
-		U(Group))                                                             \
+	  U(Serial),                                                              \
+	  U(ModsDepressed),                                                       \
+	  U(ModsLatched),                                                         \
+	  U(ModsLocked),                                                          \
+	  U(Group))                                                               \
 	E(O(C, RepeatInfo, 4), I(Rate), I(Delay))
 
 typedef enum wl_keyboard_keymap_format : u32 {
@@ -509,14 +509,14 @@ typedef enum wl_keyboard_key_state : u32 {
 	T(WlOutput, wl_output, WL_REGISTRY, 4)                                   \
 	Q(D(C, Release, 3))                                                      \
 	E(O(C, Geometry),                                                        \
-		I(X),                                                                \
-		I(Y),                                                                \
-		I(PhysicalWidth),                                                    \
-		I(PhysicalHeight),                                                   \
-		I(Subpixel, wl_output_subpixel),                                     \
-		S(Make),                                                             \
-		S(Model),                                                            \
-		I(Transform, wl_output_transform))                                   \
+	  I(X),                                                                  \
+	  I(Y),                                                                  \
+	  I(PhysicalWidth),                                                      \
+	  I(PhysicalHeight),                                                     \
+	  I(Subpixel, wl_output_subpixel),                                       \
+	  S(Make),                                                               \
+	  S(Model),                                                              \
+	  I(Transform, wl_output_transform))                                     \
 	E(O(C, Mode), U(Flags, wl_output_mode), I(Width), I(Height), I(Refresh)) \
 	E(O(C, Done, 2))                                                         \
 	E(O(C, Scale, 2), I(Factor))                                             \
@@ -558,9 +558,9 @@ typedef enum wl_output_mode : u32 {
 	T(WlSubcompositor, wl_subcompositor, WL_REGISTRY) \
 	Q(D(C, Destroy))                                  \
 	Q(O(C, GetSubsurface),                            \
-		N(WL_SUBSURFACE),                             \
-		O(WL_SURFACE),                                \
-		O(Parent, WL_SURFACE))
+	  N(WL_SUBSURFACE),                               \
+	  O(WL_SURFACE),                                  \
+	  O(Parent, WL_SURFACE))
 
 typedef enum wl_subcompositor_error : u32 {
 	WL_SUBCOMPOSITOR_ERROR_BAD_SURFACE = 0,

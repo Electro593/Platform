@@ -21,35 +21,35 @@
 	Q(O(C, CreateParams), N(ZWP_LINUX_BUFFER_PARAMS_V1))            \
 	Q(O(C, GetDefaultFeedback, 4), N(ZWP_LINUX_DMABUF_FEEDBACK_V1)) \
 	Q(O(C, GetSurfaceFeedback, 4),                                  \
-		N(ZWP_LINUX_DMABUF_FEEDBACK_V1),                            \
-		O(WL_SURFACE))                                              \
+	  N(ZWP_LINUX_DMABUF_FEEDBACK_V1),                              \
+	  O(WL_SURFACE))                                                \
 	E(O(C, Format, 1, 3), U(Format, drm_format))                    \
 	E(O(C, Modifier, 3, 3),                                         \
-		U(Format, drm_format),                                      \
-		U(ModifierHigh),                                            \
-		U(ModifierLow))
+	  U(Format, drm_format),                                        \
+	  U(ModifierHigh),                                              \
+	  U(ModifierLow))
 
 #define ZWP_LINUX_BUFFER_PARAMS_V1(T, Q, E, C)                                 \
 	T(ZwpLinuxBufferParamsV1, zwp_linux_buffer_params_v1, ZWP_LINUX_DMABUF_V1) \
 	Q(D(C, Destroy))                                                           \
 	Q(O(C, Add),                                                               \
-		F(Fd),                                                                 \
-		U(PlaneIndex),                                                         \
-		U(Offset),                                                             \
-		U(Stride),                                                             \
-		U(ModifierHigh),                                                       \
-		U(ModifierLow))                                                        \
+	  F(Fd),                                                                   \
+	  U(PlaneIndex),                                                           \
+	  U(Offset),                                                               \
+	  U(Stride),                                                               \
+	  U(ModifierHigh),                                                         \
+	  U(ModifierLow))                                                          \
 	Q(O(C, Create),                                                            \
-		I(Width),                                                              \
-		I(Height),                                                             \
-		U(Format, drm_format),                                                 \
-		U(Flags, zwp_linux_buffer_params_v1_flags))                            \
+	  I(Width),                                                                \
+	  I(Height),                                                               \
+	  U(Format, drm_format),                                                   \
+	  U(Flags, zwp_linux_buffer_params_v1_flags))                              \
 	Q(O(C, CreateImmed, 2),                                                    \
-		N(WL_BUFFER),                                                          \
-		I(Width),                                                              \
-		I(Height),                                                             \
-		U(Format, drm_format),                                                 \
-		U(Flags, zwp_linux_buffer_params_v1_flags))                            \
+	  N(WL_BUFFER),                                                            \
+	  I(Width),                                                                \
+	  I(Height),                                                               \
+	  U(Format, drm_format),                                                   \
+	  U(Flags, zwp_linux_buffer_params_v1_flags))                              \
 	Q(O(C, SetSamplingDevice, 6), A(Device))                                   \
 	E(O(C, Created), N(WL_BUFFER))                                             \
 	E(O(C, Failed))
@@ -74,8 +74,8 @@ typedef enum zwp_linux_buffer_params_v1_flags : u32 {
 
 #define ZWP_LINUX_DMABUF_FEEDBACK_V1(T, Q, E, C) \
 	T(ZwpLinuxDmabufFeedbackV1,                  \
-		zwp_linux_dmabuf_feedback_v1,            \
-		ZWP_LINUX_DMABUF_V1)                     \
+	  zwp_linux_dmabuf_feedback_v1,              \
+	  ZWP_LINUX_DMABUF_V1)                       \
 	Q(D(C, Destroy))                             \
 	E(O(C, Done))                                \
 	E(O(C, Format_table), F(Fd), U(Size))        \

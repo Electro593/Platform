@@ -233,7 +233,7 @@ AcquireObject(connection *Connection, u32 Id)
 			ConnectionError(
 				Connection,
 				"Failed to acquire object %u: too many concurrent references "
-				"(max %llu).",
+				"(max %zu).",
 				Id,
 				MASK(OBJECT_REFCOUNT_BITS)
 			);

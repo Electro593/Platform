@@ -92,36 +92,36 @@ typedef enum wl_drm_capability {
 	T(WlDrm, wl_drm, WL_REGISTRY, 2, TRUE)             \
 	Q(O(C, Authenticate), U(Id))                       \
 	Q(O(C, CreateBuffer),                              \
-		N(WL_BUFFER),                                  \
-		U(Name),                                       \
-		I(Width),                                      \
-		I(Height),                                     \
-		U(Stride),                                     \
-		U(Format))                                     \
+	  N(WL_BUFFER),                                    \
+	  U(Name),                                         \
+	  I(Width),                                        \
+	  I(Height),                                       \
+	  U(Stride),                                       \
+	  U(Format))                                       \
 	Q(O(C, CreatePlanarBuffer),                        \
-		N(WL_BUFFER),                                  \
-		U(Name),                                       \
-		I(Width),                                      \
-		I(Height),                                     \
-		U(Format),                                     \
-		I(Offset0),                                    \
-		I(Stride0),                                    \
-		I(Offset1),                                    \
-		I(Stride1),                                    \
-		I(Offset2),                                    \
-		I(Stride2))                                    \
+	  N(WL_BUFFER),                                    \
+	  U(Name),                                         \
+	  I(Width),                                        \
+	  I(Height),                                       \
+	  U(Format),                                       \
+	  I(Offset0),                                      \
+	  I(Stride0),                                      \
+	  I(Offset1),                                      \
+	  I(Stride1),                                      \
+	  I(Offset2),                                      \
+	  I(Stride2))                                      \
 	Q(O(C, CreatePrimeBuffer, 2),                      \
-		N(WL_BUFFER),                                  \
-		F(Name),                                       \
-		I(Width),                                      \
-		I(Height),                                     \
-		U(Format),                                     \
-		I(Offset0),                                    \
-		I(Stride0),                                    \
-		I(Offset1),                                    \
-		I(Stride1),                                    \
-		I(Offset2),                                    \
-		I(Stride2))                                    \
+	  N(WL_BUFFER),                                    \
+	  F(Name),                                         \
+	  I(Width),                                        \
+	  I(Height),                                       \
+	  U(Format),                                       \
+	  I(Offset0),                                      \
+	  I(Stride0),                                      \
+	  I(Offset1),                                      \
+	  I(Stride1),                                      \
+	  I(Offset2),                                      \
+	  I(Stride2))                                      \
 	E(O(C, Device), S(Name))                           \
 	E(O(C, Format), U(Format, wl_drm_format))          \
 	E(O(C, Authenticated))                             \

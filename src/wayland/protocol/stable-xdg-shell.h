@@ -32,18 +32,18 @@ typedef enum xdg_wm_base_error : u32 {
 	XDG_WM_BASE_ERROR_UNRESPONSIVE			= 6,
 } xdg_wm_base_error;
 
-#define XDG_POSITIONER(T, Q, E, C)                                     \
-	T(XdgPositioner, xdg_positioner, XDG_WM_BASE)                      \
-	Q(D(C, Destroy))                                                   \
-	Q(O(C, SetSize), I(Width), I(Height))                              \
-	Q(O(C, SetAnchorRect), I(X), I(Y), I(Width), I(Height))            \
-	Q(O(C, SetAnchor), U(Anchor, xdg_positioner_anchor))               \
-	Q(O(C, SetGravity), U(Gravity, xdg_positioner_gravity))            \
-	Q(O(C, SetConstraintAdjustment),                                   \
-		U(ConstraintAdjustment, xdg_positioner_constraint_adjustment)) \
-	Q(O(C, SetOffset), I(X), I(Y))                                     \
-	Q(O(C, SetReactive, 3))                                            \
-	Q(O(C, SetParentSize, 3), I(ParentWidth), I(ParentHeight))         \
+#define XDG_POSITIONER(T, Q, E, C)                                   \
+	T(XdgPositioner, xdg_positioner, XDG_WM_BASE)                    \
+	Q(D(C, Destroy))                                                 \
+	Q(O(C, SetSize), I(Width), I(Height))                            \
+	Q(O(C, SetAnchorRect), I(X), I(Y), I(Width), I(Height))          \
+	Q(O(C, SetAnchor), U(Anchor, xdg_positioner_anchor))             \
+	Q(O(C, SetGravity), U(Gravity, xdg_positioner_gravity))          \
+	Q(O(C, SetConstraintAdjustment),                                 \
+	  U(ConstraintAdjustment, xdg_positioner_constraint_adjustment)) \
+	Q(O(C, SetOffset), I(X), I(Y))                                   \
+	Q(O(C, SetReactive, 3))                                          \
+	Q(O(C, SetParentSize, 3), I(ParentWidth), I(ParentHeight))       \
 	Q(O(C, SetParentConfigure, 3), U(Serial))
 
 typedef enum xdg_positioner_error : u32 {
