@@ -177,8 +177,8 @@ find_modules() {
 	for Module in $Modules; do
 		ModuleName="$(basename $Module)"
 		if [ -d "$Module/include" ]; then
-			DllCompilerSwitches="$DllCompilerSwitches -isystem \"$Module/include\""
-			ExeCompilerSwitches="$ExeCompilerSwitches -isystem \"$Module/include\""
+			DllCompilerSwitches="$DllCompilerSwitches -isystem \"$(realpath -- $Module/include)\""
+			ExeCompilerSwitches="$ExeCompilerSwitches -isystem \"$(realpath -- $Module/include)\""
 		fi
 	done
 }

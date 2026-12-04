@@ -1,5 +1,4 @@
 CC := gcc
-LD := gcc-ld
 
 SRCS := $(shell find $(SRC_DIR) -name '*.c')
 DEPS := $(patsubst $(SRC_DIR)/%.c, $(TMP_DIR)/%.d, $(SRCS))
@@ -25,11 +24,11 @@ $(TMP_DIR)/%.o: $(SRC_DIR)/%.c | $(GCH)
 	$(CC) $(CFLAGS) -c $(if $(PCH),-include $(abspath $(basename $(GCH))),) -MMD -MP -MT $@ -MF $(@:.o=.d) -save-temps=obj -o $@ $<
 
 $(OUT_DIR)/%.so: $(OBJS)
-	$(LD) $(LDFLAGS) -o $@ $^
+	$(CC) $(LDFLAGS) -o $@ $^
 	readelf -a $@ > $@.dump
 
 $(OUT_DIR)/%.dll: $(OBJS)
-	$(LD) $(LDFLAGS) -o $@ $^
+	$(CC) $(LDFLAGS) -o $@ $^
 	objdump -x $@ > $@.dump
 
 -include $(DEPS) $(GCHD)
