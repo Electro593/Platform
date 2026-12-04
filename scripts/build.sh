@@ -8,11 +8,13 @@ echo_help() {
 	echo "build.sh [OPTIONS]"
 	echo "  OPTIONS:"
 	echo "    -p=  --platform=  |  'win32' for windows, 'linux' for linux"
-	echo "    -a=  --arch=      |  'amd64' for AMD64"
+	echo "    -a=  --arch=      |  'x86_64'"
 	echo "    -m=  --mode=      |  'debug' (default), 'release' for optimizations"
 	echo "    -h   --help       |  Display all options and their descriptions"
 	echo
 }
+
+Arch=$(uname -m)
 
 while [[ $# -gt 0 ]]; do
 	case $1 in
@@ -68,8 +70,8 @@ else
 	exit 1
 fi
 
-if [[ "$Arch" = "amd64" ]]; then
-	echo "Targetting amd64"
+if [ "$Arch" = "x86_64" ] || [ "$Arch" = "amd64" ]; then
+	echo "Targetting x86_64"
 	CompilerSwitches="$CompilerSwitches -D_X64"
 else
 	echo "Unknown arch option $Arch"
