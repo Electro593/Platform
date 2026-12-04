@@ -23,35 +23,42 @@
 #define _MAC_STR(...)	  #__VA_ARGS__
 #define MAC_STR(...)	  _MAC_STR(__VA_ARGS__)
 
-#define _MAC_IF_(Then, Else)  Else
-#define _MAC_IF_0(Then, Else) Else
-#define _MAC_IF_1(Then, Else) Then
-#define _MAC_IF(Bit)		  _MAC_IF_##Bit
-#define MAC_IF(Bit)			  _MAC_IF(Bit)
+#define _MAC_IF_(Then, Else)	  Else
+#define _MAC_IF_0(Then, Else)	  Else
+#define _MAC_IF_false(Then, Else) Else
+#define _MAC_IF_1(Then, Else)	  Then
+#define _MAC_IF_true(Then, Else)  Then
+#define _MAC_IF(Bit)			  _MAC_IF_##Bit
+#define MAC_IF(Bit)				  _MAC_IF(Bit)
 
 #define _MAC_WHEN_(...)
 #define _MAC_WHEN_0(...)
-#define _MAC_WHEN_1(...) __VA_ARGS__
-#define _MAC_WHEN(Bit)	 _MAC_WHEN_##Bit
-#define MAC_WHEN(Bit)	 _MAC_WHEN(Bit)
+#define _MAC_WHEN_false(...)
+#define _MAC_WHEN_1(...)	__VA_ARGS__
+#define _MAC_WHEN_true(...) __VA_ARGS__
+#define _MAC_WHEN(Bit)		_MAC_WHEN_##Bit
+#define MAC_WHEN(Bit)		_MAC_WHEN(Bit)
 
-#define _MAC_UNLESS_(...)	 __VA_ARGS__
-#define _MAC_UNLESS_0(...) __VA_ARGS__
+#define _MAC_UNLESS_(...)	   __VA_ARGS__
+#define _MAC_UNLESS_0(...)	   __VA_ARGS__
+#define _MAC_UNLESS_false(...) __VA_ARGS__
 #define _MAC_UNLESS_1(...)
+#define _MAC_UNLESS_true(...)
 #define _MAC_UNLESS(Bit) _MAC_UNLESS_##Bit
-#define MAC_UNLESS(Bit)  _MAC_UNLESS(Bit)
+#define MAC_UNLESS(Bit)	 _MAC_UNLESS(Bit)
 
 // clang-format off
 #define _MAC_ARG16(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, ...) _16
 #define _MAC_LEN(...) _MAC_ARG16(__VA_ARGS__, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, )
 #define MAC_IS_LIST(...) _MAC_ARG16(__VA_ARGS__, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, )
 // clang-format on
-#define MAC_IF_LIST(...) MAC_IF(MAC_IS_LIST(__VA_ARGS__))
+#define MAC_IF_LIST(...) MAC_IF (MAC_IS_LIST(__VA_ARGS__))
 
 #define MAC_IS_EMPTY(...) _MAC_HEAD(__VA_OPT__(0, ) 1, )
-#define MAC_IF_EMPTY(...) MAC_IF(MAC_IS_EMPTY(__VA_ARGS__))
+#define MAC_IF_EMPTY(...) MAC_IF (MAC_IS_EMPTY(__VA_ARGS__))
 
-#define MAC_LEN(...) MAC_IF_EMPTY(__VA_ARGS__)(0, _MAC_LEN(, __VA_ARGS__))
+#define MAC_LEN(...)                                        \
+	MAC_IF_EMPTY (__VA_ARGS__) (0, _MAC_LEN(, __VA_ARGS__))
 
 #define _MAC_MAP_0(C, M, S)
 #define _MAC_MAP_1(C, M, S, A)		M(C, A)

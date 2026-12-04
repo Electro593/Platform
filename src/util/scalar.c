@@ -19,11 +19,6 @@
 #define S16_MAX ((s16)0x7FFFll)
 #define U16_MAX ((u16)0xFFFFull)
 
-#define S32_MIN ((s32)0x80000000ll)
-#define U32_MIN ((u32)0x00000000ull)
-#define S32_MAX ((s32)0x7FFFFFFFll)
-#define U32_MAX ((u32)0xFFFFFFFFull)
-
 #if _WORD_SIZE == 64
 #define S64_MIN ((s64)0x8000000000000000ll)
 #define U64_MIN ((u64)0x0000000000000000ull)

@@ -102,8 +102,8 @@ PackRef(unpacked_ref Unpacked)
 	Assert(Unpacked.RefCount <= MASK(REFCOUNT_BITS));
 
 	return (Unpacked.Offset << OFFSET_SHIFT)
-		 | (Unpacked.Released << (REFCOUNT_BITS + 1))
-		 | (Unpacked.Destroyed << REFCOUNT_BITS)
+		 | ((usize) Unpacked.Released << (REFCOUNT_BITS + 1))
+		 | ((usize) Unpacked.Destroyed << REFCOUNT_BITS)
 		 | Unpacked.RefCount;
 }
 
@@ -220,7 +220,7 @@ FreeObjectId(connection *Connection, u32 Id)
 		Assert(!Unpacked.Released);
 		Unpacked.Released = true;
 
-		b08 Success = AtomicCompareExchange(
+		bool Success = AtomicCompareExchange(
 			&Chunk[ChunkOffset],
 			&Ref,
 			PackRef(Unpacked),
@@ -372,7 +372,7 @@ AcquireObject(connection *Connection, u32 Id)
 		}
 		Unpacked.RefCount++;
 
-		b08 Success = AtomicCompareExchange(
+		bool Success = AtomicCompareExchange(
 			&Chunk[ChunkOffset],
 			&Ref,
 			PackRef(Unpacked),
@@ -404,7 +404,7 @@ ReleaseObject(object *Object)
 		Unpacked.RefCount--;
 
 		if (Unpacked.RefCount) {
-			b08 Success = AtomicCompareExchange(
+			bool Success = AtomicCompareExchange(
 				&Chunk[ChunkOffset],
 				&Ref,
 				PackRef(Unpacked),
@@ -414,10 +414,13 @@ ReleaseObject(object *Object)
 		} else {
 			Assert(Unpacked.Destroyed);
 			if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0)) {
-				if (Id == 1 && !DestroyConnection(Connection)) return;
-				if (Unpacked.Released) FreeObjectIdImmediately(Connection, Id);
-				if (Object->Wl.Events) Heap_FreeA((void *) Object->Wl.Events);
-				Heap_FreeA(Object);
+				if (Id == 1) {
+					DestroyConnection(Connection);
+				} else {
+					if (Unpacked.Released) FreeObjectIdImmediately(Connection, Id);
+					if (Object->Wl.Events) Heap_FreeA((void *) Object->Wl.Events);
+					Heap_FreeA(Object);
+				}
 				return;
 			}
 		}

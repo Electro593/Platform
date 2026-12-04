@@ -88,7 +88,7 @@ typedef enum xdg_positioner_constraint_adjustment : u32 {
 	T(XdgSurface, xdg_surface, XDG_WM_BASE)                                \
 	Q(D(C, Destroy))                                                       \
 	Q(O(C, GetToplevel), N(XDG_TOPLEVEL))                                  \
-	Q(O(C, GetPopup), N(XDG_POPUP), O(, WL_THIS, TRUE), O(XDG_POSITIONER)) \
+	Q(O(C, GetPopup), N(XDG_POPUP), O(, WL_THIS, true), O(XDG_POSITIONER)) \
 	Q(O(C, SetWindowGeometry), I(X), I(Y), I(Width), I(Height))            \
 	Q(O(C, AckConfigure), U(Serial))                                       \
 	E(O(C, Configure), U(Serial))
@@ -105,7 +105,7 @@ typedef enum xdg_surface_error : u32 {
 #define XDG_TOPLEVEL(T, Q, E, C)                                               \
 	T(XdgToplevel, xdg_toplevel, XDG_SURFACE)                                  \
 	Q(D(C, Destroy))                                                           \
-	Q(O(C, SetParent), O(, WL_THIS, TRUE))                                     \
+	Q(O(C, SetParent), O(, WL_THIS, true))                                     \
 	Q(O(C, SetTitle), S(Title))                                                \
 	Q(O(C, SetAppId), S(AppId))                                                \
 	Q(O(C, ShowWindowMenu), O(WL_SEAT), U(Serial), I(X), I(Y))                 \
@@ -115,7 +115,7 @@ typedef enum xdg_surface_error : u32 {
 	Q(O(C, SetMinSize), I(Width), I(Height))                                   \
 	Q(O(C, SetMaximized))                                                      \
 	Q(O(C, UnsetMaximized))                                                    \
-	Q(O(C, SetFullscreen), O(, WL_OUTPUT, TRUE))                               \
+	Q(O(C, SetFullscreen), O(, WL_OUTPUT, true))                               \
 	Q(O(C, UnsetFullscreen))                                                   \
 	Q(O(C, SetMinimized))                                                      \
 	E(O(C, Configure), I(Width), I(Height), A(States))                         \

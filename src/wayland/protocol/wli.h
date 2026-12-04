@@ -66,9 +66,9 @@
 #define _WLI_FOREACH_EVENT(Spec, Mapper)                                     \
 	Spec(MAC_NONE, MAC_NONE, _WLI_METHOD_VISITOR, (_WLI_META(Spec), Mapper))
 
-#define _WLI_HAS_REQUESTS(Spec)                        \
-	MAC_IS_LIST(Spec(MAC_NONE, MAC_COMMA, MAC_NONE, ))
-#define _WLI_HAS_EVENTS(Spec) MAC_IS_LIST(Spec(MAC_NONE, MAC_NONE, MAC_COMMA, ))
+#define _WLI_NO_REQUESTS(Spec)                          \
+	MAC_IS_EMPTY(Spec(MAC_NONE, MAC_COMMA, MAC_NONE, ))
+#define _WLI_NO_EVENTS(Spec) MAC_IS_EMPTY(Spec(MAC_NONE, MAC_NONE, MAC_COMMA, ))
 
 #define _WLI_METHOD_HEAD_O(...) (__VA_ARGS__, , , )
 #define _WLI_METHOD_HEAD_D(...) (__VA_ARGS__, , , )
@@ -270,8 +270,8 @@
 	_WLI_N_CONSTRUCTOR(_WLI_OBJ_INTERFACE(Meta, Wli)),
 
 #define _WLI_METHOD_CTORS(...)                                 \
-	MAC_IF_LIST (__VA_ARGS__)                                  \
-	(((const wl_interface * const[]){ __VA_ARGS__ }), nullptr)
+	MAC_IF_EMPTY (__VA_ARGS__)                                 \
+	(nullptr, ((const wl_interface * const[]){ __VA_ARGS__ }))
 
 #define _WLI_METHOD_LITERAL(Meta, ...)                                    \
 	(const wl_interface_method){                                          \
@@ -330,24 +330,26 @@
 		);                                          \
 	}
 
-#define _WLI_DEFINE_STRUCT(Spec)                                            \
-	struct _WLI_TYPE(Spec) {                                                \
-		const u32					  Id;                                   \
-		const u32					  Version;                              \
-		const wl_interface * const	  Interface;                            \
-		wl_display * const			  Display;                              \
-		wl_event_queue * const atomic EventQueue;                           \
-		void * atomic				  UserData;                             \
-		const MAC_IF (_WLI_HAS_REQUESTS(Spec))(                             \
-			struct {                                                        \
-				_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST) },  \
-			void                                                            \
-		) * const Requests;                                                 \
-		const MAC_IF (_WLI_HAS_EVENTS(Spec))(                               \
-                                                                            \
-			struct { _WLI_FOREACH_EVENT(Spec, _WLI_DECLARE_STRUCT_EVENT) }, \
-			void                                                            \
-		) * const Events;                                                   \
+#define _WLI_DEFINE_STRUCT(Spec)                                               \
+	struct _WLI_TYPE(Spec) {                                                   \
+		const u32					  Id;                                      \
+		const u32					  Version;                                 \
+		const wl_interface * const	  Interface;                               \
+		wl_display * const			  Display;                                 \
+		wl_event_queue * const atomic EventQueue;                              \
+		void * atomic				  UserData;                                \
+		const MAC_IF (_WLI_NO_REQUESTS(Spec))(                                 \
+			void,                                                              \
+			struct { _WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST) } \
+                                                                               \
+		) * const Requests;                                                    \
+		MAC_IF (_WLI_NO_EVENTS(Spec))                                          \
+			(const void,                                                       \
+                                                                               \
+			 struct { _WLI_FOREACH_EVENT(                                      \
+				 Spec,                                                         \
+				 _WLI_DECLARE_STRUCT_EVENT                                     \
+			 ) }) * const Events;                                              \
 	};
 
 // External Interface
@@ -387,20 +389,21 @@
 		.Deprecated	  = _WLI_DEPRECATED(Spec),                            \
 		.RequestCount = _WLI_REQUEST_COUNT(Spec),                         \
 		.EventCount	  = _WLI_EVENT_COUNT(Spec),                           \
-		.Requests	  = MAC_IF (_WLI_HAS_REQUESTS(Spec))(                 \
+		.Requests	  = MAC_IF (_WLI_NO_REQUESTS(Spec))(                  \
+			nullptr,                                                      \
 			((const wl_interface_method[]){                               \
-				_WLI_FOREACH_REQUEST(Spec, _WLI_METHOD_LITERAL) }),       \
-			nullptr                                                       \
+				_WLI_FOREACH_REQUEST(Spec, _WLI_METHOD_LITERAL) })        \
+                                                                          \
 		),                                                                \
-		.Events = MAC_IF (_WLI_HAS_EVENTS(Spec))(                         \
+		.Events = MAC_IF (_WLI_NO_EVENTS(Spec))(                          \
+			nullptr,                                                      \
 			(const wl_interface_method[]){                                \
-				_WLI_FOREACH_EVENT(Spec, _WLI_METHOD_LITERAL) },          \
-			nullptr                                                       \
+				_WLI_FOREACH_EVENT(Spec, _WLI_METHOD_LITERAL) }           \
 		),                                                                \
-		.VTable = MAC_IF (_WLI_HAS_REQUESTS(Spec))(                       \
+		.VTable = MAC_IF (_WLI_NO_REQUESTS(Spec))(                        \
+			nullptr,                                                      \
 			(void (* const[])(void)){                                     \
-				_WLI_FOREACH_REQUEST(Spec, _WLI_VTABLE_ENTRY) },          \
-			nullptr                                                       \
+				_WLI_FOREACH_REQUEST(Spec, _WLI_VTABLE_ENTRY) }           \
 		),                                                                \
 	};                                                                    \
 	void MAC_CAT2(_WLI_NAME(Spec), LinkEventQueue)(                       \

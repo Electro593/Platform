@@ -89,7 +89,7 @@ typedef enum wl_drm_capability {
 } wl_drm_capability;
 
 #define WL_DRM(T, Q, E, C)                             \
-	T(WlDrm, wl_drm, WL_REGISTRY, 2, TRUE)             \
+	T(WlDrm, wl_drm, WL_REGISTRY, 2, true)             \
 	Q(O(C, Authenticate), U(Id))                       \
 	Q(O(C, CreateBuffer),                              \
 	  N(WL_BUFFER),                                    \

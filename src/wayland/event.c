@@ -36,7 +36,7 @@ AcquireEventQueue(wl_event_queue *WlEventQueue)
 	Assert(WlEventQueue);
 
 	u32 RefCount = AtomicLoad(&WlEventQueue->RefCount, ATOMIC_FENCE_NONE);
-	while (TRUE) {
+	while (true) {
 		Assert(RefCount);
 
 		if (RefCount == U32_MAX) {
@@ -49,7 +49,7 @@ AcquireEventQueue(wl_event_queue *WlEventQueue)
 			return;
 		}
 
-		b08 Success = AtomicCompareExchange(
+		bool Success = AtomicCompareExchange(
 			&WlEventQueue->RefCount,
 			&RefCount,
 			RefCount + 1,
@@ -74,8 +74,8 @@ DestroyEventQueue(wl_event_queue *WlEventQueue)
 {
 	Assert(WlEventQueue);
 
-	u32 RefCount = 1;
-	b08 Success	 = AtomicCompareExchangeStrong(
+	u32	 RefCount = 1;
+	bool Success  = AtomicCompareExchangeStrong(
 		&WlEventQueue->RefCount,
 		&RefCount,
 		0,

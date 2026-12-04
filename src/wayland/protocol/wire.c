@@ -37,6 +37,7 @@ WlArray(u32 Size, void *Data)
 wl_array
 WlArrayClone(heap *Heap, wl_array Array)
 {
+	if (!Array.Size) return WlArray(0, nullptr);
 	u32 *Data =
 		Heap ? Heap_AllocateA(Heap, Array.Size) : Stack_Allocate(Array.Size);
 	Mem_Cpy(Data, Array.Data, Array.Size);
@@ -50,7 +51,7 @@ WlArrayFree(wl_array Array)
 wl_event_queue *
 WlEventQueueCreate(wl_display *Display)
 {
-	if (!Display) return NULL;
+	if (!Display) return nullptr;
 	display_object *DisplayObject =
 		(display_object *) WlObjectToObject((wl_object *) Display);
 	return CreateEventQueue(DisplayObject->Connection);

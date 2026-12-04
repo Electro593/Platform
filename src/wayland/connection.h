@@ -31,4 +31,4 @@ typedef struct connection {
 
 bool IsConnected(const connection *Connection);
 
-bool DestroyConnection(connection *Connection);
+void DestroyConnection(connection *Connection);
