@@ -308,6 +308,66 @@ typedef enum wl_data_device_manager_dnd_action : u32 {
 	WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK  = 0x4,  // v3
 } wl_data_device_manager_dnd_action;
 
+#define WL_SHELL(T, Q, E, C)                                     \
+	T(WlShell, wl_shell, WL_REGISTRY, , true)                    \
+	Q(O(C, GetShellSurface), N(WL_SHELL_SURFACE), O(WL_SURFACE))
+
+typedef enum wl_shell_error : u32 {
+	WL_SHELL_ERROR_ROLE = 0,
+} wl_shell_error;
+
+#define WL_SHELL_SURFACE(T, Q, E, C)                                           \
+	T(WlShellSurface, wl_shell_surface, WL_SHELL, , true)                      \
+	Q(O(C, Pong), U(Serial))                                                   \
+	Q(O(C, Move), O(WL_SEAT), U(Serial))                                       \
+	Q(O(C, Resize), O(WL_SEAT), U(Serial), U(Edges, wl_shell_surface_resize))  \
+	Q(O(C, SetToplevel))                                                       \
+	Q(O(C, SetTransient),                                                      \
+	  O(Parent, WL_SURFACE),                                                   \
+	  I(X),                                                                    \
+	  I(Y),                                                                    \
+	  U(Flags, wl_shell_surface_transient))                                    \
+	Q(O(C, SetFullscreen),                                                     \
+	  U(Method, wl_shell_surface_fullscreen_method),                           \
+	  U(Framerate),                                                            \
+	  O(, WL_OUTPUT, true))                                                    \
+	Q(O(C, SetPopup),                                                          \
+	  O(WL_SEAT),                                                              \
+	  U(Serial),                                                               \
+	  O(Parent, WL_SURFACE),                                                   \
+	  I(X),                                                                    \
+	  I(Y),                                                                    \
+	  U(Flags, wl_shell_surface_transient))                                    \
+	Q(O(C, SetMaximized), O(, WL_OUTPUT, true))                                \
+	Q(O(C, SetTitle), S(Title))                                                \
+	Q(O(C, SetClass), S(Class))                                                \
+	E(O(C, Ping), U(Serial))                                                   \
+	E(O(C, Configure), U(Edges, wl_shell_surface_resize), I(Width), I(Height)) \
+	E(O(C, PopupDone))
+
+typedef enum wl_shell_surface_resize : u32 {
+	WL_SHELL_SURFACE_RESIZE_NONE		 = 0,
+	WL_SHELL_SURFACE_RESIZE_TOP			 = 1,
+	WL_SHELL_SURFACE_RESIZE_BOTTOM		 = 2,
+	WL_SHELL_SURFACE_RESIZE_LEFT		 = 4,
+	WL_SHELL_SURFACE_RESIZE_TOP_LEFT	 = 5,
+	WL_SHELL_SURFACE_RESIZE_BOTTOM_LEFT	 = 6,
+	WL_SHELL_SURFACE_RESIZE_RIGHT		 = 8,
+	WL_SHELL_SURFACE_RESIZE_TOP_RIGHT	 = 9,
+	WL_SHELL_SURFACE_RESIZE_BOTTOM_RIGHT = 10,
+} wl_shell_surface_resize;
+
+typedef enum wl_shell_surface_transient : u32 {
+	WL_SHELL_SURFACE_TRANSIENT_INACTIVE = 0x1,
+} wl_shell_surface_transient;
+
+typedef enum wl_shell_surface_fullscreen_method : u32 {
+	WL_SHELL_SURFACE_FULLSCREEN_METHOD_DEFAULT = 0,
+	WL_SHELL_SURFACE_FULLSCREEN_METHOD_SCALE   = 1,
+	WL_SHELL_SURFACE_FULLSCREEN_METHOD_DRIVER  = 2,
+	WL_SHELL_SURFACE_FULLSCREEN_METHOD_FILL	   = 3,
+} wl_shell_surface_fullscreen_method;
+
 #define WL_SURFACE(T, Q, E, C)                                              \
 	T(WlSurface, wl_surface, WL_COMPOSITOR)                                 \
 	Q(D(C, Destroy))                                                        \
@@ -541,6 +601,8 @@ WLI_DECLARE_HEADER(WL_DATA_OFFER)
 WLI_DECLARE_HEADER(WL_DATA_SOURCE)
 WLI_DECLARE_HEADER(WL_DATA_DEVICE)
 WLI_DECLARE_HEADER(WL_DATA_DEVICE_MANAGER)
+WLI_DECLARE_HEADER(WL_SHELL)
+WLI_DECLARE_HEADER(WL_SHELL_SURFACE)
 WLI_DECLARE_HEADER(WL_SURFACE)
 WLI_DECLARE_HEADER(WL_SEAT)
 WLI_DECLARE_HEADER(WL_POINTER)
@@ -563,6 +625,8 @@ WLI_DEFINE_HEADER(WL_DATA_OFFER)
 WLI_DEFINE_HEADER(WL_DATA_SOURCE)
 WLI_DEFINE_HEADER(WL_DATA_DEVICE)
 WLI_DEFINE_HEADER(WL_DATA_DEVICE_MANAGER)
+WLI_DEFINE_HEADER(WL_SHELL)
+WLI_DEFINE_HEADER(WL_SHELL_SURFACE)
 WLI_DEFINE_HEADER(WL_SURFACE)
 WLI_DEFINE_HEADER(WL_SEAT)
 WLI_DEFINE_HEADER(WL_POINTER)

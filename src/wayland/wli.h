@@ -11,6 +11,7 @@
 
 #include <macro.h>
 #include <shared.h>
+#include <wayland.h>  // IWYU pragma: export
 
 #define _WLI_META_(...) (__VA_ARGS__, , , , )
 #define _WLI_META(Spec) Spec(_WLI_META_, MAC_NONE, MAC_NONE, )

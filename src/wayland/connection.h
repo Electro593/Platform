@@ -16,8 +16,6 @@
 #include <util/memory.h>
 #include <wayland.h>
 
-#define FILE_COUNT_BITS 16
-
 typedef usize message_ref;
 
 typedef struct connection {
@@ -32,20 +30,24 @@ typedef struct connection {
 
 	struct object_id_range *FreeIds;
 
-	message_ref SendCommitted;
-	message_ref SendReserved;
-	message_ref SendCapacity;
-	wl_uint	   *SendBuffer;
-	wl_file	   *SendFiles;
+	atomic message_ref SendCommitted;
+	atomic message_ref SendReserved;
+	usize			   SendWordsCount;
+	usize			   SendFilesCount;
+	wl_uint			  *SendWords;
+	wl_file			  *SendFiles;
 } connection;
 
 typedef struct message {
 	connection *Connection;
 	usize		WordCount;
 	usize		FileCount;
+	bool		Direct;
 } message;
 
 bool IsConnected(const connection *Connection);
+
+void Flush(connection *Connection);
 
 // TODO: These can call the user's error handler
 // TODO: Custom format attribute plugin to handle %s
@@ -74,6 +76,6 @@ bool ReserveMessage(
 void WriteWord(message Message, wl_uint Word);
 void WriteWords(message Message, usize Size, void *Data);
 void WriteFile(message Message, wl_file File);
-void CommitMessage(message Message);
+bool CommitMessage(message Message);
 
 void DestroyConnection(connection *Connection);

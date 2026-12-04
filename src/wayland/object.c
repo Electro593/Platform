@@ -720,7 +720,5 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 	}
 
 	VA_End(Args);
-	CommitMessage(Message);
-
-	return true;
+	return CommitMessage(Message);
 }
