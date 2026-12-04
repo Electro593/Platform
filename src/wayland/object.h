@@ -42,6 +42,9 @@ typedef struct wl_object {
 	wl_display * const		   Display;
 	wl_event_queue * atomic	   EventQueue;
 	const void * const atomic  UserData;
+	void (* const CreateShim)(void);
+	void (* const LinkEventQueue)(void);
+	void (* const DestroyClient)(void);
 	void (* const * const Requests)(void);
 	void (* const atomic * const Events)(void);
 } wl_object;
@@ -66,21 +69,20 @@ void FreeObjectId(connection *Connection, u32 Id);
 
 object *CreateObject(
 	connection		   *Connection,
-	const wl_interface *Interface,
 	u32					Id,
 	u32					Version,
+	const wl_interface *Interface,
 	wl_event_queue	   *EventQueue
 );
 object *CreateChildObject(
-	const object			   *Parent,
+	const object	   *Parent,
 	const wl_interface *Interface,
 	u32					Id,
 	u32					Version
 );
+object *CreateShimObject(const object *Object);
 object *AcquireObject(const connection *Connection, u32 Id);
 void	ReleaseObject(object *Object);
 void	DestroyObject(object *Object);
-
-object *CreateWrapperObject(const object *Object);
 
 bool HandleRequest(const object *WlObject, u16 Opcode, ...);

@@ -26,6 +26,9 @@ typedef struct wl_array {
 
 typedef struct wl_object wl_object;
 
+typedef struct wl_display	  wl_display;
+typedef struct wl_event_queue wl_event_queue;
+
 typedef struct wl_interface_method {
 	const string Name;
 	const string Format;
@@ -45,11 +48,13 @@ typedef struct wl_interface {
 	const wl_interface_method * const Requests;
 	const wl_interface_method * const Events;
 
-	void (* const * const VTable)(void);
+	const struct {
+		void (* const CreateShim)(void);
+		void (* const LinkEventQueue)(void);
+		void (* const DestroyClient)(void);
+		void (* const * const Requests)(void);
+	} VTable;
 } wl_interface;
-
-typedef struct wl_display	  wl_display;
-typedef struct wl_event_queue wl_event_queue;
 
 exported wl_fixed WlFixed(s32 Whole, u08 Fraction);
 exported r32	  WlFixedToR32(wl_fixed WlFixed);

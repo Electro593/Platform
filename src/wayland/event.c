@@ -10,12 +10,12 @@
 #include "event.h"
 
 #include "connection.h"
-#include "io.h"
 #include "protocol/wire.h"
 
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/scalar.h>
 
 wl_event_queue *
 CreateEventQueue(connection *Connection)

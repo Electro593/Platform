@@ -1,5 +1,5 @@
 CC := gcc
-LD := ld
+LD := gcc-ld
 
 SRCS := $(shell find $(SRC_DIR) -name '*.c')
 DEPS := $(patsubst $(SRC_DIR)/%.c, $(TMP_DIR)/%.d, $(SRCS))

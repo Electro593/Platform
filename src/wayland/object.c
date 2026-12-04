@@ -17,6 +17,7 @@
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/scalar.h>
 #include <util/string.h>
 
 #define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
@@ -270,37 +271,33 @@ RegisterObject(connection *Connection, const object *Object)
 	Assert(!Old);
 }
 
-object *
-CreateObject(
+static object *
+InitializeObject(
 	connection		   *Connection,
-	const wl_interface *Interface,
 	u32					Id,
 	u32					Version,
-	wl_event_queue	   *EventQueue
+	const wl_interface *Interface,
+	wl_event_queue	   *EventQueue,
+	void (* const atomic * const Events)(void),
+	bool IsShim
 )
 {
-	Assert(Interface);
-	Assert(Id);
-
 	AcquireEventQueue(EventQueue);
-
-	usize EventsSize = sizeof(Interface->VTable[0]) * Interface->EventCount;
-	void *Events	 = nullptr;
-	if (EventsSize) {
-		Events = Heap_AllocateA(Connection->Heap, EventsSize);
-		Mem_Set(Events, 0, EventsSize);
-	}
 
 	usize	ObjectSize = Id == 1 ? sizeof(display_object) : sizeof(object);
 	object *Object	   = Heap_AllocateA(Connection->Heap, ObjectSize);
+
 	object ObjectDefn = {
 		.Wl = {
 			.Id		   = Id,
 			.Version   = Version ? Version : 1,
-			.Interface = Interface,
-			.Display   = Id == 1 ? (wl_display*)Object : Connection->Display,
+			.Interface = IsShim ? nullptr : Interface,
+			.Display   = !IsShim && Id == 1 ? (wl_display*)Object : Connection->Display,
 			.EventQueue = EventQueue,
-			.Requests = Interface->VTable,
+			.CreateShim = Interface->VTable.CreateShim,
+			.LinkEventQueue = Interface->VTable.LinkEventQueue,
+			.DestroyClient = Interface->VTable.DestroyClient,
+			.Requests = Interface->VTable.Requests,
 			.Events = Events,
 		},
 	};
@@ -314,6 +311,40 @@ CreateObject(
 	} else {
 		Mem_Cpy(Object, &ObjectDefn, ObjectSize);
 	}
+
+	return Object;
+}
+
+object *
+CreateObject(
+	connection		   *Connection,
+	u32					Id,
+	u32					Version,
+	const wl_interface *Interface,
+	wl_event_queue	   *EventQueue
+)
+{
+	Assert(Interface);
+	Assert(Id);
+
+	object *Object;
+
+	usize EventsSize = sizeof(Object->Wl.Events[0]) * Interface->EventCount;
+	void *Events	 = nullptr;
+	if (EventsSize) {
+		Events = Heap_AllocateA(Connection->Heap, EventsSize);
+		Mem_Set(Events, 0, EventsSize);
+	}
+
+	Object = InitializeObject(
+		Connection,
+		Id,
+		Version,
+		Interface,
+		EventQueue,
+		Events,
+		false
+	);
 
 	RegisterObject(Connection, Object);
 
@@ -353,7 +384,27 @@ CreateChildObject(
 	if (!Id) return nullptr;
 	if (!Version) Version = Parent->Wl.Version;
 
-	return CreateObject(Connection, Interface, Id, Version, EventQueue);
+	return CreateObject(Connection, Id, Version, Interface, EventQueue);
+}
+
+object *
+CreateShimObject(const object *Object)
+{
+	Assert(Object);
+	connection *Connection = GetObjectConnection(Object);
+
+	Object = AcquireObject(Connection, Object->Wl.Id);
+	if (!Object) return nullptr;
+
+	return InitializeObject(
+		Connection,
+		Object->Wl.Id,
+		Object->Wl.Version,
+		Object->Wl.Interface,
+		Object->Wl.EventQueue,
+		nullptr,
+		true
+	);
 }
 
 object *
@@ -477,30 +528,6 @@ DestroyObject(object *Object)
 	}
 }
 
-object *
-CreateWrapperObject(const object *Object)
-{
-	Assert(Object);
-	connection *Connection = GetObjectConnection(Object);
-
-	Object = AcquireObject(Connection, Object->Wl.Id);
-	if (!Object) return nullptr;
-
-	AcquireEventQueue(Object->Wl.EventQueue);
-
-	object *Wrapper = Heap_AllocateA(Connection->Heap, sizeof(object));
-	Mem_Cpy(Wrapper, &(object){
-		.Wl = {
-			.Id		   = Object->Wl.Id,
-			.Version   = Object->Wl.Version,
-			.Display   = Object->Wl.Display,
-			.EventQueue = Object->Wl.EventQueue,
-		},
-	}, sizeof(object));
-
-	return Wrapper;
-}
-
 bool
 HandleRequest(const object *Object, u16 Opcode, ...)
 {
@@ -547,7 +574,7 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 					return false;
 				}
 				usize NullByteIndex = String_FindCharFromLeft(String, 0);
-				if (NullByteIndex >= 0) {
+				if (NullByteIndex == USIZE_MAX) {
 					RequestArgError(
 						Object,
 						Method,

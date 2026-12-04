@@ -273,27 +273,31 @@
 	MAC_IF_EMPTY (__VA_ARGS__)                                 \
 	(nullptr, ((const wl_interface * const[]){ __VA_ARGS__ }))
 
-#define _WLI_METHOD_LITERAL(Meta, ...)                                    \
-	(const wl_interface_method){                                          \
-		.Name		  = CStringL(MAC_STR(_WLI_METHOD_NAME(__VA_ARGS__))), \
-		.Format		  = CStringL(_WLI_MAP_ARGS(                           \
-			Meta,                                                         \
-			_WLI_ARG_FORMAT_,                                             \
-			MAC_NONE,                                                     \
-			_WLI_METHOD_ARGS(__VA_ARGS__)                                 \
-		)),                                                               \
-		.Since		  = _WLI_METHOD_SINCE(__VA_ARGS__),                   \
-		.Until		  = _WLI_METHOD_UNTIL(__VA_ARGS__),                   \
-		.Constructors = _WLI_METHOD_CTORS(_WLI_MAP_ARGS(                  \
-			Meta,                                                         \
-			_WLI_ARG_CONSTRUCTOR_,                                        \
-			MAC_NONE,                                                     \
-			_WLI_METHOD_ARGS(__VA_ARGS__)                                 \
-		)),                                                               \
+#define _WLI_METHOD_LITERAL(Meta, ...)                    \
+	(const wl_interface_method){                          \
+		CStringL(MAC_STR(_WLI_METHOD_NAME(__VA_ARGS__))), \
+		CStringL(_WLI_MAP_ARGS(                           \
+			Meta,                                         \
+			_WLI_ARG_FORMAT_,                             \
+			MAC_NONE,                                     \
+			_WLI_METHOD_ARGS(__VA_ARGS__)                 \
+		)),                                               \
+		_WLI_METHOD_SINCE(__VA_ARGS__),                   \
+		_WLI_METHOD_UNTIL(__VA_ARGS__),                   \
+		_WLI_METHOD_CTORS(_WLI_MAP_ARGS(                  \
+			Meta,                                         \
+			_WLI_ARG_CONSTRUCTOR_,                        \
+			MAC_NONE,                                     \
+			_WLI_METHOD_ARGS(__VA_ARGS__)                 \
+		)),                                               \
 	},
 
-#define _WLI_VTABLE_ENTRY(Meta, ...)                         \
-	(void (*)(void)) & _WLI_REQUEST_NAME(Meta, __VA_ARGS__),
+#define _WLI_BUILTIN(Spec, Suffix) MAC_CAT2(_WLI_NAME(Spec), Suffix)
+
+#define _WLI_VTABLE_ENTRY(Name) (void (*)(void)) & Name
+
+#define _WLI_REQUEST_VTABLE_ENTRY(Meta, ...)                 \
+	_WLI_VTABLE_ENTRY(_WLI_REQUEST_NAME(Meta, __VA_ARGS__)),
 
 #define _WLI_ANON_N_REQUEST_ARGS_(Name) Name##Interface, Name##Version,
 #define _WLI_ANON_N_REQUEST_ARGS(Meta, Name, Wli) \
@@ -338,6 +342,13 @@
 		wl_display * const			  Display;                                 \
 		wl_event_queue * const atomic EventQueue;                              \
 		void * atomic				  UserData;                                \
+		_WLI_TYPE(Spec)                                                        \
+		*(* const CreateShim)(const _WLI_TYPE(Spec) * This);                   \
+		void (* const LinkEventQueueQueue)(                                    \
+			_WLI_TYPE(Spec) * This,                                            \
+			wl_event_queue *EventQueue                                         \
+		);                                                                     \
+		void (* const DestroyClient)(_WLI_TYPE(Spec) * This);                  \
 		const MAC_IF (_WLI_NO_REQUESTS(Spec))(                                 \
 			void,                                                              \
 			struct { _WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST) } \
@@ -352,6 +363,34 @@
 			 ) }) * const Events;                                              \
 	};
 
+#define _WLI_DEFINE_INTERFACE(Spec)                                      \
+	const wl_interface _WLI_INTERFACE(Spec) = {                          \
+		CStringL(MAC_STR(_WLI_TYPE(Spec))),                              \
+		_WLI_MAX_VERSION(Spec),                                          \
+		_WLI_DEPRECATED(Spec),                                           \
+		_WLI_REQUEST_COUNT(Spec),                                        \
+		_WLI_EVENT_COUNT(Spec),                                          \
+		MAC_IF (_WLI_NO_REQUESTS(Spec))(                                 \
+			nullptr,                                                     \
+			((const wl_interface_method[]){                              \
+										   _WLI_FOREACH_REQUEST(Spec, _WLI_METHOD_LITERAL) } \
+			 ) \
+                                                                         \
+		),                                                               \
+		MAC_IF (_WLI_NO_EVENTS(Spec))(                                   \
+			nullptr,                                                     \
+			(const wl_interface_method[]){                               \
+										   _WLI_FOREACH_EVENT(Spec, _WLI_METHOD_LITERAL) } \
+		),                                                               \
+		{                                                                \
+										   _WLI_VTABLE_ENTRY(_WLI_BUILTIN(Spec, CreateShim)), \
+										   _WLI_VTABLE_ENTRY(_WLI_BUILTIN(Spec, LinkEventQueue)), \
+										   _WLI_VTABLE_ENTRY(_WLI_BUILTIN(Spec, DestroyClient)), \
+										   (void (* const[])(void)){     \
+				_WLI_FOREACH_REQUEST(Spec, _WLI_REQUEST_VTABLE_ENTRY) }, \
+										   },                            \
+	};
+
 // External Interface
 
 #define WL_THIS
@@ -363,17 +402,15 @@
 	typedef struct _WLI_TYPE(Spec) _WLI_TYPE(Spec);          \
 	exported extern const wl_interface _WLI_INTERFACE(Spec);
 
-#define WLI_DEFINE_HEADER(Spec)                                             \
-	_WLI_DEFINE_STRUCT(Spec);                                               \
-	exported void MAC_CAT2(_WLI_NAME(Spec), DestroyClient)(                 \
-		_WLI_TYPE(Spec) * This                                              \
-	);                                                                      \
-	exported void MAC_CAT2(_WLI_NAME(Spec), LinkQueue)(                     \
-		_WLI_TYPE(Spec) * This,                                             \
-		wl_event_queue * EventQueue                                         \
-	);                                                                      \
-	exported _WLI_TYPE(Spec)                                                \
-		* MAC_CAT2(_WLI_NAME(Spec), Wrapper)(const _WLI_TYPE(Spec) * This); \
+#define WLI_DEFINE_HEADER(Spec)                                     \
+	_WLI_DEFINE_STRUCT(Spec);                                       \
+	_WLI_TYPE(Spec)                                                 \
+	*_WLI_BUILTIN(Spec, CreateShim)(const _WLI_TYPE(Spec) * This);  \
+	void _WLI_BUILTIN(Spec, LinkEventQueue)(                        \
+		_WLI_TYPE(Spec) * This,                                     \
+		wl_event_queue * EventQueue                                 \
+	);                                                              \
+	void _WLI_BUILTIN(Spec, DestroyClient)(_WLI_TYPE(Spec) * This); \
 	_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_REQUEST);
 
 #define WLI_DEFINE_SOURCE(Spec)                                              \
@@ -385,35 +422,16 @@
 		_WLI_FOREACH_EVENT(Spec, _WLI_DEFINE_EVENT_OPCODE)                   \
 			_WLI_EVENT_COUNT(Spec),                                          \
 	};                                                                       \
-	const wl_interface _WLI_INTERFACE(Spec) = {                              \
-		.Name		  = CStringL(MAC_STR(_WLI_TYPE(Spec))),                  \
-		.MaxVersion	  = _WLI_MAX_VERSION(Spec),                              \
-		.Deprecated	  = _WLI_DEPRECATED(Spec),                               \
-		.RequestCount = _WLI_REQUEST_COUNT(Spec),                            \
-		.EventCount	  = _WLI_EVENT_COUNT(Spec),                              \
-		.Requests	  = MAC_IF (_WLI_NO_REQUESTS(Spec))(                     \
-			nullptr,                                                         \
-			((const wl_interface_method[]){                                  \
-				_WLI_FOREACH_REQUEST(Spec, _WLI_METHOD_LITERAL) })           \
-                                                                             \
-		),                                                                   \
-		.Events = MAC_IF (_WLI_NO_EVENTS(Spec))(                             \
-			nullptr,                                                         \
-			(const wl_interface_method[]){                                   \
-				_WLI_FOREACH_EVENT(Spec, _WLI_METHOD_LITERAL) }              \
-		),                                                                   \
-		.VTable = MAC_IF (_WLI_NO_REQUESTS(Spec))(                           \
-			nullptr,                                                         \
-			(void (* const[])(void)){                                        \
-				_WLI_FOREACH_REQUEST(Spec, _WLI_VTABLE_ENTRY) }              \
-		),                                                                   \
-	};                                                                       \
-	void MAC_CAT2(_WLI_NAME(Spec), DestroyClient)(_WLI_TYPE(Spec) * This)    \
+	_WLI_DEFINE_INTERFACE(Spec)                                              \
+	_WLI_TYPE(Spec)                                                          \
+	*_WLI_BUILTIN(Spec, CreateShim)(const _WLI_TYPE(Spec) * This)            \
 	{                                                                        \
-		if (!This) return;                                                   \
-		DestroyObject(WlObjectToObjectMut((wl_object *) This));              \
+		if (!This) return nullptr;                                           \
+		object *Shim =                                                       \
+			CreateShimObject(WlObjectToObject((const wl_object *) This));    \
+		return (_WLI_TYPE(Spec) *) &Shim->Wl;                                \
 	}                                                                        \
-	void MAC_CAT2(_WLI_NAME(Spec), LinkQueue)(                               \
+	void _WLI_BUILTIN(Spec, LinkEventQueue)(                                 \
 		_WLI_TYPE(Spec) * This,                                              \
 		wl_event_queue * EventQueue                                          \
 	)                                                                        \
@@ -421,12 +439,9 @@
 		if (!This) return;                                                   \
 		LinkEventQueue(WlObjectToObjectMut((wl_object *) This), EventQueue); \
 	}                                                                        \
-	_WLI_TYPE(Spec)                                                          \
-	*MAC_CAT2(_WLI_NAME(Spec), Wrapper)(const _WLI_TYPE(Spec) * This)        \
+	void _WLI_BUILTIN(Spec, DestroyClient)(_WLI_TYPE(Spec) * This)           \
 	{                                                                        \
-		if (!This) return nullptr;                                           \
-		object *Wrapper =                                                    \
-			CreateWrapperObject(WlObjectToObject((const wl_object *) This)); \
-		return (_WLI_TYPE(Spec) *) &Wrapper->Wl;                             \
+		if (!This) return;                                                   \
+		DestroyObject(WlObjectToObjectMut((wl_object *) This));              \
 	}                                                                        \
 	_WLI_FOREACH_REQUEST(Spec, _WLI_DEFINE_REQUEST);
