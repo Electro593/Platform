@@ -165,12 +165,9 @@ AllocateObjectId(connection *Connection)
 }
 
 void
-FreeObjectId(connection *Connection, u32 Id)
+FreeObjectIdImmediately(connection *Connection, u32 Id)
 {
 	Platform_LockMutex(&Connection->Lock);
-
-	Assert(Id > 0);
-	Assert(Id < 0xFF000000);
 
 	object_id_range **Range = &Connection->FreeIds;
 	while (*Range && (*Range)->End + 1 < Id) Range = &(*Range)->Next;
@@ -196,6 +193,41 @@ FreeObjectId(connection *Connection, u32 Id)
 	}
 
 	Platform_UnlockMutex(&Connection->Lock);
+}
+
+void
+FreeObjectId(connection *Connection, u32 Id)
+{
+	Assert(Connection);
+	Assert(Id > MIN_CLIENT_OBJECT_ID);
+	Assert(Id < MIN_SERVER_OBJECT_ID);
+
+	usize ChunkId	  = ObjectRefChunkId(Id);
+	usize ChunkOffset = ObjectRefChunkOffset(Id);
+
+	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	Assert(Chunk);
+
+	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	while (true) {
+		if (!Ref) {
+			AtomicFence(ATOMIC_FENCE_LOAD);
+			FreeObjectIdImmediately(Connection, Id);
+			return;
+		}
+
+		unpacked_ref Unpacked = UnpackRef(Ref);
+		Assert(!Unpacked.Released);
+		Unpacked.Released = true;
+
+		b08 Success = AtomicCompareExchange(
+			&Chunk[ChunkOffset],
+			&Ref,
+			PackRef(Unpacked),
+			ATOMIC_FENCE_NONE
+		);
+		if (Success) return;
+	}
 }
 
 static void
@@ -380,7 +412,7 @@ ReleaseObject(object *Object)
 		} else {
 			Assert(Unpacked.Destroyed);
 			if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0)) {
-				LinkEventQueue(Object, nullptr);
+				if (Unpacked.Released) FreeObjectIdImmediately(Connection, Id);
 				if (Id == 1) DestroyConnection(Connection);
 				else Heap_FreeA(Object);
 				return;
