@@ -20,8 +20,8 @@ typedef s32 wl_fixed;
 typedef s32 wl_file;
 
 typedef struct wl_array {
-	u32	 Size;
-	u32 *Data;
+	wl_uint	 Size;
+	wl_uint *Data;
 } wl_array;
 
 typedef struct wl_object wl_object;
@@ -57,9 +57,9 @@ exported wl_fixed WlFixedFromR32(r32 Value);
 exported r64	  WlFixedToR64(wl_fixed WlFixed);
 exported wl_fixed WlFixedFromR64(r64 Value);
 
-exported wl_array WlArray(u32 Size, void *Data);
+exported wl_array WlArray(wl_uint Size, void *Data);
 exported wl_array WlArrayClone(heap *Heap, wl_array Array);
 exported void	  WlArrayFree(wl_array Array);
 
-exported wl_event_queue *WlEventQueueCreate(wl_display *Display);
+exported wl_event_queue *WlEventQueueCreate(const wl_display *Display);
 exported void			 WlEventQueueDestroy(wl_event_queue *WlEventQueue);

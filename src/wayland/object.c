@@ -11,13 +11,13 @@
 
 #include "connection.h"
 #include "event.h"
-#include "io.h"
 #include "protocol/wire.h"
 
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/string.h>
 
 #define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
 #define OFFSET_SHIFT  (REFCOUNT_BITS + 2 - ALLOC_ALIGN_EXP)
@@ -30,15 +30,22 @@ typedef struct unpacked_ref {
 	static_assert(REFCOUNT_BITS <= 16);
 } unpacked_ref;
 
+const object *
+WlObjectToObject(const wl_object *WlObject)
+{
+	Assert(WlObject);
+	return (const object *) ((u08 *) WlObject - OFFSET_OF(const object, Wl));
+}
+
 object *
-WlObjectToObject(wl_object *WlObject)
+WlObjectToObjectMut(wl_object *WlObject)
 {
 	Assert(WlObject);
 	return (object *) ((u08 *) WlObject - OFFSET_OF(object, Wl));
 }
 
 connection *
-GetObjectConnection(object *Object)
+GetObjectConnection(const object *Object)
 {
 	Assert(Object);
 	display_object *DisplayObject =
@@ -119,7 +126,7 @@ UnpackRef(object_ref Ref)
 }
 
 static object_ref
-NewObjectRef(connection *Connection, object *Object)
+NewObjectRef(const connection *Connection, const object *Object)
 {
 	Assert(Connection);
 	Assert(Object);
@@ -130,7 +137,7 @@ NewObjectRef(connection *Connection, object *Object)
 }
 
 static object *
-GetUnpackedObject(connection *Connection, unpacked_ref Unpacked)
+GetUnpackedObject(const connection *Connection, unpacked_ref Unpacked)
 {
 	Assert(Connection);
 	return (object *) ((u08 *) Connection->Heap + Unpacked.Offset);
@@ -146,7 +153,8 @@ AllocateObjectId(connection *Connection)
 		Platform_UnlockMutex(&Connection->Lock);
 		ConnectionError(
 			Connection,
-			"Cannot allocate object id: all client ids are in use."
+			"has too many client objects (max %u)",
+			MIN_SERVER_OBJECT_ID - MIN_CLIENT_OBJECT_ID
 		);
 		return 0;
 	}
@@ -231,7 +239,7 @@ FreeObjectId(connection *Connection, u32 Id)
 }
 
 static void
-RegisterObject(connection *Connection, object *Object)
+RegisterObject(connection *Connection, const object *Object)
 {
 	Assert(Connection);
 	Assert(Object);
@@ -276,11 +284,6 @@ CreateObject(
 
 	AcquireEventQueue(EventQueue);
 
-	u32 OldVersion = Version;
-	if (!Version) Version = 1;
-	if (Interface->MaxVersion && Version > Interface->MaxVersion)
-		Version = Interface->MaxVersion;
-
 	usize EventsSize = sizeof(Interface->VTable[0]) * Interface->EventCount;
 	void *Events	 = nullptr;
 	if (EventsSize) {
@@ -293,7 +296,7 @@ CreateObject(
 	object ObjectDefn = {
 		.Wl = {
 			.Id		   = Id,
-			.Version   = Version,
+			.Version   = Version ? Version : 1,
 			.Interface = Interface,
 			.Display   = Id == 1 ? (wl_display*)Object : Connection->Display,
 			.EventQueue = EventQueue,
@@ -312,21 +315,31 @@ CreateObject(
 		Mem_Cpy(Object, &ObjectDefn, ObjectSize);
 	}
 
-	if (Version < OldVersion)
-		ObjectWarning(
-			Object,
-			"Object was downgraded from requested version %u.",
-			OldVersion
-		);
-	if (Interface->Deprecated) ObjectWarning(Object, "Object is deprecated.");
-
 	RegisterObject(Connection, Object);
+
+	if (Interface->MaxVersion && Version > Interface->MaxVersion) {
+		ObjectError(
+			Object,
+			"has a maximum version of v%u",
+			Version,
+			Interface->MaxVersion
+		);
+		DestroyObject(Object);
+		return NULL;
+	}
+
+	if (Interface->Deprecated) {
+		ObjectError(Object, "is deprecated");
+		DestroyObject(Object);
+		return NULL;
+	}
+
 	return Object;
 }
 
 object *
 CreateChildObject(
-	object			   *Parent,
+	const object	   *Parent,
 	const wl_interface *Interface,
 	u32					Id,
 	u32					Version
@@ -344,7 +357,7 @@ CreateChildObject(
 }
 
 object *
-AcquireObject(connection *Connection, u32 Id)
+AcquireObject(const connection *Connection, u32 Id)
 {
 	Assert(Connection);
 
@@ -361,11 +374,9 @@ AcquireObject(connection *Connection, u32 Id)
 		unpacked_ref Unpacked = UnpackRef(Ref);
 		if (Unpacked.Destroyed) return nullptr;
 		if (Unpacked.RefCount == MASK(REFCOUNT_BITS)) {
-			ConnectionError(
-				Connection,
-				"Failed to acquire object %u: too many concurrent references "
-				"(max %zu).",
-				Id,
+			ObjectError(
+				GetUnpackedObject(Connection, Unpacked),
+				"has too many references (max %zu)",
 				MASK(REFCOUNT_BITS)
 			);
 			return nullptr;
@@ -467,13 +478,13 @@ DestroyObject(object *Object)
 }
 
 object *
-CreateWrapperObject(object *Object)
+CreateWrapperObject(const object *Object)
 {
 	Assert(Object);
 	connection *Connection = GetObjectConnection(Object);
 
 	Object = AcquireObject(Connection, Object->Wl.Id);
-	Assert(Object);
+	if (!Object) return nullptr;
 
 	AcquireEventQueue(Object->Wl.EventQueue);
 
@@ -488,4 +499,205 @@ CreateWrapperObject(object *Object)
 	}, sizeof(object));
 
 	return Wrapper;
+}
+
+bool
+HandleRequest(const object *Object, u16 Opcode, ...)
+{
+	Assert(Object);
+	Assert(Object->Wl.Interface);
+	Assert(Object->Wl.Interface->Requests);
+	Assert(Opcode < Object->Wl.Interface->RequestCount);
+
+	const wl_interface_method *Method = &Object->Wl.Interface->Requests[Opcode];
+	string					   Format = Method->Format;
+
+	va_list Args;
+	VA_Start(Args, Opcode);
+
+	usize WordCount = 2;
+	usize FileCount = 0;
+
+	usize CI = 0;
+	usize AI = 0;
+	for (usize I = 0; I < Format.Length; I++) {
+		char C		  = Format.Text[I];
+		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
+		switch (C) {
+			case 'i':
+				VA_Next(Args, wl_int);
+				WordCount++;
+				break;
+			case 'u':
+				VA_Next(Args, wl_uint);
+				WordCount++;
+				break;
+			case 'r':
+				VA_Next(Args, wl_fixed);
+				WordCount++;
+				break;
+			case 'f':
+				VA_Next(Args, wl_file);
+				FileCount++;
+				break;
+			case 's':
+				string String = VA_Next(Args, string);
+				if (!Nullable && !String.Text) {
+					RequestArgError(Object, Method, AI, "cannot be null");
+					return false;
+				}
+				usize NullByteIndex = String_FindCharFromLeft(String, 0);
+				if (NullByteIndex >= 0) {
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						"has an internal null byte at index %zu in %s",
+						NullByteIndex,
+						String
+					);
+					return false;
+				}
+				WordCount++;
+				if (String.Text) WordCount += (String.Length + 4) / 4;
+				if (Nullable) I++;
+				break;
+			case 'a':
+				wl_array Array = VA_Next(Args, wl_array);
+				WordCount++;
+				WordCount += (Array.Size + 3) / 4;
+				break;
+			case 'n':
+				Assert(Method->Constructors);
+				const wl_interface *Interface = Method->Constructors[CI++];
+				if (!Interface) {
+					Interface = VA_Next(Args, const wl_interface *);
+					if (!Interface) {
+						RequestArgError(Object, Method, AI, "cannot be null");
+						return false;
+					}
+					WordCount++;
+					WordCount += (Interface->Name.Length + 4) / 4;
+					VA_Next(Args, wl_uint);
+					WordCount++;
+				}
+				if (!VA_Next(Args, wl_object **)) {
+					RequestArgError(Object, Method, AI, "cannot be null");
+					return false;
+				}
+				WordCount++;
+				break;
+			case 'o':
+				const wl_object *WlObject = VA_Next(Args, const wl_object *);
+				if (!Nullable && !WlObject) {
+					RequestArgError(Object, Method, AI, "cannot be null");
+					return false;
+				}
+				WordCount++;
+				if (Nullable) I++;
+				break;
+			case 'd':
+				VA_Next(Args, wl_object *);
+				if (!Nullable && !WlObject) {
+					RequestArgError(Object, Method, AI, "cannot be null");
+					return false;
+				}
+				WordCount++;
+				if (Nullable) I++;
+				break;
+			default: Assert(false);
+		}
+		AI++;
+	}
+
+	VA_End(Args);
+
+	connection *Connection = GetObjectConnection(Object);
+	message		Message;
+	if (!ReserveMessage(Connection, WordCount, FileCount, &Message))
+		return false;
+
+	VA_Start(Args, Opcode);
+
+	CI = 0;
+	for (usize I = 0; I < Format.Length; I++) {
+		char C = Format.Text[I];
+		if (I < Format.Length - 1 && Format.Text[I + 1] == '?') I++;
+		switch (C) {
+			case 'i': WriteWord(Message, VA_Next(Args, wl_int)); break;
+			case 'u': WriteWord(Message, VA_Next(Args, wl_uint)); break;
+			case 'r': WriteWord(Message, VA_Next(Args, wl_fixed)); break;
+			case 'f': WriteFile(Message, VA_Next(Args, wl_file)); break;
+			case 's':
+				string String = VA_Next(Args, string);
+				if (!String.Text) {
+					WriteWord(Message, 0);
+					break;
+				}
+
+				WriteWord(Message, String.Length + 1);
+				if (String.Encoding == STRING_ENCODING_ASCII
+					|| String.Encoding == STRING_ENCODING_UTF8)
+				{
+					WriteWords(Message, String.Length, String.Text);
+					if (String.Length % 4 == 0) WriteWord(Message, 0);
+					break;
+				}
+
+				char  Buffer[2 * sizeof(wl_uint)];
+				usize Offset = 0;
+				while (String.Length) {
+					u32	   C = String_NextCodepoint(&String);
+					string B = CLEString(
+						Buffer + Offset,
+						sizeof(Buffer) - Offset,
+						STRING_ENCODING_UTF8
+					);
+					Offset += String_WriteCodepoint(B, C);
+					Assert(Offset <= sizeof(Buffer));
+					while (Offset >= sizeof(wl_uint)) {
+						WriteWord(Message, *(wl_uint *) Buffer);
+						Offset -= sizeof(wl_uint);
+					}
+				}
+				Mem_Set(Buffer + Offset, 0, sizeof(wl_uint) - Offset);
+				WriteWord(Message, *(wl_uint *) Buffer);
+				break;
+			case 'a':
+				wl_array Array = VA_Next(Args, wl_array);
+				WriteWord(Message, Array.Size);
+				WriteWords(Message, Array.Size, Array.Data);
+				break;
+			case 'n':
+				const wl_interface *Interface = Method->Constructors[CI++];
+				u32					Version	  = 0;
+				if (!Interface) {
+					Interface	= VA_Next(Args, const wl_interface *);
+					Version		= VA_Next(Args, wl_uint);
+					string Name = Interface->Name;
+					WriteWord(Message, Name.Length + 1);
+					WriteWords(Message, Name.Length, Name.Text);
+					if (Name.Length % 4 == 0) WriteWord(Message, 0);
+					WriteWord(Message, Version);
+				}
+				object *New = CreateChildObject(Object, Interface, 0, Version);
+				*VA_Next(Args, wl_object **) = &New->Wl;
+				WriteWord(Message, New->Wl.Id);
+				break;
+			case 'o':
+				const wl_object *WlObject = VA_Next(Args, const wl_object *);
+				WriteWord(Message, WlObject ? WlObject->Id : 0);
+				break;
+			case 'd':
+				wl_object *Destroyed = VA_Next(Args, wl_object *);
+				WriteWord(Message, Destroyed ? Destroyed->Id : 0);
+				DestroyObject(WlObjectToObjectMut(Destroyed));
+				break;
+		}
+	}
+
+	VA_End(Args);
+	CommitMessage(Message);
+
+	return true;
 }

@@ -39,7 +39,7 @@ WlFixedFromR64(r64 Value)
 { return (wl_fixed) (Value * 256.0); }
 
 wl_array
-WlArray(u32 Size, void *Data)
+WlArray(wl_uint Size, void *Data)
 { return (wl_array){ .Size = Size, .Data = Data }; }
 
 wl_array
@@ -57,7 +57,7 @@ WlArrayFree(wl_array Array)
 { Heap_FreeA(Array.Data); }
 
 wl_event_queue *
-WlEventQueueCreate(wl_display *Display)
+WlEventQueueCreate(const wl_display *Display)
 {
 	if (!Display) return nullptr;
 	display_object *DisplayObject =

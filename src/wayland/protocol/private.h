@@ -9,7 +9,6 @@
 
 #pragma once
 
-#include "../method.h"	// IWYU pragma: export
 #include "../object.h"	// IWYU pragma: export
 #include "wire.h"		// IWYU pragma: export
 #include "wli.h"		// IWYU pragma: export

@@ -55,8 +55,9 @@ typedef struct display_object {
 	connection * const Connection;
 } display_object;
 
-object	   *WlObjectToObject(wl_object *WlObject);
-connection *GetObjectConnection(object *Object);
+const object *WlObjectToObject(const wl_object *WlObject);
+object		 *WlObjectToObjectMut(wl_object *WlObject);
+connection	 *GetObjectConnection(const object *Object);
 
 void LinkEventQueue(object *Object, wl_event_queue *EventQueue);
 
@@ -71,13 +72,15 @@ object *CreateObject(
 	wl_event_queue	   *EventQueue
 );
 object *CreateChildObject(
-	object			   *Parent,
+	const object			   *Parent,
 	const wl_interface *Interface,
 	u32					Id,
 	u32					Version
 );
-object *AcquireObject(connection *Connection, u32 Id);
+object *AcquireObject(const connection *Connection, u32 Id);
 void	ReleaseObject(object *Object);
 void	DestroyObject(object *Object);
 
-object *CreateWrapperObject(object *Object);
+object *CreateWrapperObject(const object *Object);
+
+bool HandleRequest(const object *WlObject, u16 Opcode, ...);
