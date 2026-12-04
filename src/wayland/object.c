@@ -121,6 +121,8 @@ UnpackRef(object_ref Ref)
 static object_ref
 NewObjectRef(connection *Connection, object *Object)
 {
+	Assert(Connection);
+	Assert(Object);
 	return PackRef((unpacked_ref){
 		.Offset	  = (usize) Object - (usize) Connection->Heap,
 		.RefCount = 1,
@@ -129,7 +131,10 @@ NewObjectRef(connection *Connection, object *Object)
 
 static object *
 GetUnpackedObject(connection *Connection, unpacked_ref Unpacked)
-{ return (object *) ((u08 *) Connection->Heap + Unpacked.Offset); }
+{
+	Assert(Connection);
+	return (object *) ((u08 *) Connection->Heap + Unpacked.Offset);
+}
 
 u32
 AllocateObjectId(connection *Connection)
@@ -226,88 +231,6 @@ RegisterObject(connection *Connection, object *Object)
 }
 
 object *
-AcquireObject(connection *Connection, u32 Id)
-{
-	Assert(Connection);
-
-	usize ChunkId	  = ObjectRefChunkId(Id);
-	usize ChunkOffset = ObjectRefChunkOffset(Id);
-
-	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
-	if (!Chunk) return NULL;
-
-	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
-	while (TRUE) {
-		if (!Ref) return NULL;
-
-		unpacked_ref Unpacked = UnpackRef(Ref);
-		if (Unpacked.Destroyed) return NULL;
-		if (Unpacked.RefCount == MASK(REFCOUNT_BITS)) {
-			ConnectionError(
-				Connection,
-				"Failed to acquire object %u: too many concurrent references "
-				"(max %zu).",
-				Id,
-				MASK(REFCOUNT_BITS)
-			);
-			return NULL;
-		}
-		Unpacked.RefCount++;
-
-		b08 Success = AtomicCompareExchange(
-			&Chunk[ChunkOffset],
-			&Ref,
-			PackRef(Unpacked),
-			ATOMIC_FENCE_LOAD
-		);
-		if (Success) return GetUnpackedObject(Connection, Unpacked);
-	}
-}
-
-void
-ReleaseObject(object *Object, b08 Destroy)
-{
-	Assert(Object);
-	connection *Connection = GetObjectConnection(Object);
-
-	usize Id		  = Object->Wl.Id;
-	usize ChunkId	  = ObjectRefChunkId(Id);
-	usize ChunkOffset = ObjectRefChunkOffset(Id);
-
-	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
-	Assert(Chunk);
-
-	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
-	while (TRUE) {
-		Assert(Ref);
-
-		unpacked_ref Unpacked = UnpackRef(Ref);
-		if (Destroy && Unpacked.Destroyed) return;
-		Assert(Unpacked.RefCount);
-		Unpacked.Destroyed |= Destroy;
-		Unpacked.RefCount--;
-
-		if (Unpacked.RefCount) {
-			b08 Success = AtomicCompareExchange(
-				&Chunk[ChunkOffset],
-				&Ref,
-				PackRef(Unpacked),
-				ATOMIC_FENCE_STORE
-			);
-			if (Success) return;
-		} else {
-			Assert(Unpacked.Destroyed);
-			if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0)) {
-				LinkEventQueue(Object, NULL);
-				if (Id == 1) DestroyConnection(Connection);
-				else Heap_FreeA(Object);
-				return;
-			}
-		}
-	}
-}
-
-object *
 CreateObject(
 	connection		   *Connection,
 	const wl_interface *Interface,
@@ -380,8 +303,118 @@ CreateChildObject(
 	wl_event_queue *EventQueue = AtomicLoad(&Parent->Wl.EventQueue);
 
 	if (!Id) Id = AllocateObjectId(Connection);
-	if (!Id) return NULL;
+	if (!Id) return nullptr;
 	if (!Version) Version = Parent->Wl.Version;
 
 	return CreateObject(Connection, Interface, Id, Version, EventQueue);
+}
+
+object *
+AcquireObject(connection *Connection, u32 Id)
+{
+	Assert(Connection);
+
+	usize ChunkId	  = ObjectRefChunkId(Id);
+	usize ChunkOffset = ObjectRefChunkOffset(Id);
+
+	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	if (!Chunk) return nullptr;
+
+	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	while (true) {
+		if (!Ref) return nullptr;
+
+		unpacked_ref Unpacked = UnpackRef(Ref);
+		if (Unpacked.Destroyed) return nullptr;
+		if (Unpacked.RefCount == MASK(REFCOUNT_BITS)) {
+			ConnectionError(
+				Connection,
+				"Failed to acquire object %u: too many concurrent references "
+				"(max %zu).",
+				Id,
+				MASK(REFCOUNT_BITS)
+			);
+			return nullptr;
+		}
+		Unpacked.RefCount++;
+
+		b08 Success = AtomicCompareExchange(
+			&Chunk[ChunkOffset],
+			&Ref,
+			PackRef(Unpacked),
+			ATOMIC_FENCE_LOAD
+		);
+		if (Success) return GetUnpackedObject(Connection, Unpacked);
+	}
+}
+
+void
+ReleaseObject(object *Object)
+{
+	Assert(Object);
+	connection *Connection = GetObjectConnection(Object);
+
+	usize Id		  = Object->Wl.Id;
+	usize ChunkId	  = ObjectRefChunkId(Id);
+	usize ChunkOffset = ObjectRefChunkOffset(Id);
+
+	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	Assert(Chunk);
+
+	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	while (true) {
+		Assert(Ref);
+
+		unpacked_ref Unpacked = UnpackRef(Ref);
+		Assert(Unpacked.RefCount);
+		Unpacked.RefCount--;
+
+		if (Unpacked.RefCount) {
+			b08 Success = AtomicCompareExchange(
+				&Chunk[ChunkOffset],
+				&Ref,
+				PackRef(Unpacked),
+				ATOMIC_FENCE_STORE
+			);
+			if (Success) return;
+		} else {
+			Assert(Unpacked.Destroyed);
+			if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0)) {
+				LinkEventQueue(Object, nullptr);
+				if (Id == 1) DestroyConnection(Connection);
+				else Heap_FreeA(Object);
+				return;
+			}
+		}
+	}
+}
+
+void
+DestroyObject(object *Object)
+{
+	Assert(Object);
+	connection *Connection = GetObjectConnection(Object);
+
+	usize Id		  = Object->Wl.Id;
+	usize ChunkId	  = ObjectRefChunkId(Id);
+	usize ChunkOffset = ObjectRefChunkOffset(Id);
+
+	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	Assert(Chunk);
+
+	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	while (true) {
+		if (!Ref) return;
+
+		unpacked_ref Unpacked = UnpackRef(Ref);
+		if (Unpacked.Destroyed) return;
+		Unpacked.Destroyed = true;
+
+		object_ref Packed = PackRef(Unpacked);
+		if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, Packed)) {
+			ReleaseEventQueue(AtomicExchange(&Object->Wl.EventQueue, nullptr));
+			ReleaseObject(Object);
+			return;
+		}
+	}
 }

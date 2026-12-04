@@ -54,9 +54,6 @@ void LinkEventQueue(object *Object, wl_event_queue *EventQueue);
 u32	 AllocateObjectId(connection *Connection);
 void FreeObjectId(connection *Connection, u32 Id);
 
-object *AcquireObject(connection *Connection, u32 Id);
-void	ReleaseObject(object *Object, b08 Destroy);
-
 object *CreateObject(
 	connection		   *Connection,
 	const wl_interface *Interface,
@@ -70,3 +67,6 @@ object *CreateChildObject(
 	u32					Id,
 	u32					Version
 );
+object *AcquireObject(connection *Connection, u32 Id);
+void	ReleaseObject(object *Object);
+void	DestroyObject(object *Object);
