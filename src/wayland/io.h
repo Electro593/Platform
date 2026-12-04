@@ -29,15 +29,20 @@ typedef struct message {
 
 // TODO: These can call the user's error handler
 [[gnu::format(printf, 2, 3)]] void
-ConnectionError(connection *Connection, c08 *Message, ...);
+ConnectionError(connection *Connection, const char *Message, ...);
 [[gnu::format(printf, 2, 3)]] void
-ObjectWarning(object *Object, c08 *Message, ...);
+ObjectWarning(object *Object, const char *Message, ...);
 [[gnu::format(printf, 2, 3)]] void
-ObjectError(object *Object, c08 *Message, ...);
+ObjectError(object *Object, const char *Message, ...);
 [[gnu::format(printf, 3, 4)]] void
-RequestError(object *Object, u16 Opcode, c08 *Message, ...);
-[[gnu::format(printf, 4, 5)]] void
-RequestArgError(object *Object, u16 Opcode, u16 ArgIndex, c08 *Message, ...);
+RequestError(object *Object, u16 Opcode, const char *Message, ...);
+[[gnu::format(printf, 4, 5)]] void RequestArgError(
+	object	   *Object,
+	u16			Opcode,
+	u16			ArgIndex,
+	const char *Message,
+	...
+);
 
 message CreateMessage(object *Object, u16 Opcode, u32 WordCount, u32 FileCount);
 

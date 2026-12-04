@@ -49,7 +49,7 @@ GetObjectConnection(object *Object)
 void
 LinkEventQueue(object *Object, wl_event_queue *WlEventQueue)
 {
-	// TODO: Handle null or invalid params
+	Assert(Object);
 	if (!WlEventQueue) WlEventQueue = GetObjectConnection(Object)->EventQueue;
 	AcquireEventQueue(WlEventQueue);
 	ReleaseEventQueue(AtomicExchange(&Object->Wl.EventQueue, WlEventQueue));

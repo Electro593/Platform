@@ -9,6 +9,7 @@
 
 #include "event.h"
 
+#include "connection.h"
 #include "io.h"
 #include "protocol/wire.h"
 
@@ -33,14 +34,37 @@ void
 AcquireEventQueue(wl_event_queue *WlEventQueue)
 {
 	Assert(WlEventQueue);
-	AtomicFetchAdd(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_NONE);
+
+	u32 RefCount = AtomicLoad(&WlEventQueue->RefCount, ATOMIC_FENCE_NONE);
+	while (TRUE) {
+		Assert(RefCount);
+
+		if (RefCount == U32_MAX) {
+			ConnectionError(
+				WlEventQueue->Connection,
+				"Cannot acquire event queue: too many concurrent references "
+				"(max %u).",
+				U32_MAX
+			);
+			return;
+		}
+
+		b08 Success = AtomicCompareExchange(
+			&WlEventQueue->RefCount,
+			&RefCount,
+			RefCount + 1,
+			ATOMIC_FENCE_NONE
+		);
+		if (Success) return;
+	}
 }
 
 void
 ReleaseEventQueue(wl_event_queue *WlEventQueue)
 {
 	Assert(WlEventQueue);
-	usize RefCount =
+
+	u32 RefCount =
 		AtomicSubFetch(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_STORE);
 	Assert(RefCount);
 }
@@ -48,19 +72,24 @@ ReleaseEventQueue(wl_event_queue *WlEventQueue)
 void
 DestroyEventQueue(wl_event_queue *WlEventQueue)
 {
-	if (!WlEventQueue) return;
+	Assert(WlEventQueue);
 
-	u32 RefCount =
-		AtomicSubFetch(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_STORE);
+	u32 RefCount = 1;
+	b08 Success	 = AtomicCompareExchangeStrong(
+		&WlEventQueue->RefCount,
+		&RefCount,
+		0,
+		ATOMIC_FENCE_LOAD
+	);
 
-	if (RefCount > 0) {
-		ConnectionError(
-			WlEventQueue->Connection,
-			"Cannot destroy event queue: %d objects still reference it.",
-			RefCount
-		);
-	} else {
-		AtomicFence(ATOMIC_FENCE_LOAD);
+	if (Success) {
 		Heap_FreeA(WlEventQueue);
+		return;
 	}
+
+	ConnectionError(
+		WlEventQueue->Connection,
+		"Cannot destroy event queue: %u objects still reference it.",
+		RefCount - 1
+	);
 }

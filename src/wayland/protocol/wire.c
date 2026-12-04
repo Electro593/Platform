@@ -50,11 +50,15 @@ WlArrayFree(wl_array Array)
 wl_event_queue *
 WlEventQueueCreate(wl_display *Display)
 {
-	return CreateEventQueue(
-		GetObjectConnection(WlObjectToObject((wl_object *) Display))
-	);
+	if (!Display) return NULL;
+	display_object *DisplayObject =
+		(display_object *) WlObjectToObject((wl_object *) Display);
+	return CreateEventQueue(DisplayObject->Connection);
 }
 
 void
 WlEventQueueDestroy(wl_event_queue *WlEventQueue)
-{ return DestroyEventQueue(WlEventQueue); }
+{
+	if (!WlEventQueue) return;
+	DestroyEventQueue(WlEventQueue);
+}
