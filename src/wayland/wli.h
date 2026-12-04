@@ -11,6 +11,7 @@
 
 #include <macro.h>
 #include <shared.h>
+#include <util/string.h>
 #include <wayland.h>  // IWYU pragma: export
 
 #define _WLI_META_(...) (__VA_ARGS__, , , , )

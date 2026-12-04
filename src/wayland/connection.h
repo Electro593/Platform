@@ -11,6 +11,7 @@
 
 #include "object.h"
 
+#include <platform/linux/linux.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -19,8 +20,9 @@
 typedef usize message_ref;
 
 typedef struct connection {
-	heap		*Heap;
-	mutex_handle Lock;
+	heap *Heap;
+
+	sys_fd Socket;
 
 	wl_display	   *Display;
 	wl_event_queue *EventQueue;
@@ -28,26 +30,29 @@ typedef struct connection {
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
+	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;
 
-	atomic message_ref SendCommitted;
-	atomic message_ref SendReserved;
-	usize			   SendWordsCount;
-	usize			   SendFilesCount;
-	wl_uint			  *SendWords;
-	wl_file			  *SendFiles;
+	mutex_handle OutLock;
+	usize		 OutWordCount;
+	usize		 OutFileCount;
+	wl_uint		*OutWords;
+	sys_cmsghdr *OutFiles;
 } connection;
 
 typedef struct message {
-	connection *Connection;
-	usize		WordCount;
-	usize		FileCount;
-	bool		Direct;
+	connection	*Connection;
+	usize		 WordCount;
+	usize		 FileCount;
+	usize		 WordIndex;
+	usize		 FileIndex;
+	wl_uint		*Words;
+	sys_cmsghdr *Files;
+	bool		 Direct;
 } message;
 
 bool IsConnected(const connection *Connection);
-
-void Flush(connection *Connection);
+void DestroyConnection(connection *Connection);
 
 // TODO: These can call the user's error handler
 // TODO: Custom format attribute plugin to handle %s
@@ -67,15 +72,13 @@ void RequestArgError(
 	...
 );
 
-bool ReserveMessage(
+bool BeginMessage(
 	connection *Connection,
 	usize		WordCount,
 	usize		FileCount,
 	message	   *MessageOut
 );
-void WriteWord(message Message, wl_uint Word);
-void WriteWords(message Message, usize Size, void *Data);
-void WriteFile(message Message, wl_file File);
-bool CommitMessage(message Message);
-
-void DestroyConnection(connection *Connection);
+void WriteWord(message *Message, wl_uint Word);
+void WriteWords(message *Message, usize Size, void *Data);
+void WriteFile(message *Message, wl_file File);
+void EndMessage(message *Message);

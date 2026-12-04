@@ -12,6 +12,8 @@
 
 #if _X64
 
+typedef s32 sys_fd;
+
 #define SYS_FILE_NONE (u32)(-1)
 #define SYS_FILE_IN   (u32)( 0)
 #define SYS_FILE_OUT  (u32)( 1)
@@ -85,6 +87,8 @@ typedef enum sys_errno {
 	SYS_ENAMETOOLONG = 36, /* File name too long */
 	SYS_ENOLCK		 = 37, /* No record locks available */
 	SYS_ENOSYS		 = 38, /* Invalid system call number */
+	
+	SYS_ECONNRESET = 104,
 } sys_errno;
 
 typedef enum sys_open_flags : s32 {
@@ -355,10 +359,11 @@ typedef struct sys_pollfd {
 } sys_pollfd;
 
 typedef enum sys_poll_event {
-	SYS_POLLIN	 = 0x1,
-	SYS_POLLPRI	 = 0x2,
-	SYS_POLLOUT	 = 0x4,
-	SYS_POLLERR	 = 0x8,
+	SYS_POLLIN	 = 0x01,
+	SYS_POLLPRI	 = 0x02,
+	SYS_POLLOUT	 = 0x04,
+	SYS_POLLERR	 = 0x08,
+	SYS_POLLHUP	 = 0x10,
 	SYS_POLLNVAL = 0x20,
 } sys_poll_event;
 
@@ -424,6 +429,10 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(319, MemfdCreate,  s32,     c08 *Name, u32 Flags) \
 	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat) \
 	//
+
+#define SYSCALL(ID, Name, ReturnType, ...) extern ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__);
+LINUX_SYSCALLS
+#undef SYSCALL
 
 #endif	// defined(_X64)
 

@@ -3,3 +3,5 @@ Diagnostics:
     AnalyzeAngledIncludes: true
   MissingIncludes: Strict
   UnusedIncludes: Strict
+Documentation:
+  CommentFormat: Doxygen

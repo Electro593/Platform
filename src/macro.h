@@ -8,6 +8,7 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #define MAC_COMMA(...) ,
+#define MAC_SEMI(...)  ;
 
 #define MAC_NONE(...)
 #define MAC_ALL(...) __VA_ARGS__

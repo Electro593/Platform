@@ -146,11 +146,11 @@ GetUnpackedObject(const connection *Connection, unpacked_ref Unpacked)
 u32
 AllocateObjectId(connection *Connection)
 {
-	Platform_LockMutex(&Connection->Lock);
+	Platform_LockMutex(&Connection->IdLock);
 
 	object_id_range *Range = Connection->FreeIds;
 	if (!Range) {
-		Platform_UnlockMutex(&Connection->Lock);
+		Platform_UnlockMutex(&Connection->IdLock);
 		ConnectionError(
 			Connection,
 			"has too many client objects (max %u)",
@@ -168,14 +168,14 @@ AllocateObjectId(connection *Connection)
 		Range->Start++;
 	}
 
-	Platform_UnlockMutex(&Connection->Lock);
+	Platform_UnlockMutex(&Connection->IdLock);
 	return Id;
 }
 
 static void
 FreeObjectIdImmediately(connection *Connection, u32 Id)
 {
-	Platform_LockMutex(&Connection->Lock);
+	Platform_LockMutex(&Connection->IdLock);
 
 	object_id_range **Range = &Connection->FreeIds;
 	while (*Range && (*Range)->End + 1 < Id) Range = &(*Range)->Next;
@@ -200,7 +200,7 @@ FreeObjectIdImmediately(connection *Connection, u32 Id)
 		(*Range)->Start--;
 	}
 
-	Platform_UnlockMutex(&Connection->Lock);
+	Platform_UnlockMutex(&Connection->IdLock);
 }
 
 void
@@ -250,10 +250,8 @@ RegisterObject(connection *Connection, const object *Object)
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
 	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
-	if (!Chunk) {
-		Platform_LockMutex(&Connection->Lock);
-		Chunk = ObjectRefChunk(Connection, ChunkId);
-		if (!Chunk) {
+	while (!Chunk)
+		if (Id == 1 || ChunkOffset == 0) {
 			// TODO: Allow large allocs
 			usize Size = ChunkSize * sizeof(Chunk[0]);
 			Chunk	   = Heap_AllocateA(Connection->Heap, Size);
@@ -261,9 +259,7 @@ RegisterObject(connection *Connection, const object *Object)
 			atomic object_ref *OldChunk =
 				AtomicExchange(&Connection->ObjectRefChunks[ChunkId], Chunk);
 			Assert(!OldChunk);
-		}
-		Platform_UnlockMutex(&Connection->Lock);
-	}
+		} else Chunk = ObjectRefChunk(Connection, ChunkId);
 
 	object_ref Ref = NewObjectRef(Connection, Object);
 	object_ref Old = AtomicExchange(&Chunk[ChunkOffset], Ref);
@@ -524,7 +520,7 @@ DestroyObject(object *Object)
 	}
 }
 
-bool
+void
 HandleRequest(const object *Object, u16 Opcode, ...)
 {
 	Assert(Object);
@@ -533,13 +529,15 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 	Assert(Opcode < Object->Wl.Interface->RequestCount);
 
 	const wl_interface_method *Method = &Object->Wl.Interface->Requests[Opcode];
-	string					   Format = Method->Format;
 
 	va_list Args;
 	VA_Start(Args, Opcode);
 
-	usize WordCount = 2;
-	usize FileCount = 0;
+	bool Failed = false;
+
+	usize  WordCount = 2;
+	usize  FileCount = 0;
+	string Format	 = Method->Format;
 
 	usize CI = 0;
 	usize AI = 0;
@@ -567,7 +565,8 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 				string String = VA_Next(Args, string);
 				if (!Nullable && !String.Text) {
 					RequestArgError(Object, Method, AI, "cannot be null");
-					return false;
+					Failed = true;
+					break;
 				}
 				usize NullByteIndex = String_FindCharFromLeft(String, 0);
 				if (NullByteIndex == USIZE_MAX) {
@@ -579,7 +578,8 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 						NullByteIndex,
 						String
 					);
-					return false;
+					Failed = true;
+					break;
 				}
 				WordCount++;
 				if (String.Text) WordCount += (String.Length + 4) / 4;
@@ -597,24 +597,29 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 					Interface = VA_Next(Args, const wl_interface *);
 					if (!Interface) {
 						RequestArgError(Object, Method, AI, "cannot be null");
-						return false;
+						Failed = true;
+						break;
 					}
 					WordCount++;
 					WordCount += (Interface->Name.Length + 4) / 4;
 					VA_Next(Args, wl_uint);
 					WordCount++;
 				}
-				if (!VA_Next(Args, wl_object **)) {
+				wl_object **New = VA_Next(Args, wl_object **);
+				if (!New) {
 					RequestArgError(Object, Method, AI, "cannot be null");
-					return false;
+					Failed = true;
+					break;
 				}
+				*New = nullptr;
 				WordCount++;
 				break;
 			case 'o':
 				const wl_object *WlObject = VA_Next(Args, const wl_object *);
 				if (!Nullable && !WlObject) {
 					RequestArgError(Object, Method, AI, "cannot be null");
-					return false;
+					Failed = true;
+					break;
 				}
 				WordCount++;
 				if (Nullable) I++;
@@ -623,7 +628,8 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 				VA_Next(Args, wl_object *);
 				if (!Nullable && !WlObject) {
 					RequestArgError(Object, Method, AI, "cannot be null");
-					return false;
+					Failed = true;
+					break;
 				}
 				WordCount++;
 				if (Nullable) I++;
@@ -635,10 +641,11 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 
 	VA_End(Args);
 
-	connection *Connection = GetObjectConnection(Object);
+	if (Failed) return;
+
 	message		Message;
-	if (!ReserveMessage(Connection, WordCount, FileCount, &Message))
-		return false;
+	connection *Connection = GetObjectConnection(Object);
+	if (!BeginMessage(Connection, WordCount, FileCount, &Message)) return;
 
 	VA_Start(Args, Opcode);
 
@@ -647,23 +654,23 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 		char C = Format.Text[I];
 		if (I < Format.Length - 1 && Format.Text[I + 1] == '?') I++;
 		switch (C) {
-			case 'i': WriteWord(Message, VA_Next(Args, wl_int)); break;
-			case 'u': WriteWord(Message, VA_Next(Args, wl_uint)); break;
-			case 'r': WriteWord(Message, VA_Next(Args, wl_fixed)); break;
-			case 'f': WriteFile(Message, VA_Next(Args, wl_file)); break;
+			case 'i': WriteWord(&Message, VA_Next(Args, wl_int)); break;
+			case 'u': WriteWord(&Message, VA_Next(Args, wl_uint)); break;
+			case 'r': WriteWord(&Message, VA_Next(Args, wl_fixed)); break;
+			case 'f': WriteFile(&Message, VA_Next(Args, wl_file)); break;
 			case 's':
 				string String = VA_Next(Args, string);
 				if (!String.Text) {
-					WriteWord(Message, 0);
+					WriteWord(&Message, 0);
 					break;
 				}
 
-				WriteWord(Message, String.Length + 1);
+				WriteWord(&Message, String.Length + 1);
 				if (String.Encoding == STRING_ENCODING_ASCII
 					|| String.Encoding == STRING_ENCODING_UTF8)
 				{
-					WriteWords(Message, String.Length, String.Text);
-					if (String.Length % 4 == 0) WriteWord(Message, 0);
+					WriteWords(&Message, String.Length, String.Text);
+					if (String.Length % 4 == 0) WriteWord(&Message, 0);
 					break;
 				}
 
@@ -679,17 +686,17 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 					Offset += String_WriteCodepoint(B, C);
 					Assert(Offset <= sizeof(Buffer));
 					while (Offset >= sizeof(wl_uint)) {
-						WriteWord(Message, *(wl_uint *) Buffer);
+						WriteWord(&Message, *(wl_uint *) Buffer);
 						Offset -= sizeof(wl_uint);
 					}
 				}
 				Mem_Set(Buffer + Offset, 0, sizeof(wl_uint) - Offset);
-				WriteWord(Message, *(wl_uint *) Buffer);
+				WriteWord(&Message, *(wl_uint *) Buffer);
 				break;
 			case 'a':
 				wl_array Array = VA_Next(Args, wl_array);
-				WriteWord(Message, Array.Size);
-				WriteWords(Message, Array.Size, Array.Data);
+				WriteWord(&Message, Array.Size);
+				WriteWords(&Message, Array.Size, Array.Data);
 				break;
 			case 'n':
 				const wl_interface *Interface = Method->Constructors[CI++];
@@ -698,27 +705,27 @@ HandleRequest(const object *Object, u16 Opcode, ...)
 					Interface	= VA_Next(Args, const wl_interface *);
 					Version		= VA_Next(Args, wl_uint);
 					string Name = Interface->Name;
-					WriteWord(Message, Name.Length + 1);
-					WriteWords(Message, Name.Length, Name.Text);
-					if (Name.Length % 4 == 0) WriteWord(Message, 0);
-					WriteWord(Message, Version);
+					WriteWord(&Message, Name.Length + 1);
+					WriteWords(&Message, Name.Length, Name.Text);
+					if (Name.Length % 4 == 0) WriteWord(&Message, 0);
+					WriteWord(&Message, Version);
 				}
 				object *New = CreateChildObject(Object, Interface, 0, Version);
 				*VA_Next(Args, wl_object **) = &New->Wl;
-				WriteWord(Message, New->Wl.Id);
+				WriteWord(&Message, New->Wl.Id);
 				break;
 			case 'o':
 				const wl_object *WlObject = VA_Next(Args, const wl_object *);
-				WriteWord(Message, WlObject ? WlObject->Id : 0);
+				WriteWord(&Message, WlObject ? WlObject->Id : 0);
 				break;
 			case 'd':
 				wl_object *Destroyed = VA_Next(Args, wl_object *);
-				WriteWord(Message, Destroyed ? Destroyed->Id : 0);
+				WriteWord(&Message, Destroyed ? Destroyed->Id : 0);
 				DestroyObject(WlObjectToObjectMut(Destroyed));
 				break;
 		}
 	}
 
 	VA_End(Args);
-	return CommitMessage(Message);
+	EndMessage(&Message);
 }
