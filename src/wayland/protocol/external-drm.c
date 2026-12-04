@@ -9,8 +9,6 @@
 
 #include "external-drm.h"
 
-#include "../method.h"
-#include "../object.h"
-#include "wli.h"
+#include "private.h"
 
 WLI_DEFINE_SOURCE(WL_DRM)

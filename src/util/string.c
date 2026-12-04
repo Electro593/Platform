@@ -268,9 +268,13 @@ typedef struct fstring_format_list {
 
 #ifndef SECTION_STRING_MACROS
 
+/// @brief Constructs a null ASCII string.
+/// @return The newly constructed string.
+#define NString() ((string){ .Text = nullptr })
+
 /// @brief Constructs an empty ASCII string.
 /// @return The newly constructed string.
-#define EString() CStringL("")
+#define EString() ((string){ .Text = "" })
 
 /// @brief Constructs an ASCII string from a literal C string. Preferable over
 /// `CString` since it can determine the string's size via `sizeof`. Note that

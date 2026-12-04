@@ -7,8 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#define BRK
-
 #define MAC_COMMA(...) ,
 
 #define MAC_NONE(...)

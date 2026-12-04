@@ -89,7 +89,7 @@ static usize
 ObjectRefChunkOffset(u32 Id)
 { return Id & MASK(ObjectRefChunkExp(Id)); }
 
-static atomic usize *
+static atomic object_ref *
 ObjectRefChunk(const connection *Connection, usize ChunkId)
 { return AtomicLoad(&Connection->ObjectRefChunks[ChunkId]); }
 
@@ -164,7 +164,7 @@ AllocateObjectId(connection *Connection)
 	return Id;
 }
 
-void
+static void
 FreeObjectIdImmediately(connection *Connection, u32 Id)
 {
 	Platform_LockMutex(&Connection->Lock);
@@ -205,7 +205,7 @@ FreeObjectId(connection *Connection, u32 Id)
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
 	Assert(Chunk);
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
@@ -241,7 +241,7 @@ RegisterObject(connection *Connection, object *Object)
 	usize ChunkSize	  = ObjectRefChunkSize(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
 	if (!Chunk) {
 		Platform_LockMutex(&Connection->Lock);
 		Chunk = ObjectRefChunk(Connection, ChunkId);
@@ -250,7 +250,7 @@ RegisterObject(connection *Connection, object *Object)
 			usize Size = ChunkSize * sizeof(Chunk[0]);
 			Chunk	   = Heap_AllocateA(Connection->Heap, Size);
 			Mem_Set(Chunk, 0, Size);
-			atomic usize *OldChunk =
+			atomic object_ref *OldChunk =
 				AtomicExchange(&Connection->ObjectRefChunks[ChunkId], Chunk);
 			Assert(!OldChunk);
 		}
@@ -282,32 +282,34 @@ CreateObject(
 		Version = Interface->MaxVersion;
 
 	usize EventsSize = sizeof(Interface->VTable[0]) * Interface->EventCount;
-	void *Events	 = Heap_AllocateA(Connection->Heap, EventsSize);
-	Mem_Set(Events, 0, EventsSize);
+	void *Events	 = nullptr;
+	if (EventsSize) {
+		Events = Heap_AllocateA(Connection->Heap, EventsSize);
+		Mem_Set(Events, 0, EventsSize);
+	}
 
+	usize	ObjectSize = Id == 1 ? sizeof(display_object) : sizeof(object);
+	object *Object	   = Heap_AllocateA(Connection->Heap, ObjectSize);
 	object ObjectDefn = {
 		.Wl = {
 			.Id		   = Id,
 			.Version   = Version,
 			.Interface = Interface,
-			.Display   = Connection->Display,
+			.Display   = Id == 1 ? (wl_display*)Object : Connection->Display,
 			.EventQueue = EventQueue,
 			.Requests = Interface->VTable,
 			.Events = Events,
 		},
 	};
 
-	object *Object;
 	if (Id == 1) {
-		display_object DisplayDefn = {
-			.Object		= ObjectDefn,
-			.Connection = Connection,
-		};
-		Object = Heap_AllocateA(Connection->Heap, sizeof(DisplayDefn));
-		Mem_Cpy(Object, &DisplayDefn, sizeof(DisplayDefn));
+		Mem_Cpy(
+			Object,
+			&(display_object){ .Object = ObjectDefn, .Connection = Connection },
+			ObjectSize
+		);
 	} else {
-		Object = Heap_AllocateA(Connection->Heap, sizeof(ObjectDefn));
-		Mem_Cpy(Object, &ObjectDefn, sizeof(ObjectDefn));
+		Mem_Cpy(Object, &ObjectDefn, ObjectSize);
 	}
 
 	if (Version < OldVersion)
@@ -349,7 +351,7 @@ AcquireObject(connection *Connection, u32 Id)
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
 	if (!Chunk) return nullptr;
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
@@ -390,7 +392,7 @@ ReleaseObject(object *Object)
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
 	Assert(Chunk);
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
@@ -412,9 +414,10 @@ ReleaseObject(object *Object)
 		} else {
 			Assert(Unpacked.Destroyed);
 			if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0)) {
+				if (Id == 1 && !DestroyConnection(Connection)) return;
 				if (Unpacked.Released) FreeObjectIdImmediately(Connection, Id);
-				if (Id == 1) DestroyConnection(Connection);
-				else Heap_FreeA(Object);
+				if (Object->Wl.Events) Heap_FreeA((void *) Object->Wl.Events);
+				Heap_FreeA(Object);
 				return;
 			}
 		}
@@ -431,7 +434,7 @@ DestroyObject(object *Object)
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
 	Assert(Chunk);
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);

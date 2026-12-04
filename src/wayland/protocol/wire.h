@@ -9,25 +9,22 @@
 
 #pragma once
 
-#include "wli.h"
-
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
 
-typedef s32	   wl_int;
-typedef u32	   wl_uint;
-typedef u32	   wl_fixed;
-typedef s32	   wl_file;
-typedef string wl_string;
+typedef s32 wl_int;
+typedef u32 wl_uint;
+typedef u32 wl_fixed;
+typedef s32 wl_file;
 
 typedef struct wl_array {
 	u32	 Size;
 	u32 *Data;
 } wl_array;
 
-WLI_DECLARE_HEADER(WL_OBJECT)
+typedef struct wl_object wl_object;
 
 typedef struct wl_interface_method {
 	const string Name;
@@ -41,7 +38,7 @@ typedef struct wl_interface_method {
 typedef struct wl_interface {
 	const string Name;
 	const u32	 MaxVersion;
-	const b08	 Deprecated;
+	const bool	 Deprecated;
 	const u16	 RequestCount;
 	const u16	 EventCount;
 
@@ -58,15 +55,8 @@ exported wl_fixed WlFixed(u32 Whole, u08 Fraction);
 exported r32	  WlFixedToR32(wl_fixed WlFixed);
 exported wl_fixed WlFixedFromR32(r32 Value);
 
-exported wl_string WlString(c08 *Text);
-exported b08	   WlStringIsNull(wl_string WlString);
-exported b08	   WlStringIsEmpty(wl_string WlString);
-exported string	   WlStringToString(wl_string WlString);
-exported wl_string WlStringFromString(string String);
-
-exported wl_array WlArray(u32 Size, vptr Data);
-exported b08	  WlArrayIsEmpty(wl_array WlArray);
-exported wl_array WlArrayCopy(heap *Heap, wl_array Array);
+exported wl_array WlArray(u32 Size, void *Data);
+exported wl_array WlArrayClone(heap *Heap, wl_array Array);
 exported void	  WlArrayFree(wl_array Array);
 
 exported wl_event_queue *WlEventQueueCreate(wl_display *Display);

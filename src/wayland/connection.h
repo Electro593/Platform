@@ -29,6 +29,6 @@ typedef struct connection {
 	struct object_id_range *FreeIds;
 } connection;
 
-b08 IsConnected(const connection *Connection);
+bool IsConnected(const connection *Connection);
 
-void DestroyConnection(connection *Connection);
+bool DestroyConnection(connection *Connection);

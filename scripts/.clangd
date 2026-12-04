@@ -1,5 +1,5 @@
 Diagnostics:
-  UnusedIncludes: Strict
-  MissingIncludes: Strict
   Includes:
     AnalyzeAngledIncludes: true
+  MissingIncludes: Strict
+  UnusedIncludes: Strict

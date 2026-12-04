@@ -10,7 +10,6 @@
 #pragma once
 
 #include "protocol/wire.h"
-#include "protocol/wli.h"
 
 #include <shared.h>
 
@@ -27,8 +26,6 @@
 
 typedef struct connection connection;
 
-WLI_DEFINE_HEADER(WL_OBJECT)
-
 typedef usize object_ref;
 
 typedef struct object_id_range {
@@ -36,6 +33,18 @@ typedef struct object_id_range {
 	u32						Start;
 	u32						End;
 } object_id_range;
+
+/// \warning This must be kept in sync with #_WLI_DEFINE_STRUCT.
+typedef struct wl_object {
+	const u32				   Id;
+	const u32				   Version;
+	const wl_interface * const Interface;
+	wl_display * const		   Display;
+	wl_event_queue * atomic	   EventQueue;
+	const void * const atomic  UserData;
+	void (* const * const Requests)(void);
+	void (* const atomic * const Events)(void);
+} wl_object;
 
 typedef struct object {
 	wl_object Wl;

@@ -9,9 +9,7 @@
 
 #include "stable-xdg-shell.h"
 
-#include "../method.h"
-#include "../object.h"
-#include "wli.h"
+#include "private.h"
 
 WLI_DEFINE_SOURCE(XDG_WM_BASE)
 WLI_DEFINE_SOURCE(XDG_POSITIONER)

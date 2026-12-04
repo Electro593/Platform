@@ -10,12 +10,10 @@
 #include "wire.h"
 
 #include "../event.h"
-#include "../method.h"
-#include "../object.h"
+#include "private.h"
 
 #include <shared.h>
 #include <util/memory.h>
-#include <util/string.h>
 
 wl_fixed
 WlFixed(u32 Whole, u08 Fraction)
@@ -32,46 +30,12 @@ wl_fixed
 WlFixedFromR32(r32 Value)
 { return (wl_fixed) (Value * 256.0f); }
 
-wl_string
-WlString(c08 * restrict Text)
-{
-	if (!Text) return EString();
-	return CLEString(
-		Text,
-		Mem_BytesUntil((u08 *) Text, 0),
-		STRING_ENCODING_UTF8
-	);
-}
-
-b08
-WlStringIsNull(wl_string WlString)
-{ return !WlString.Text; }
-
-b08
-WlStringIsEmpty(wl_string WlString)
-{ return WlString.Text && !WlString.Length; }
-
-string
-WlStringToString(wl_string WlString)
-{ return WlString; }
-
-wl_string
-WlStringFromString(string String)
-{
-	Assert(String_FindCharFromLeft(String, 0) == -1);
-	return String;
-}
-
 wl_array
-WlArray(u32 Size, vptr Data)
+WlArray(u32 Size, void *Data)
 { return (wl_array){ .Size = Size, .Data = Data }; }
 
-b08
-WlArrayIsEmpty(wl_array WlArray)
-{ return !WlArray.Size; }
-
 wl_array
-WlArrayCopy(heap *Heap, wl_array Array)
+WlArrayClone(heap *Heap, wl_array Array)
 {
 	u32 *Data =
 		Heap ? Heap_AllocateA(Heap, Array.Size) : Stack_Allocate(Array.Size);

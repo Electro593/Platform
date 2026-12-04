@@ -167,7 +167,6 @@ StatementAttributeLikeMacros:
   - internal
   - external
 StatementMacros:
-  - BRK
   - E
   - Q
   - T
