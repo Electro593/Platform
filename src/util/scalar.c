@@ -19,6 +19,11 @@
 #define S16_MAX ((s16)0x7FFFll)
 #define U16_MAX ((u16)0xFFFFull)
 
+#define S32_MIN ((s32)(-0x7FFFFFFF - 1))
+#define S32_MAX ((s32)0x7FFFFFFF)
+#define U32_MIN ((u32)0)
+#define U32_MAX ((u32)0xFFFFFFFF)
+
 #if _WORD_SIZE == 64
 #define S64_MIN ((s64)0x8000000000000000ll)
 #define U64_MIN ((u64)0x0000000000000000ull)
@@ -54,6 +59,7 @@
 #define USIZE_MAX U32_MAX
 #endif
 
+// TODO: Stop relying on UB
 #define R32_SIGN_MASK      0x80000000
 #define R32_EXPONENT_MASK  0x7F800000
 #define R32_MANTISSA_MASK  0x007FFFFF

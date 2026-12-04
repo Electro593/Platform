@@ -36,10 +36,6 @@ typedef signed int	 s32;
 typedef unsigned int u32;
 static_assert(sizeof(s32) == 4, "s32 must be 32-bit!");
 static_assert(sizeof(u32) == 4, "u32 must be 32-bit!");
-#define S32_MIN (-0x7FFFFFFF - 1)
-#define S32_MAX 0x7FFFFFFF
-#define U32_MIN 0
-#define U32_MAX 0xFFFFFFFF
 
 #if _WORD_SIZE == 64
 #if defined(_MSC_VER)

@@ -79,3 +79,5 @@ object *CreateChildObject(
 object *AcquireObject(connection *Connection, u32 Id);
 void	ReleaseObject(object *Object);
 void	DestroyObject(object *Object);
+
+object *CreateWrapperObject(object *Object);

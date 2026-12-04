@@ -424,7 +424,7 @@ Heap_Free(heap_handle *Handle)
 
 internal void
 Heap_FreeA(vptr Data)
-{ Heap_Free(Heap_GetHandleA(Data)); }
+{ if (Data) Heap_Free(Heap_GetHandleA(Data)); }
 
 internal void
 Heap_Dump(heap *Heap)

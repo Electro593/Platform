@@ -16,10 +16,10 @@
 #include <util/memory.h>
 
 wl_fixed
-WlFixed(u32 Whole, u08 Fraction)
+WlFixed(s32 Whole, u08 Fraction)
 {
-	Assert(!(Whole >> 24));
-	return (Whole << 8) | Fraction;
+	Assert(-0x800000 <= Whole && Whole <= 0x7FFFFF);
+	return (Whole * 256) | Fraction;
 }
 
 r32
@@ -29,6 +29,14 @@ WlFixedToR32(wl_fixed WlFixed)
 wl_fixed
 WlFixedFromR32(r32 Value)
 { return (wl_fixed) (Value * 256.0f); }
+
+r64
+WlFixedToR64(wl_fixed WlFixed)
+{ return (r64) WlFixed / 256.0; }
+
+wl_fixed
+WlFixedFromR64(r64 Value)
+{ return (wl_fixed) (Value * 256.0); }
 
 wl_array
 WlArray(u32 Size, void *Data)

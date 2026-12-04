@@ -417,8 +417,10 @@ ReleaseObject(object *Object)
 				if (Id == 1) {
 					DestroyConnection(Connection);
 				} else {
-					if (Unpacked.Released) FreeObjectIdImmediately(Connection, Id);
-					if (Object->Wl.Events) Heap_FreeA((void *) Object->Wl.Events);
+					if (Unpacked.Released)
+						FreeObjectIdImmediately(Connection, Id);
+					if (Object->Wl.Events)
+						Heap_FreeA((void *) Object->Wl.Events);
 					Heap_FreeA(Object);
 				}
 				return;
@@ -432,6 +434,13 @@ DestroyObject(object *Object)
 {
 	Assert(Object);
 	connection *Connection = GetObjectConnection(Object);
+
+	if (!Object->Wl.Interface) {
+		ReleaseEventQueue(AtomicExchange(&Object->Wl.EventQueue, nullptr));
+		ReleaseObject(Object);
+		Heap_FreeA(Object);
+		return;
+	}
 
 	usize Id		  = Object->Wl.Id;
 	usize ChunkId	  = ObjectRefChunkId(Id);
@@ -455,4 +464,28 @@ DestroyObject(object *Object)
 			return;
 		}
 	}
+}
+
+object *
+CreateWrapperObject(object *Object)
+{
+	Assert(Object);
+	connection *Connection = GetObjectConnection(Object);
+
+	Object = AcquireObject(Connection, Object->Wl.Id);
+	Assert(Object);
+
+	AcquireEventQueue(Object->Wl.EventQueue);
+
+	object *Wrapper = Heap_AllocateA(Connection->Heap, sizeof(object));
+	Mem_Cpy(Wrapper, &(object){
+		.Wl = {
+			.Id		   = Object->Wl.Id,
+			.Version   = Object->Wl.Version,
+			.Display   = Object->Wl.Display,
+			.EventQueue = Object->Wl.EventQueue,
+		},
+	}, sizeof(object));
+
+	return Wrapper;
 }
