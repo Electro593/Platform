@@ -175,7 +175,7 @@ Platform_CreateThread(
 	}
 
 	*ThreadHandle = (thread_handle){
-		.TidLock  = (_Atomic u32 *) TidLock,
+		.TidLock  = (atomic u32 *) TidLock,
 		.ThreadId = ThreadId,
 		.Stack	  = Stack,
 		.MemSize  = MemSize,
@@ -225,7 +225,7 @@ internal void
 Platform_LockMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
-	_Atomic u32 *Value = &Mutex->Value;
+	atomic u32 *Value = &Mutex->Value;
 
 	// If it's unlocked, lock it and return.
 	s32 OldValue = Intrin_CompareExchange32(Value, 0, 1);
@@ -254,7 +254,7 @@ internal void
 Platform_UnlockMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
-	_Atomic u32 *Value = &Mutex->Value;
+	atomic u32 *Value = &Mutex->Value;
 
 	// Unlock the mutex.
 	s32 OldValue = Intrin_Exchange32(Value, 0);

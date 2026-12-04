@@ -32,8 +32,6 @@ typedef struct display_object {
 	object		Object;
 } display_object;
 
-typedef struct connection_objects {
-} connection_objects;
 
 object *WlObjectToObject(wl_object *WlObject);
 

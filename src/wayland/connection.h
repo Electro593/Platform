@@ -34,8 +34,8 @@ typedef struct connection {
 	wl_display	   *Display;
 	wl_event_queue *EventQueue;
 
-	_Atomic usize
-		*_Atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
+	atomic usize
+		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
 	struct object_id_range *FreeIds;
 } connection;

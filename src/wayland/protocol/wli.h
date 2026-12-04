@@ -317,24 +317,24 @@
 
 #define _WLI_DEFINE_STRUCT(Spec)                                \
 	struct _WLI_TYPE(Spec) {                                    \
-		const u32				   Id;                          \
-		const u32				   Version;                     \
-		const wl_interface * const Interface;                   \
-		wl_display * const		   Display;                     \
-		wl_event_queue * const _Atomic EventQueue;              \
-		void *_Atomic UserData;                                 \
+		const u32					  Id;                       \
+		const u32					  Version;                  \
+		const wl_interface * const	  Interface;                \
+		wl_display * const			  Display;                  \
+		wl_event_queue * const atomic EventQueue;               \
+		void * atomic				  UserData;                 \
 		_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST) \
 		_WLI_FOREACH_EVENT(Spec, _WLI_DECLARE_STRUCT_EVENT)     \
 	};
 
 #define _WLI_DEFINE_OBJECT_STRUCT(Spec)     \
 	struct _WLI_TYPE(Spec) {                \
-		u32					Id;             \
-		u32					Version;        \
-		const wl_interface *Interface;      \
-		wl_display		   *Display;        \
-		wl_event_queue *_Atomic EventQueue; \
-		void *_Atomic UserData;             \
+		u32						Id;         \
+		u32						Version;    \
+		const wl_interface	   *Interface;  \
+		wl_display			   *Display;    \
+		wl_event_queue * atomic EventQueue; \
+		void * atomic			UserData;   \
 		void (*Methods[])(void);            \
 	};
 

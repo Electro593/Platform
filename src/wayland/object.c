@@ -130,7 +130,7 @@ ObjectRefChunkSize(u32 Id)
 	return Size;
 }
 
-static _Atomic usize *
+static atomic usize *
 ObjectRefChunk(const connection *Connection, usize ChunkId)
 { return AtomicLoad(&Connection->ObjectRefChunks[ChunkId]); }
 
@@ -174,9 +174,9 @@ ParseObjectRef(
 	if (RefCountOut) *RefCountOut = Ref & MASK(OBJECT_REFCOUNT_BITS);
 	if (DestroyedOut) *DestroyedOut = (Ref >> OBJECT_REFCOUNT_BITS) & 1;
 	if (ObjectOut) {
-		usize Offset =
-			(Ref >> (OBJECT_REFCOUNT_BITS + 1)) & ~MASK(ALLOC_ALIGN_EXP);
-		*ObjectOut = (object *) ((u08 *) Connection->Heap + Offset);
+		usize Offset  = (Ref >> (OBJECT_REFCOUNT_BITS + 1 - ALLOC_ALIGN_EXP));
+		Offset		 &= ~MASK(ALLOC_ALIGN_EXP);
+		*ObjectOut	  = (object *) ((u08 *) Connection->Heap + Offset);
 	}
 }
 
@@ -188,13 +188,13 @@ RegisterObject(connection *Connection, object *Object)
 	usize ChunkSize	  = ObjectRefChunkSize(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(ChunkSize, Id);
 
-	_Atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic usize *Chunk = ObjectRefChunk(Connection, ChunkId);
 	if (!Chunk) {
 		if (ChunkOffset == 0) {
 			usize Size = ChunkSize * sizeof(Chunk[0]);
 			Chunk	   = Heap_AllocateA(Connection->Heap, Size);
 			Mem_Set(Chunk, 0, Size);
-			_Atomic usize *OldChunk =
+			atomic usize *OldChunk =
 				AtomicExchange(&Connection->ObjectRefChunks[ChunkId], Chunk);
 			Assert(!OldChunk);
 		} else {
@@ -213,10 +213,10 @@ object *
 AcquireObject(connection *Connection, u32 Id)
 {
 	Assert(Connection);
-	usize		   ChunkId	   = ObjectRefChunkId(Id);
-	usize		   ChunkSize   = ObjectRefChunkSize(Id);
-	usize		   ChunkOffset = ObjectRefChunkOffset(ChunkSize, Id);
-	_Atomic usize *Chunk	   = ObjectRefChunk(Connection, ChunkId);
+	usize		  ChunkId	  = ObjectRefChunkId(Id);
+	usize		  ChunkSize	  = ObjectRefChunkSize(Id);
+	usize		  ChunkOffset = ObjectRefChunkOffset(ChunkSize, Id);
+	atomic usize *Chunk		  = ObjectRefChunk(Connection, ChunkId);
 	if (!Chunk) return NULL;
 
 	usize Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
@@ -254,12 +254,12 @@ void
 ReleaseObject(object *Object, b08 Destroy)
 {
 	Assert(Object);
-	connection	  *Connection  = GetObjectConnection(Object);
-	usize		   Id		   = Object->Wl.Id;
-	usize		   ChunkId	   = ObjectRefChunkId(Id);
-	usize		   ChunkSize   = ObjectRefChunkSize(Id);
-	usize		   ChunkOffset = ObjectRefChunkOffset(ChunkSize, Id);
-	_Atomic usize *Chunk	   = ObjectRefChunk(Connection, ChunkId);
+	connection	 *Connection  = GetObjectConnection(Object);
+	usize		  Id		  = Object->Wl.Id;
+	usize		  ChunkId	  = ObjectRefChunkId(Id);
+	usize		  ChunkSize	  = ObjectRefChunkSize(Id);
+	usize		  ChunkOffset = ObjectRefChunkOffset(ChunkSize, Id);
+	atomic usize *Chunk		  = ObjectRefChunk(Connection, ChunkId);
 	Assert(Chunk);
 
 	usize Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);

@@ -45,7 +45,8 @@ struct thread_handle {
 	s32 ThreadId;
 };
 
-#define NULL_FILE_HANDLE (file_handle){ .Handle = INVALID_HANDLE_VALUE }
+#define NULL_FILE_HANDLE                             \
+	(file_handle) { .Handle = INVALID_HANDLE_VALUE }
 
 #elif defined(_LINUX)
 
@@ -60,7 +61,7 @@ struct timestamp {
 };
 
 struct mutex_handle {
-	_Atomic u32 Value;
+	atomic u32 Value;
 };
 
 struct file_handle {
@@ -68,13 +69,14 @@ struct file_handle {
 };
 
 struct thread_handle {
-	s32			 ThreadId;
-	_Atomic u32 *TidLock;
-	vptr		 Stack;
-	usize		 MemSize;
+	s32			ThreadId;
+	atomic u32 *TidLock;
+	vptr		Stack;
+	usize		MemSize;
 };
 
-#define NULL_FILE_HANDLE (file_handle){ .FileDescriptor = SYS_FILE_NONE }
+#define NULL_FILE_HANDLE                              \
+	(file_handle) { .FileDescriptor = SYS_FILE_NONE }
 
 #else
 #error Unsupported platform

@@ -54,20 +54,20 @@ typedef struct wl_interface {
 typedef struct wl_display	  wl_display;
 typedef struct wl_event_queue wl_event_queue;
 
-EXPORTED wl_fixed WlFixed(u32 Whole, u08 Fraction);
-EXPORTED r32	  WlFixedToR32(wl_fixed WlFixed);
-EXPORTED wl_fixed WlFixedFromR32(r32 Value);
+exported wl_fixed WlFixed(u32 Whole, u08 Fraction);
+exported r32	  WlFixedToR32(wl_fixed WlFixed);
+exported wl_fixed WlFixedFromR32(r32 Value);
 
-EXPORTED wl_string WlString(c08 *Text);
-EXPORTED b08	   WlStringIsNull(wl_string WlString);
-EXPORTED b08	   WlStringIsEmpty(wl_string WlString);
-EXPORTED string	   WlStringToString(wl_string WlString);
-EXPORTED wl_string WlStringFromString(string String);
+exported wl_string WlString(c08 *Text);
+exported b08	   WlStringIsNull(wl_string WlString);
+exported b08	   WlStringIsEmpty(wl_string WlString);
+exported string	   WlStringToString(wl_string WlString);
+exported wl_string WlStringFromString(string String);
 
-EXPORTED wl_array WlArray(u32 Size, vptr Data);
-EXPORTED b08	  WlArrayIsEmpty(wl_array WlArray);
-EXPORTED wl_array WlArrayCopy(heap *Heap, wl_array Array);
-EXPORTED void	  WlArrayFree(wl_array Array);
+exported wl_array WlArray(u32 Size, vptr Data);
+exported b08	  WlArrayIsEmpty(wl_array WlArray);
+exported wl_array WlArrayCopy(heap *Heap, wl_array Array);
+exported void	  WlArrayFree(wl_array Array);
 
-EXPORTED wl_event_queue *WlEventQueueCreate(wl_display *Display);
-EXPORTED void WlEventQueueDestroy(wl_event_queue *WlEventQueue);
+exported wl_event_queue *WlEventQueueCreate(wl_display *Display);
+exported void			 WlEventQueueDestroy(wl_event_queue *WlEventQueue);

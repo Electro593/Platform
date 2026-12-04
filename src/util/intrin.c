@@ -23,7 +23,7 @@ intrin void
 Intrin_DebugBreak()
 { __asm__("int3"); }
 
-#define Intrin_Nop() __asm__ ( "nop" )
+#define Intrin_Nop() __asm__("nop")
 
 intrin u16
 Intrin_ByteSwap16(u16 Value)
@@ -104,53 +104,53 @@ Intrin_Sqrt_R32(r32 Value)
 typedef __builtin_va_list va_list;
 #define VA_Start(Args, ...) __builtin_c23_va_start(Args)
 #define VA_Next(Args, Type) __builtin_va_arg(Args, Type)
-#define VA_Copy(Dest, Src) __builtin_va_copy(Dest, Src)
-#define VA_End(Args) __builtin_va_end(Args)
+#define VA_Copy(Dest, Src)	__builtin_va_copy(Dest, Src)
+#define VA_End(Args)		__builtin_va_end(Args)
 
 intrin u32
-Intrin_Exchange32(_Atomic u32 *Data, u32 Value)
+Intrin_Exchange32(atomic u32 *Data, u32 Value)
 {
 	__asm__ volatile("lock xchg %1, %2" : "+r"(Value), "+m"(*Data)::"memory");
 	return Value;
 }
 
 intrin u08
-Intrin_CompareExchange08(_Atomic u08 *Value, u08 Target, u08 NewValue)
+Intrin_CompareExchange08(atomic u08 *Value, u08 Target, u08 NewValue)
 {
 	__asm__ volatile("lock cmpxchg %2, %1"
-		: "+a"(Target), "+m"(*Value)
-		: "r"(NewValue)
-		: "memory");
+					 : "+a"(Target), "+m"(*Value)
+					 : "r"(NewValue)
+					 : "memory");
 	return Target;
 }
 
 intrin u16
-Intrin_CompareExchange16(_Atomic u16 *Value, u16 Target, u16 NewValue)
+Intrin_CompareExchange16(atomic u16 *Value, u16 Target, u16 NewValue)
 {
 	__asm__ volatile("lock cmpxchg %2, %1"
-		: "+a"(Target), "+m"(*Value)
-		: "r"(NewValue)
-		: "memory");
+					 : "+a"(Target), "+m"(*Value)
+					 : "r"(NewValue)
+					 : "memory");
 	return Target;
 }
 
 intrin u32
-Intrin_CompareExchange32(_Atomic u32 *Value, u32 Target, u32 NewValue)
+Intrin_CompareExchange32(atomic u32 *Value, u32 Target, u32 NewValue)
 {
 	__asm__ volatile("lock cmpxchg %2, %1"
-		: "+a"(Target), "+m"(*Value)
-		: "r"(NewValue)
-		: "memory");
+					 : "+a"(Target), "+m"(*Value)
+					 : "r"(NewValue)
+					 : "memory");
 	return Target;
 }
 
 intrin u64
-Intrin_CompareExchange64(_Atomic u64 *Value, u64 Target, u64 NewValue)
+Intrin_CompareExchange64(atomic u64 *Value, u64 Target, u64 NewValue)
 {
 	__asm__ volatile("lock cmpxchg %2, %1"
-		: "+a"(Target), "+m"(*Value)
-		: "r"(NewValue)
-		: "memory");
+					 : "+a"(Target), "+m"(*Value)
+					 : "r"(NewValue)
+					 : "memory");
 	return Target;
 }
 

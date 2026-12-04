@@ -55,7 +55,7 @@ typedef struct wayland_state {
 	wayland_event_queue EventQueue;
 
 	thread_handle EventThread;
-	_Atomic b08	  ThreadRunning;
+	atomic b08	  ThreadRunning;
 
 	wayland_display	 *Display;
 	wayland_registry *Registry;

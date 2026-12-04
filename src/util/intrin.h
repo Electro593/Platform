@@ -32,14 +32,14 @@ typedef enum atomic_fence {
 	ATOMIC_FENCE_GLOBAL	 = 5,
 } atomic_fence;
 
-#define _ATOMIC_POINTER(Pointer)                                         \
-	_Generic((Pointer), _Atomic(typeof_unqual(*(Pointer))) *: (Pointer))
+#define _ATOMIC_POINTER(Pointer)                                        \
+	_Generic((Pointer), atomic(typeof_unqual(*(Pointer))) *: (Pointer))
 
-#define _ATOMIC_CONST_POINTER(Pointer)                        \
-	_Generic(                                                 \
-		(Pointer),                                            \
-		_Atomic(typeof_unqual(*(Pointer))) *: (Pointer),      \
-		const _Atomic(typeof_unqual(*(Pointer))) *: (Pointer) \
+#define _ATOMIC_CONST_POINTER(Pointer)                       \
+	_Generic(                                                \
+		(Pointer),                                           \
+		atomic(typeof_unqual(*(Pointer))) *: (Pointer),      \
+		const atomic(typeof_unqual(*(Pointer))) *: (Pointer) \
 	)
 
 #define _ATOMIC_FENCE_PARAM(Default, ...)       \

@@ -10,14 +10,18 @@
 #ifndef _SHARED_H
 #define _SHARED_H
 
-#if defined(__GNUC__)
-#define EXPORTED [[gnu::visibility("default")]]
+#define atomic _Atomic
+#define bool _Bool
+#define ASSERT _Static_assert
+
+#if defined(__GNUC__) || defined(__clang__)
+#define exported [[gnu::visibility("default")]]
 #define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
 #elif defined(_MSC_VER)
-#define EXPORTED __declspec(dllexport)
+#define exported __declspec(dllexport)
 #define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
 #else
-#define OFFSET_OF(Type, Member) ((usize)&(((Type*)0)->Member))
+#error Unsupported compiler
 #endif
 
 typedef signed char	  s08;

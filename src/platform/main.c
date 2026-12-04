@@ -80,7 +80,7 @@ struct platform_state {
 
 	v2u32					WindowSize;
 	struct platform_funcs  *Funcs;
-	_Atomic execution_state ExecutionState;
+	atomic execution_state ExecutionState;
 	focus_state				FocusState;
 	platform_updates		Updates;
 	u08						Buttons[5];

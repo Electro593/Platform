@@ -15,7 +15,7 @@
 typedef struct wl_event_queue {
 	connection *Connection;
 
-	_Atomic u32 RefCount;
+	atomic u32 RefCount;
 
 	b08 Destroyed;
 } wl_event_queue;
