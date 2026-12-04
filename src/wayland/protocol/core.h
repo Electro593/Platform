@@ -38,10 +38,10 @@ typedef enum wl_display_error : u32 {
 	T(WlCallback, wl_callback)     \
 	E(D(C, Done), U(CallbackData))
 
-#define WL_COMPOSITOR(T, Q, E, C)                \
-	T(WlCompositor, wl_compostitor, WL_REGISTRY) \
-	Q(O(C, CreateSurface), N(WL_SURFACE))        \
-	Q(O(C, CreateRegion), N(WL_REGION))          \
+#define WL_COMPOSITOR(T, Q, E, C)               \
+	T(WlCompositor, wl_compositor, WL_REGISTRY) \
+	Q(O(C, CreateSurface), N(WL_SURFACE))       \
+	Q(O(C, CreateRegion), N(WL_REGION))         \
 	Q(D(C, Release, 7))
 
 #define WL_SHM_POOL(T, Q, E, C)       \

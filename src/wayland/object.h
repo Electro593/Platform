@@ -28,16 +28,15 @@ typedef struct object {
 } object;
 
 typedef struct display_object {
-	connection *Connection;
 	object		Object;
+	connection *Connection;
 } display_object;
-
 
 object *WlObjectToObject(wl_object *WlObject);
 
 connection *GetObjectConnection(object *Object);
 
-void LinkEventQueue(object *Object, wl_event_queue *WlEventQueue);
+void LinkEventQueue(object *Object, wl_event_queue *EventQueue);
 
 u32	 AllocateObjectId(connection *Connection);
 void FreeObjectId(connection *Connection, u32 Id);
@@ -49,6 +48,12 @@ object *CreateObject(
 	connection		   *Connection,
 	const wl_interface *Interface,
 	u32					Id,
+	u32					Version,
+	wl_event_queue	   *EventQueue
+);
+object *CreateChildObject(
+	object			   *Parent,
+	const wl_interface *Interface,
+	u32					Id,
 	u32					Version
 );
-object *CreateClientObject(object *Parent, const wl_interface *Interface);

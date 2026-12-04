@@ -30,25 +30,25 @@ typedef struct wl_array {
 WLI_DECLARE_HEADER(WL_OBJECT)
 
 typedef struct wl_interface_method {
-	string Name;
-	string Format;
-	u32	   Since;
-	u32	   Until;
+	const string Name;
+	const string Format;
+	const u32	 Since;
+	const u32	 Until;
 
-	const struct wl_interface * const *Constructors;
+	const struct wl_interface * const * const Constructors;
 } wl_interface_method;
 
 typedef struct wl_interface {
-	string Name;
-	u32	   MaxVersion;
-	b08	   Deprecated;
-	u16	   RequestCount;
-	u16	   EventCount;
+	const string Name;
+	const u32	 MaxVersion;
+	const b08	 Deprecated;
+	const u16	 RequestCount;
+	const u16	 EventCount;
 
-	const wl_interface_method *Requests;
-	const wl_interface_method *Events;
+	const wl_interface_method * const Requests;
+	const wl_interface_method * const Events;
 
-	void (* const *VTable)(void);
+	void (* const * const VTable)(void);
 } wl_interface;
 
 typedef struct wl_display	  wl_display;

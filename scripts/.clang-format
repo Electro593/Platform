@@ -89,6 +89,11 @@ ForEachMacros:
   - ARRAY_DEQUE_FOREACH
   - HASHMAP_FOREACH
   - STRING_FOREACH
+IfMacros:
+  - MAC_IF
+  - MAC_IF_EMPTY
+  - MAC_IF_LIST
+  - MAC_UNLESS
 IncludeBlocks: Regroup
 IncludeCategories:
   - Regex: '^".*"'
@@ -161,7 +166,11 @@ StatementAttributeLikeMacros:
   - persist
   - internal
   - external
-StatementMacros: [E, Q, T]
+StatementMacros:
+  - BRK
+  - E
+  - Q
+  - T
 TabWidth: 4
 TypeNames: []
 TypenameMacros:

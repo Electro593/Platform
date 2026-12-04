@@ -299,41 +299,55 @@ CreateObject(
 	connection		   *Connection,
 	const wl_interface *Interface,
 	u32					Id,
-	u32					Version
+	u32					Version,
+	wl_event_queue	   *EventQueue
 )
 {
 	Assert(Interface);
 	Assert(Id);
 
-	usize RequestsSize = sizeof(Interface->VTable[0]) * Interface->RequestCount;
-	usize EventsSize   = sizeof(Interface->VTable[0]) * Interface->EventCount;
-	usize Size		   = sizeof(object) + RequestsSize + EventsSize;
-	object *Object	   = Heap_AllocateA(Connection->Heap, Size);
+	AcquireEventQueue(EventQueue);
 
-	AcquireEventQueue(Connection->EventQueue);
+	u32 OldVersion = Version;
+	if (!Version) Version = 1;
+	if (Interface->MaxVersion && Version > Interface->MaxVersion)
+		Version = Interface->MaxVersion;
 
-	*Object = (object){
+	usize EventsSize = sizeof(Interface->VTable[0]) * Interface->EventCount;
+	void *Events	 = Heap_AllocateA(Connection->Heap, EventsSize);
+	Mem_Set(Events, 0, EventsSize);
+
+	object ObjectDefn = {
 		.Wl = {
 			.Id		   = Id,
 			.Version   = Version,
 			.Interface = Interface,
 			.Display   = Connection->Display,
-			.EventQueue = Connection->EventQueue,
+			.EventQueue = EventQueue,
+			.Requests = Interface->VTable,
+			.Events = Events,
 		},
 	};
 
-	Mem_Cpy(Object->Wl.Methods, Interface->VTable, RequestsSize);
-	Mem_Set(Object->Wl.Methods + Interface->RequestCount, 0, EventsSize);
+	object *Object;
+	if (Id == 1) {
+		display_object DisplayDefn = {
+			.Object		= ObjectDefn,
+			.Connection = Connection,
+		};
+		Object = Heap_AllocateA(Connection->Heap, sizeof(DisplayDefn));
+		Mem_Cpy(Object, &DisplayDefn, sizeof(DisplayDefn));
+	} else {
+		Object = Heap_AllocateA(Connection->Heap, sizeof(ObjectDefn));
+		Mem_Cpy(Object, &ObjectDefn, sizeof(ObjectDefn));
+	}
 
-	if (Object->Wl.Version == 0) Object->Wl.Version = 1;
-	if (Interface->MaxVersion && Object->Wl.Version > Interface->MaxVersion) {
+	if (OldVersion < Version)
 		ObjectWarning(
 			Object,
-			"Object will be downgraded to maximum version %d.",
-			Interface->MaxVersion
+			"Object was downgraded from requested version %u.",
+			OldVersion
 		);
-		Object->Wl.Version = Interface->MaxVersion;
-	}
 	if (Interface->Deprecated) ObjectWarning(Object, "Object is deprecated.");
 
 	RegisterObject(Connection, Object);
@@ -341,13 +355,20 @@ CreateObject(
 }
 
 object *
-CreateClientObject(object *Parent, const wl_interface *Interface)
+CreateChildObject(
+	object			   *Parent,
+	const wl_interface *Interface,
+	u32					Id,
+	u32					Version
+)
 {
 	Assert(Parent);
-	connection *Connection = GetObjectConnection(Parent);
+	connection	   *Connection = GetObjectConnection(Parent);
+	wl_event_queue *EventQueue = AtomicLoad(&Parent->Wl.EventQueue);
 
-	u32 Id = AllocateObjectId(Connection);
+	if (!Id) Id = AllocateObjectId(Connection);
 	if (!Id) return NULL;
+	if (!Version) Version = Parent->Wl.Version;
 
-	return CreateObject(Connection, Interface, Id, Parent->Wl.Version);
+	return CreateObject(Connection, Interface, Id, Version, EventQueue);
 }
