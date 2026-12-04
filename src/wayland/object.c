@@ -11,7 +11,6 @@
 
 #include "connection.h"
 #include "event.h"
-#include "protocol/wire.h"
 
 #include <platform/platform.h>
 #include <shared.h>
@@ -19,6 +18,7 @@
 #include <util/memory.h>
 #include <util/scalar.h>
 #include <util/string.h>
+#include <wayland.h>
 
 #define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
 #define OFFSET_SHIFT  (REFCOUNT_BITS + 2 - ALLOC_ALIGN_EXP)

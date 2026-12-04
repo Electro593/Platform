@@ -7,8 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "../../wli.h"
 #include "core.h"
-#include "wli.h"
 
 #define ZWP_RELATIVE_POINTER_MANAGER_V1(T, Q, E, C)                        \
 	T(ZwpRelativePointerManagerV1,                                         \

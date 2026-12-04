@@ -9,9 +9,8 @@
 
 #pragma once
 
-#include "protocol/wire.h"
-
 #include <shared.h>
+#include <wayland.h>
 
 #define MIN_CLIENT_OBJECT_ID 1
 #define MIN_SERVER_OBJECT_ID 0xFF000000

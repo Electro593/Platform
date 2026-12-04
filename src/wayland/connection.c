@@ -7,8 +7,5 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#pragma once
+#include "connection.h"
 
-#include "../object.h"	// IWYU pragma: export
-#include "wire.h"		// IWYU pragma: export
-#include "wli.h"		// IWYU pragma: export

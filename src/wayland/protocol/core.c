@@ -7,9 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "core.h"
+#include "protocol.h"
 
-#include "private.h"
+#include <wayland/core.h>
 
 WLI_DEFINE_SOURCE(WL_DISPLAY)
 WLI_DEFINE_SOURCE(WL_REGISTRY)

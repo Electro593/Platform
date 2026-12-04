@@ -7,9 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "unstable-relative-pointer-v1.h"
+#include "protocol.h"
 
-#include "private.h"
+#include <wayland/unstable-relative-pointer-v1.h>
 
 WLI_DEFINE_SOURCE(ZWP_RELATIVE_POINTER_MANAGER_V1)
 WLI_DEFINE_SOURCE(ZWP_RELATIVE_POINTER_V1)

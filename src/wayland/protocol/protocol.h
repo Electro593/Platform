@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "protocol/core.h"							// IWYU pragma: export
-#include "protocol/stable-linux-dmabuf-v1.h"		// IWYU pragma: export
-#include "protocol/stable-xdg-shell.h"				// IWYU pragma: export
-#include "protocol/unstable-relative-pointer-v1.h"	// IWYU pragma: export
+#include "../object.h"	// IWYU pragma: export
+#include "../wli.h"		// IWYU pragma: export
+
+#include <wayland.h>  // IWYU pragma: export

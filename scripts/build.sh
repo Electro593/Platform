@@ -119,7 +119,6 @@ print_dump() {
 }
 
 build_module() {
-	ModuleName=$(basename $Module)
 	CapitalName=$(echo $ModuleName | awk '{ print toupper($0) }')
 
 	if [ "$ModuleName" = "template" ]; then
@@ -146,7 +145,7 @@ build_module() {
 			echo Setting result after module $Module
 			Result=1
 		fi
-	elif [ -e "${Module}module.h" ]; then
+	elif [ -d "${Module}include" ]; then
 		echo Building $Module as a library with make
 		if ! make -f Platform/scripts/Makefile \
 			"build/$ModuleName$DllSuffix" \
@@ -173,16 +172,31 @@ build_module() {
 }
 
 find_modules() {
-	Modules=`find $1 -name main.c`
+	Modules=`find $1 -mindepth 1 -maxdepth 1 -type d`
 
-	for ModuleMain in $Modules; do
-		Module="$(dirname $ModuleMain)/"
+	for Module in $Modules; do
+		ModuleName="$(basename $Module)"
+		if [ -d "$Module/include" ]; then
+			DllCompilerSwitches="$DllCompilerSwitches -isystem \"$Module/include\""
+			ExeCompilerSwitches="$ExeCompilerSwitches -isystem \"$Module/include\""
+		fi
+	done
+}
+
+build_modules() {
+	Modules=`find $1 -mindepth 1 -maxdepth 1 -type d`
+
+	for Module in $Modules; do
+		ModuleName="$(basename $Module)"
+		Module="$Module/"
 		build_module
 	done
 }
 
 find_modules Platform/src
 find_modules src
+build_modules Platform/src
+build_modules src
 
 if [[ -e assets/ ]]; then cp -r assets build/assets; fi
 

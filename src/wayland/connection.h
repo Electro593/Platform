@@ -10,11 +10,11 @@
 #pragma once
 
 #include "object.h"
-#include "protocol/wire.h"
 
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
+#include <wayland.h>
 
 #define FILE_COUNT_BITS 16
 

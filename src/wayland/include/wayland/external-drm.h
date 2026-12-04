@@ -9,10 +9,8 @@
 
 #pragma once
 
+#include "../../wli.h"
 #include "core.h"
-#include "wli.h"
-
-#include <shared.h>
 
 typedef enum wl_drm_error {
 	WL_DRM_ERROR_AUTHENTICATE_FAIL = 0,

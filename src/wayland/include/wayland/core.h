@@ -9,10 +9,10 @@
 
 #pragma once
 
-#include "wire.h"
-#include "wli.h"
+#include "../../wli.h"
 
 #include <shared.h>
+#include <wayland.h>
 
 #define WL_DISPLAY(T, Q, E, C)                        \
 	T(WlDisplay, wl_display)                          \

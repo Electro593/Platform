@@ -7,13 +7,12 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "wire.h"
-
 #include "../event.h"
-#include "private.h"
+#include "protocol.h"
 
 #include <shared.h>
 #include <util/memory.h>
+#include <wayland.h>
 
 wl_fixed
 WlFixed(s32 Whole, u08 Fraction)

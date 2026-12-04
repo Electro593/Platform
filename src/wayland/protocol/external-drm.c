@@ -7,8 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "external-drm.h"
+#include "protocol.h"
 
-#include "private.h"
+#include <wayland/external-drm.h>
 
 WLI_DEFINE_SOURCE(WL_DRM)

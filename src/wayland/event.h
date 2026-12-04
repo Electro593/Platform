@@ -10,9 +10,9 @@
 #pragma once
 
 #include "connection.h"
-#include "protocol/wire.h"
 
 #include <shared.h>
+#include <wayland.h>
 
 typedef struct wl_event_queue {
 	connection *Connection;

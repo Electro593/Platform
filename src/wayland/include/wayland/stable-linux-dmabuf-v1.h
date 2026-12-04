@@ -9,8 +9,8 @@
 
 #pragma once
 
+#include "../../wli.h"
 #include "core.h"
-#include "wli.h"
 
 #include <platform/linux/wayland/drm.h>
 #include <shared.h>

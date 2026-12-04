@@ -7,9 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "stable-xdg-shell.h"
+#include "protocol.h"
 
-#include "private.h"
+#include <wayland/stable-xdg-shell.h>
 
 WLI_DEFINE_SOURCE(XDG_WM_BASE)
 WLI_DEFINE_SOURCE(XDG_POSITIONER)
