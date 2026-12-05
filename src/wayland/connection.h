@@ -22,7 +22,7 @@ typedef usize message_ref;
 typedef struct connection {
 	heap *Heap;
 
-	sys_fd Socket;
+	atomic sys_fd Socket;
 
 	wl_display	   *Display;
 	wl_event_queue *EventQueue;
@@ -34,24 +34,26 @@ typedef struct connection {
 	struct object_id_range *FreeIds;
 
 	mutex_handle OutLock;
-	usize		 OutWordCount;
-	usize		 OutFileCount;
+	u32			 OutWordCount;
+	u32			 OutFileCount;
 	wl_uint		*OutWords;
 	sys_cmsghdr *OutFiles;
 } connection;
 
 typedef struct message {
-	connection	*Connection;
-	usize		 WordCount;
-	usize		 FileCount;
-	usize		 WordIndex;
-	usize		 FileIndex;
-	wl_uint		*Words;
-	sys_cmsghdr *Files;
-	bool		 Direct;
+	connection *Connection;
+
+	u16		 WordIndex;
+	u16		 WordCount;
+	wl_uint *Words;
+
+	u08		 FileIndex;
+	u08		 FileCount;
+	wl_file *Files;
 } message;
 
 bool IsConnected(const connection *Connection);
+
 void DestroyConnection(connection *Connection);
 
 // TODO: These can call the user's error handler

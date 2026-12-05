@@ -50,10 +50,13 @@ typedef struct wl_object {
 
 typedef struct object {
 	wl_object Wl;
+
+	struct object * const Base;
 } object;
 
 typedef struct display_object {
-	object			   Object;
+	object Object;
+
 	connection * const Connection;
 } display_object;
 
@@ -79,9 +82,9 @@ object *CreateChildObject(
 	u32					Id,
 	u32					Version
 );
-object *CreateShimObject(const object *Object);
+object *CreateShimObject(object *Object);
 object *AcquireObject(const connection *Connection, u32 Id);
 void	ReleaseObject(object *Object);
 void	DestroyObject(object *Object);
 
-void HandleRequest(const object *WlObject, u16 Opcode, ...);
+void HandleRequest(object *WlObject, u16 Opcode, ...);

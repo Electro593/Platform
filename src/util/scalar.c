@@ -14,10 +14,10 @@
 #define S08_MAX ((s08)0x7Fll)
 #define U08_MAX ((u08)0xFFull)
 
-#define S16_MIN ((s16)0x8000ll)
-#define U16_MIN ((u16)0x0000ull)
-#define S16_MAX ((s16)0x7FFFll)
-#define U16_MAX ((u16)0xFFFFull)
+#define S16_MIN ((s16)(-0x7FFF - 1))
+#define S16_MAX ((s16)0x7FFF)
+#define U16_MIN ((u16)0)
+#define U16_MAX ((u16)0xFFFF)
 
 #define S32_MIN ((s32)(-0x7FFFFFFF - 1))
 #define S32_MAX ((s32)0x7FFFFFFF)

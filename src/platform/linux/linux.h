@@ -15,9 +15,9 @@
 typedef s32 sys_fd;
 
 #define SYS_FILE_NONE (u32)(-1)
-#define SYS_FILE_IN   (u32)( 0)
-#define SYS_FILE_OUT  (u32)( 1)
-#define SYS_FILE_ERR  (u32)( 2)
+#define SYS_FILE_IN	  (u32)(0)
+#define SYS_FILE_OUT  (u32)(1)
+#define SYS_FILE_ERR  (u32)(2)
 
 typedef enum sys_prot {
 	SYS_PROT_NONE  = 0x0,
@@ -28,7 +28,7 @@ typedef enum sys_prot {
 
 #define SYS_SEEK_BEGINNING 0
 #define SYS_SEEK_CURRENT   1
-#define SYS_SEEK_END       2
+#define SYS_SEEK_END	   2
 
 typedef enum sys_map {
 	SYS_MAP_SHARED		  = 0x0000001,
@@ -87,7 +87,7 @@ typedef enum sys_errno {
 	SYS_ENAMETOOLONG = 36, /* File name too long */
 	SYS_ENOLCK		 = 37, /* No record locks available */
 	SYS_ENOSYS		 = 38, /* Invalid system call number */
-	
+
 	SYS_ECONNRESET = 104,
 } sys_errno;
 
@@ -114,11 +114,11 @@ typedef enum sys_open_mode : u16 {
 	SYS_CREATE_USER_READ	= 0x0100,
 } sys_open_mode;
 
-#define SYS_RUNTIME_LOADER_LAZY     0x0001
-#define SYS_RUNTIME_LOADER_NOW      0x0002
-#define SYS_RUNTIME_LOADER_NOLOAD   0x0004
+#define SYS_RUNTIME_LOADER_LAZY		0x0001
+#define SYS_RUNTIME_LOADER_NOW		0x0002
+#define SYS_RUNTIME_LOADER_NOLOAD	0x0004
 #define SYS_RUNTIME_LOADER_DEEPBIND 0x0008
-#define SYS_RUNTIME_LOADER_GLOBAL   0x0100
+#define SYS_RUNTIME_LOADER_GLOBAL	0x0100
 #define SYS_RUNTIME_LOADER_NODELETE 0x1000
 
 typedef enum sys_stat_mode : u32 {
@@ -132,14 +132,18 @@ typedef enum sys_stat_mode : u32 {
 	SYS_STAT_MODE_FILE_TYPE_SOCKET	  = 0xC000,
 } sys_stat_mode;
 
-#define SYS_STAT_MODE_IS_CHARACTER(Mode) (((Mode) & SYS_STAT_MODE_FILE_TYPE_MASK) == SYS_STAT_MODE_FILE_TYPE_CHARACTER)
+#define SYS_STAT_MODE_IS_CHARACTER(Mode)     \
+	(((Mode) & SYS_STAT_MODE_FILE_TYPE_MASK) \
+	 == SYS_STAT_MODE_FILE_TYPE_CHARACTER)
 
 #define SYS_ADDRESS_FAMILY_UNIX 1
 
 #define SYS_SOCKET_STREAM 1
 
-#define SYS_DEV_MAJOR(ID) (((ID & 0x00000000000FFF00ull) >> 8) | ((ID & 0xFFFFF00000000000ull) >> 32))
-#define SYS_DEV_MINOR(ID) (((ID & 0x00000000000000FFull) >> 0) | ((ID & 0x00000FFFFFF00000ull) >> 12))
+#define SYS_DEV_MAJOR(ID) \
+	(((ID & 0x00000000000FFF00ull) >> 8) | ((ID & 0xFFFFF00000000000ull) >> 32))
+#define SYS_DEV_MINOR(ID) \
+	(((ID & 0x00000000000000FFull) >> 0) | ((ID & 0x00000FFFFFF00000ull) >> 12))
 
 typedef s32 sys_pid;
 typedef u64 sys_dev;
@@ -190,6 +194,8 @@ typedef enum sys_cmsg_type {
 	SYS_SCM_PIDFD		= 4,
 } sys_cmsg_type;
 
+#define SYS_SCM_MAX_FD 253
+
 typedef struct sys_cmsghdr {
 	usize		   Length;
 	sys_cmsg_level Level;
@@ -225,6 +231,11 @@ typedef struct sys_dirent64 {
 	sys_dirent_file_type FileType;
 	c08					 Name[];
 } sys_dirent64;
+
+typedef enum sys_fcntl_op {
+	SYS_F_DUPFD			= 0,
+	SYS_F_DUPFD_CLOEXEC = 1030
+} sys_fcntl_op;
 
 typedef struct sys_stat {
 	u64 DeviceId;
@@ -396,6 +407,7 @@ extern vptr dlsym(vptr Handle, c08 *Symbol);
 extern s32	dlclose(vptr Handle);
 #endif	// !defined(_USE_LOADER)
 
+// clang-format off
 #define LINUX_SYSCALLS \
 	SYSCALL(0,   Read,         ssize,   u32 FileDescriptor, c08 *Buffer, u64 Count) \
 	SYSCALL(1,   Write,        ssize,   u32 FileDescriptor, c08 *Buffer, u64 Count) \
@@ -417,7 +429,7 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(56,  Clone,        sys_pid, sys_clone_flags Flags, vptr Stack, s32 *ParentTidOut, s32 *ChildTidOut, usize TLS) \
 	SYSCALL(57,  Fork,         sys_pid, void) \
 	SYSCALL(60,  Exit,         void,    s32 ErrorCode) \
-	SYSCALL(72,  FileControl,  s32,     s32 FileDescriptor, s32 Op) \
+	SYSCALL(72,  Fcntl,        s32,     s32 FileDescriptor, sys_fcntl_op Op, ...) \
 	SYSCALL(76,  Truncate,     s32,     c08 *Path, usize Length) \
 	SYSCALL(77,  FTruncate,    s32,     s32 FileDescriptor, usize Length) \
 	SYSCALL(79,  GetCwd,       s32,     c08 *Buffer, ssize Size) \
@@ -427,10 +439,11 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(228, GetClockTime, s32,     sys_clock Clock, sys_timespec *Timespec) \
 	SYSCALL(231, ExitGroup,    s32,     s32 Status) \
 	SYSCALL(319, MemfdCreate,  s32,     c08 *Name, u32 Flags) \
-	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat) \
-	//
+	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)    \
+// clang-format on
 
-#define SYSCALL(ID, Name, ReturnType, ...) extern ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__);
+#define SYSCALL(ID, Name, ReturnType, ...)                            \
+	extern ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__);
 LINUX_SYSCALLS
 #undef SYSCALL
 

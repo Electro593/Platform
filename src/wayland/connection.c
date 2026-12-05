@@ -12,38 +12,48 @@
 #include <platform/linux/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
+#include <util/intrin.h>
 #include <util/memory.h>
+#include <util/scalar.h>
 #include <wayland.h>
 
-#define OUT_WORD_CAPACITY 8192
-#define OUT_FILE_CAPACITY 256
+#define OUT_WORD_CAPACITY (U16_MAX / sizeof(wl_uint))
+#define OUT_FILE_CAPACITY SYS_SCM_MAX_FD
 
 bool
 IsConnected(const connection *Connection)
 {
 	Assert(Connection);
 
-	sys_pollfd Poll = {.FileDescriptor = Connection->Socket};
-	s32 Result = Sys_Poll(&Poll, 1, 0);
+	sys_pollfd Poll	  = {.FileDescriptor = AtomicLoad(&Connection->Socket)};
+	s32		   Result = Sys_Poll(&Poll, 1, 0);
 	Assert(Result >= 0);
 
 	return !(Poll.ReturnedEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL));
 }
 
-static sys_cmsghdr *
-AllocateFiles(connection *Connection, usize FileCount)
+static void
+Disconnect(connection *Connection)
 {
 	Assert(Connection);
-	if (!FileCount) return nullptr;
+	sys_fd Socket = AtomicExchange(&Connection->Socket, -SYS_ENOENT);
+	if (Socket >= 0) Sys_Close(Connection->Socket);
+}
 
-	usize		 FilesSize = sizeof(sys_cmsghdr) + FileCount * sizeof(wl_file);
+static sys_cmsghdr *
+AllocateFiles(connection *Connection, u08 FileCount)
+{
+	Assert(Connection);
+	Assert(FileCount);
+
+	u08			 FilesSize = sizeof(sys_cmsghdr) + FileCount * sizeof(wl_file);
 	sys_cmsghdr *Files	   = Heap_AllocateA(Connection->Heap, FilesSize);
 	*Files = (sys_cmsghdr){FilesSize, SYS_SOL_SOCKET, SYS_SCM_RIGHTS};
 	return Files;
 }
 
 /// \pre Must hold \ref connection.OutLock.
-static bool
+static void
 Send(
 	connection	*Connection,
 	usize		 WordCount,
@@ -57,63 +67,63 @@ Send(
 	Assert(Words);
 	Assert(!FileCount || Files);
 
-	usize	   Size	   = WordCount * sizeof(wl_uint);
+	u16		   Size	   = WordCount * sizeof(wl_uint);
 	sys_msghdr Message = {
 		.IOVectors	   = &(sys_iovec){Words, Size},
 		.IOVectorCount = 1,
 		.Control	   = Files,
-		.ControlSize   = Files->Length
+		.ControlSize   = FileCount ? Files->Length : 0
 	};
 
 	while (true) {
-		ssize Result =
-			Sys_SendMsg(Connection->Socket, &Message, SYS_MSG_NOSIGNAL);
+		ssize Result = Sys_SendMsg(
+			AtomicLoad(&Connection->Socket),
+			&Message,
+			SYS_MSG_NOSIGNAL
+		);
 
 		switch (Result) {
 			case -SYS_EINTR		:
-			case -SYS_EIO		: continue;
+			case -SYS_EAGAIN	: break;
 
+			case -SYS_EIO		:
+			case -SYS_EBADF		:
 			case -SYS_EPIPE		:
-			case -SYS_ECONNRESET: return false;
+			case -SYS_ECONNRESET: Disconnect(Connection); return;
 
 			default:
-				if (Result == Size) return true;
-				Assert(false);
-				return false;
+				if (Result == Size) return;
+				if (Result == 0) break;
+				Assert(Result >= 0);
+				Assert(Result <= Size);
+				Message.IOVectors[0].Base =
+					(u08 *) Message.IOVectors[0].Base + Result;
+				Message.IOVectors[0].Length -= Result;
+				Message.Control				 = nullptr;
+				Message.ControlSize			 = 0;
 		}
 	}
 }
 
 /// \pre Must hold \ref connection.OutLock.
-static bool
+static void
 FlushInternal(connection *Connection)
 {
 	Assert(Connection);
-	bool Success = Send(
+
+	Send(
 		Connection,
 		Connection->OutWordCount,
 		Connection->OutFileCount,
 		Connection->OutWords,
 		Connection->OutFiles
 	);
-	if (Success) {
-		Connection->OutWordCount = 0;
-		Connection->OutFileCount = 0;
-	}
-	return Success;
-}
 
-/// \pre Must hold \ref connection.OutLock.
-static bool
-SendDirect(message *Message)
-{
-	return Send(
-		Message->Connection,
-		Message->WordCount,
-		Message->FileCount,
-		Message->Words,
-		Message->Files
-	);
+	for (usize I = 0; I < Connection->OutFileCount; I++)
+		Sys_Close(Connection->OutFiles->Data[I]);
+
+	Connection->OutWordCount = 0;
+	Connection->OutFileCount = 0;
 }
 
 bool
@@ -126,6 +136,8 @@ BeginMessage(
 {
 	Assert(Connection);
 	Assert(WordCount >= 2);
+	Assert(WordCount <= OUT_WORD_CAPACITY);
+	Assert(FileCount <= OUT_FILE_CAPACITY);
 	Assert(MessageOut);
 
 	Platform_LockMutex(&Connection->OutLock);
@@ -144,25 +156,16 @@ BeginMessage(
 	if (WordCount > OUT_WORD_CAPACITY - Connection->OutWordCount
 		|| FileCount > OUT_FILE_CAPACITY - Connection->OutFileCount)
 	{
-		if (!FlushInternal(Connection)) {
+		if (Connection->OutWordCount) FlushInternal(Connection);
+		if (!IsConnected(Connection)) {
 			Platform_UnlockMutex(&Connection->OutLock);
 			return false;
 		}
 	}
 
-	if (WordCount > OUT_WORD_CAPACITY || FileCount > OUT_FILE_CAPACITY) {
-		Message.Words =
-			Heap_AllocateA(Connection->Heap, WordCount * sizeof(wl_uint));
-		Message.Files  = AllocateFiles(Connection, FileCount);
-		Message.Direct = true;
-		*MessageOut	   = Message;
-		return true;
-	}
-
-	Message.Words =
-		Connection->OutWords + Connection->OutWordCount % OUT_WORD_CAPACITY;
+	Message.Words = Connection->OutWords + Connection->OutWordCount;
 	Message.Files =
-		Connection->OutFiles + Connection->OutFileCount % OUT_FILE_CAPACITY;
+		(wl_file *) Connection->OutFiles->Data + Connection->OutFileCount;
 
 	Connection->OutWordCount += WordCount;
 	Connection->OutFileCount += FileCount;
@@ -186,7 +189,7 @@ WriteWords(message *Message, usize Size, void *Data)
 	Assert(!Size || Data);
 	if (!Size) return;
 
-	usize Count = (Size + sizeof(wl_uint) - 1) / sizeof(wl_uint);
+	u16 Count = (Size + sizeof(wl_uint) - 1) / sizeof(wl_uint);
 	Assert(Message->WordIndex + Count <= Message->WordCount);
 
 	Message->Words[Message->WordIndex + Count - 1] = 0;
@@ -199,18 +202,21 @@ WriteFile(message *Message, wl_file File)
 {
 	Assert(Message);
 	Assert(Message->FileIndex < Message->FileCount);
-	Message->Files->Data[Message->FileIndex++] = File;
+
+	while (true) {
+		s32 Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
+		if (Result != -SYS_EAGAIN) {
+			Assert(!Result);
+			Message->Files[Message->FileIndex++] = Result;
+			return;
+		}
+	}
 }
 
 void
 EndMessage(message *Message)
 {
 	Assert(Message);
-	if (Message->Direct) {
-		SendDirect(Message);
-		Heap_FreeA(Message->Words);
-		if (Message->Files) Heap_FreeA(Message->Files);
-	}
 	Platform_UnlockMutex(&Message->Connection->OutLock);
 	Mem_Set(Message, 0, sizeof(message));
 }

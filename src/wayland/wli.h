@@ -321,22 +321,22 @@
 	_WLI_ANON_N_REQUEST_ARGS(__VA_ARGS__) \
 	_WLI_ARG_NAME_N(__VA_ARGS__)
 
-#define _WLI_DEFINE_REQUEST(Meta, ...)                  \
-	_WLI_REQUEST_HEADER(Meta, __VA_ARGS__)              \
-	{                                                   \
-		HandleRequest(                                  \
-			WlObjectToObject((const wl_object *) This), \
-			_WLI_REQUEST_OPCODE(Meta, __VA_ARGS__)      \
-				MAC_WHEN(MAC_IS_LIST(__VA_ARGS__))(     \
-					,                                   \
-					_WLI_MAP_ARGS(                      \
-						Meta,                           \
-						_WLI_REQUEST_ARG_,              \
-						MAC_COMMA,                      \
-						MAC_REST(__VA_ARGS__)           \
-					)                                   \
-				)                                       \
-		);                                              \
+#define _WLI_DEFINE_REQUEST(Meta, ...)              \
+	_WLI_REQUEST_HEADER(Meta, __VA_ARGS__)          \
+	{                                               \
+		HandleRequest(                              \
+			WlObjectToObject((wl_object *) This),   \
+			_WLI_REQUEST_OPCODE(Meta, __VA_ARGS__)  \
+				MAC_WHEN(MAC_IS_LIST(__VA_ARGS__))( \
+					,                               \
+					_WLI_MAP_ARGS(                  \
+						Meta,                       \
+						_WLI_REQUEST_ARG_,          \
+						MAC_COMMA,                  \
+						MAC_REST(__VA_ARGS__)       \
+					)                               \
+				)                                   \
+		);                                          \
 	}
 
 // External Interface
@@ -359,8 +359,8 @@
 		wl_event_queue * const atomic EventQueue;                            \
 		void * atomic				  UserData;                              \
 		_WLI_TYPE(Spec)                                                      \
-		*(* const CreateShim)(const _WLI_TYPE(Spec) * This);                 \
-		void (* const LinkEventQueueQueue)(                                  \
+		*(* const CreateShim)(_WLI_TYPE(Spec) * This);                       \
+		void (* const LinkEventQueue)(                                       \
 			_WLI_TYPE(Spec) * This,                                          \
 			wl_event_queue *EventQueue                                       \
 		);                                                                   \
@@ -368,11 +368,9 @@
 		const MAC_IF (_WLI_NO_REQUESTS(Spec))(                               \
 			void,                                                            \
 			struct {_WLI_FOREACH_REQUEST(Spec, _WLI_DECLARE_STRUCT_REQUEST)} \
-                                                                             \
 		) * const Requests;                                                  \
 		MAC_IF (_WLI_NO_EVENTS(Spec))                                        \
 			(const void,                                                     \
-                                                                             \
 			 struct {                                                        \
 				 _WLI_FOREACH_EVENT(Spec, _WLI_DECLARE_STRUCT_EVENT)         \
 			 }) * const Events;                                              \
@@ -388,11 +386,11 @@
 			_WLI_EVENT_COUNT(Spec),                                          \
 	};                                                                       \
 	_WLI_TYPE(Spec)                                                          \
-	*_WLI_BUILTIN(Spec, CreateShim)(const _WLI_TYPE(Spec) * This)            \
+	*_WLI_BUILTIN(Spec, CreateShim)(_WLI_TYPE(Spec) * This)                  \
 	{                                                                        \
 		if (!This) return nullptr;                                           \
 		object *Shim =                                                       \
-			CreateShimObject(WlObjectToObject((const wl_object *) This));    \
+			CreateShimObject(WlObjectToObjectMut((wl_object *) This));       \
 		return (_WLI_TYPE(Spec) *) &Shim->Wl;                                \
 	}                                                                        \
 	void _WLI_BUILTIN(Spec, LinkEventQueue)(                                 \
