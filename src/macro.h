@@ -17,7 +17,8 @@
 
 #define _MAC_HEAD(Head, ...) Head
 #define MAC_HEAD(...)		 _MAC_HEAD(__VA_ARGS__, )
-#define MAC_REST(Head, ...)	 __VA_ARGS__
+#define _MAC_REST(Head, ...) __VA_ARGS__
+#define MAC_REST(...)		 _MAC_REST(__VA_ARGS__)
 
 #define _MAC_CAT2(A, ...) A##__VA_ARGS__
 #define MAC_CAT2(A, ...)  _MAC_CAT2(A, __VA_ARGS__)
@@ -51,12 +52,17 @@
 // clang-format off
 #define _MAC_ARG16(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, ...) _16
 #define _MAC_LEN(...) _MAC_ARG16(__VA_ARGS__, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, )
+#define _MAC_IS_SINGLE(...) _MAC_ARG16(__VA_ARGS__, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, )
 #define MAC_IS_LIST(...) _MAC_ARG16(__VA_ARGS__, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, )
 // clang-format on
 #define MAC_IF_LIST(...) MAC_IF (MAC_IS_LIST(__VA_ARGS__))
 
 #define MAC_IS_EMPTY(...) _MAC_HEAD(__VA_OPT__(0, ) 1, )
 #define MAC_IF_EMPTY(...) MAC_IF (MAC_IS_EMPTY(__VA_ARGS__))
+
+#define MAC_IS_SINGLE(...)                                   \
+	_MAC_HEAD(__VA_OPT__(_MAC_IS_SINGLE(__VA_ARGS__), ) 0, )
+#define MAC_IF_SINGLE(...) MAC_IF (MAC_IS_SINGLE(__VA_ARGS__))
 
 #define MAC_LEN(...)                                        \
 	MAC_IF_EMPTY (__VA_ARGS__) (0, _MAC_LEN(, __VA_ARGS__))

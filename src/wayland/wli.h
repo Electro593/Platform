@@ -189,14 +189,6 @@
 	_WLI_ANON_N_REQUEST_PARAMS(__VA_ARGS__)                     \
 	_WLI_ARG_TYPE_N(__VA_ARGS__) * _WLI_ARG_NAME_N(__VA_ARGS__)
 
-#define _WLI_DECLARE_STRUCT_REQUEST(Meta, ...)                  \
-	void (* const _WLI_METHOD_NAME(__VA_ARGS__))(_WLI_MAP_ARGS( \
-		Meta,                                                   \
-		_WLI_REQUEST_PARAM_,                                    \
-		MAC_COMMA,                                              \
-		_WLI_METHOD_ARGS(__VA_ARGS__)                           \
-	));
-
 #define _WLI_EVENT_PARAM_I(...)                               \
 	_WLI_ARG_TYPE_I(__VA_ARGS__) _WLI_ARG_NAME_I(__VA_ARGS__)
 #define _WLI_EVENT_PARAM_U(...)                               \
@@ -216,29 +208,11 @@
 #define _WLI_EVENT_PARAM_N(...)                               \
 	_WLI_ARG_TYPE_N(__VA_ARGS__) _WLI_ARG_NAME_N(__VA_ARGS__)
 
-#define _WLI_DECLARE_STRUCT_EVENT(Meta, ...)                     \
-	void (* atomic _WLI_METHOD_NAME(__VA_ARGS__))(_WLI_MAP_ARGS( \
-		Meta,                                                    \
-		_WLI_EVENT_PARAM_,                                       \
-		MAC_COMMA,                                               \
-		_WLI_METHOD_ARGS(__VA_ARGS__)                            \
-	));
-
 #define _WLI_REQUEST_NAME(Meta, ...)             \
 	MAC_CAT2(                                    \
 		MAC_CAT2(_WLI_META_NAME(Meta), Request), \
 		_WLI_METHOD_NAME(__VA_ARGS__)            \
 	)
-
-#define _WLI_REQUEST_HEADER(Meta, ...)                       \
-	void _WLI_REQUEST_NAME(Meta, __VA_ARGS__)(_WLI_MAP_ARGS( \
-		Meta,                                                \
-		_WLI_REQUEST_PARAM_,                                 \
-		MAC_COMMA,                                           \
-		_WLI_METHOD_ARGS(__VA_ARGS__)                        \
-	))
-
-#define _WLI_DECLARE_REQUEST(Meta, ...) _WLI_REQUEST_HEADER(Meta, __VA_ARGS__);
 
 #define _WLI_REQUEST_OPCODE(Meta, ...)                            \
 	MAC_CAT2(_WLI_REQUEST_NAME(Meta, __VA_ARGS__), RequestOpcode)
@@ -260,6 +234,44 @@
 #define _WLI_ARG_FORMAT_D(_0, _1, _2, Nullable) "d" MAC_WHEN(Nullable)("?")
 #define _WLI_ARG_FORMAT_N(...)					"n"
 
+#define _WLI_FILTER_CTOR_I(...)
+#define _WLI_FILTER_CTOR_U(...)
+#define _WLI_FILTER_CTOR_R(...)
+#define _WLI_FILTER_CTOR_F(...)
+#define _WLI_FILTER_CTOR_S(...)
+#define _WLI_FILTER_CTOR_A(...)
+#define _WLI_FILTER_CTOR_O(...)
+#define _WLI_FILTER_CTOR_D(...)
+#define _WLI_FILTER_CTOR_N(Meta, ...) , N(__VA_ARGS__)
+
+#define _WLI_METHOD_CTORS_(...)                                            \
+	MAC_IF (MAC_IS_LIST(__VA_ARGS__)) (MAC_REST(__VA_ARGS__), __VA_ARGS__)
+#define _WLI_METHOD_CTORS(Meta, ...)  \
+	_WLI_METHOD_CTORS_(_WLI_MAP_ARGS( \
+		Meta,                         \
+		_WLI_FILTER_CTOR_,            \
+		MAC_NONE,                     \
+		_WLI_METHOD_ARGS(__VA_ARGS__) \
+	))
+
+#define _WLI_FILTER_NON_CTOR_I(...)		  , I(__VA_ARGS__)
+#define _WLI_FILTER_NON_CTOR_U(...)		  , U(__VA_ARGS__)
+#define _WLI_FILTER_NON_CTOR_R(...)		  , R(__VA_ARGS__)
+#define _WLI_FILTER_NON_CTOR_F(...)		  , F(__VA_ARGS__)
+#define _WLI_FILTER_NON_CTOR_S(...)		  , S(__VA_ARGS__)
+#define _WLI_FILTER_NON_CTOR_A(...)		  , A(__VA_ARGS__)
+#define _WLI_FILTER_NON_CTOR_O(Meta, ...) , O(__VA_ARGS__)
+#define _WLI_FILTER_NON_CTOR_D(Meta, ...) , D(__VA_ARGS__)
+#define _WLI_FILTER_NON_CTOR_N(...)
+
+#define _WLI_METHOD_NON_CTORS(Meta, ...) \
+	MAC_REST(_WLI_MAP_ARGS(              \
+		Meta,                            \
+		_WLI_FILTER_NON_CTOR_,           \
+		MAC_NONE,                        \
+		_WLI_METHOD_ARGS(__VA_ARGS__)    \
+	))
+
 #define _WLI_N_CONSTRUCTOR(WliInterface)                 \
 	MAC_IF_EMPTY (WliInterface) (nullptr, &WliInterface)
 
@@ -274,7 +286,7 @@
 #define _WLI_ARG_CONSTRUCTOR_N(Meta, Name, Wli)        \
 	_WLI_N_CONSTRUCTOR(_WLI_OBJ_INTERFACE(Meta, Wli)),
 
-#define _WLI_METHOD_CTORS(...)                               \
+#define _WLI_METHOD_CTOR_LITERALS(Meta, ...)                 \
 	MAC_IF_EMPTY (__VA_ARGS__)                               \
 	(nullptr, ((const wl_interface * const[]){__VA_ARGS__}))
 
@@ -289,7 +301,7 @@
 		)),                                               \
 		_WLI_METHOD_SINCE(__VA_ARGS__),                   \
 		_WLI_METHOD_UNTIL(__VA_ARGS__),                   \
-		_WLI_METHOD_CTORS(_WLI_MAP_ARGS(                  \
+		_WLI_METHOD_CTOR_LITERALS(_WLI_MAP_ARGS(          \
 			Meta,                                         \
 			_WLI_ARG_CONSTRUCTOR_,                        \
 			MAC_NONE,                                     \
@@ -321,10 +333,77 @@
 	_WLI_ANON_N_REQUEST_ARGS(__VA_ARGS__) \
 	_WLI_ARG_NAME_N(__VA_ARGS__)
 
-#define _WLI_HANDLE_REQUEST_O(Meta, ...)                                     \
-	HandleRequest(WlObjectToObject((const wl_object *) This), MAC_ALL Meta);
-#define _WLI_HANDLE_REQUEST_D(Meta, ...)                                  \
-	HandleDestroy(WlObjectToObjectMut((wl_object *) This), MAC_ALL Meta);
+#define _WLI_DECLARE_SINGLE_CTOR_STRUCT_REQUEST_(Meta, Ctor, NonCtors, ...)              \
+	_WLI_DISPATCH_ARG((Meta, _WLI_ARG_TYPE_), Ctor) (* const                             \
+														 _WLI_METHOD_NAME(__VA_ARGS__))( \
+		_WLI_MAP_ARGS(Meta, _WLI_REQUEST_PARAM_, MAC_COMMA, MAC_ALL NonCtors)            \
+	);
+#define _WLI_DECLARE_SINGLE_CTOR_STRUCT_REQUEST(Meta, Ctor, NonCtors, ...) \
+	_WLI_DECLARE_SINGLE_CTOR_STRUCT_REQUEST_(Meta, Ctor, NonCtors, __VA_ARGS__)
+#define _WLI_DECLARE_MULTI_CTOR_STRUCT_REQUEST(Meta, ...)       \
+	void (* const _WLI_METHOD_NAME(__VA_ARGS__))(_WLI_MAP_ARGS( \
+		Meta,                                                   \
+		_WLI_REQUEST_PARAM_,                                    \
+		MAC_COMMA,                                              \
+		_WLI_METHOD_ARGS(__VA_ARGS__)                           \
+	));
+
+#define _WLI_DECLARE_STRUCT_REQUEST_(Meta, Ctors, ...)          \
+	MAC_IF_SINGLE(Ctors)                                        \
+	(_WLI_DECLARE_SINGLE_CTOR_STRUCT_REQUEST(                   \
+		 Meta,                                                  \
+		 Ctors,                                                 \
+		 (_WLI_METHOD_NON_CTORS(__VA_ARGS__)),                  \
+		 __VA_ARGS__                                            \
+	 ),                                                         \
+	 _WLI_DECLARE_MULTI_CTOR_STRUCT_REQUEST(Meta, __VA_ARGS__))
+#define _WLI_DECLARE_STRUCT_REQUEST(Meta, ...) \
+	_WLI_DECLARE_STRUCT_REQUEST_(              \
+		Meta,                                  \
+		_WLI_METHOD_CTORS(Meta, __VA_ARGS__),  \
+		__VA_ARGS__                            \
+	)
+
+#define _WLI_DECLARE_STRUCT_EVENT(Meta, ...)                     \
+	void (* atomic _WLI_METHOD_NAME(__VA_ARGS__))(_WLI_MAP_ARGS( \
+		Meta,                                                    \
+		_WLI_EVENT_PARAM_,                                       \
+		MAC_COMMA,                                               \
+		_WLI_METHOD_ARGS(__VA_ARGS__)                            \
+	));
+
+#define _WLI_SINGLE_CTOR_REQUEST_HEADER(Meta, Ctor, ...) \
+	_WLI_DISPATCH_ARG((Meta, _WLI_ARG_TYPE_), Ctor)      \
+	_WLI_REQUEST_NAME(Meta, __VA_ARGS__)(_WLI_MAP_ARGS(  \
+		Meta,                                            \
+		_WLI_REQUEST_PARAM_,                             \
+		MAC_COMMA,                                       \
+		_WLI_METHOD_NON_CTORS(__VA_ARGS__)               \
+	))
+
+#define _WLI_MULTI_CTOR_REQUEST_HEADER(Meta, ...)            \
+	void _WLI_REQUEST_NAME(Meta, __VA_ARGS__)(_WLI_MAP_ARGS( \
+		Meta,                                                \
+		_WLI_REQUEST_PARAM_,                                 \
+		MAC_COMMA,                                           \
+		_WLI_METHOD_ARGS(__VA_ARGS__)                        \
+	))
+
+#define _WLI_DECLARE_REQUEST_(Meta, Ctors, ...)                 \
+	MAC_IF_SINGLE(Ctors)                                        \
+	(_WLI_SINGLE_CTOR_REQUEST_HEADER(Meta, Ctors, __VA_ARGS__); \
+	 , _WLI_MULTI_CTOR_REQUEST_HEADER(Meta, __VA_ARGS__);)
+#define _WLI_DECLARE_REQUEST(Meta, ...)       \
+	_WLI_DECLARE_REQUEST_(                    \
+		Meta,                                 \
+		_WLI_METHOD_CTORS(Meta, __VA_ARGS__), \
+		__VA_ARGS__                           \
+	)
+
+#define _WLI_HANDLE_REQUEST_O(Meta, ...)                                    \
+	HandleRequest(WlObjectToObject((const wl_object *) This), MAC_ALL Meta)
+#define _WLI_HANDLE_REQUEST_D(Meta, ...)                                 \
+	HandleDestroy(WlObjectToObjectMut((wl_object *) This), MAC_ALL Meta)
 #define _WLI_HANDLE_REQUEST(Meta, Head, ...)      \
 	_WLI_DISPATCH_ARG(                            \
 		((_WLI_REQUEST_OPCODE(Meta, __VA_ARGS__)  \
@@ -341,9 +420,41 @@
 		Head                                      \
 	)
 
-#define _WLI_DEFINE_REQUEST(Meta, ...)                                \
-	_WLI_REQUEST_HEADER(Meta, __VA_ARGS__)                            \
-	{ _WLI_HANDLE_REQUEST(Meta, MAC_HEAD(__VA_ARGS__), __VA_ARGS__) }
+#define _WLI_DEFINE_SINGLE_CTOR_REQUEST_(                              \
+	Meta,                                                              \
+	CtorType,                                                          \
+	CtorName,                                                          \
+	OutName,                                                           \
+	...                                                                \
+)                                                                      \
+	_WLI_SINGLE_CTOR_REQUEST_HEADER(Meta, __VA_ARGS__)                 \
+	{                                                                  \
+		CtorType  OutName;                                             \
+		CtorType *CtorName = &OutName;                                 \
+		_WLI_HANDLE_REQUEST(Meta, MAC_HEAD(__VA_ARGS__), __VA_ARGS__); \
+		return OutName;                                                \
+	}
+#define _WLI_DEFINE_SINGLE_CTOR_REQUEST(Meta, Ctor, ...)               \
+	_WLI_DEFINE_SINGLE_CTOR_REQUEST_(                                  \
+		Meta,                                                          \
+		_WLI_DISPATCH_ARG((Meta, _WLI_ARG_TYPE_), Ctor),               \
+		_WLI_DISPATCH_ARG((Meta, _WLI_ARG_NAME_), Ctor),               \
+		MAC_CAT2(_WLI_DISPATCH_ARG((Meta, _WLI_ARG_NAME_), Ctor), Out) \
+	)
+#define _WLI_DEFINE_MULTI_CTOR_REQUEST(Meta, ...)                      \
+	_WLI_MULTI_CTOR_REQUEST_HEADER(Meta, __VA_ARGS__)                  \
+	{ _WLI_HANDLE_REQUEST(Meta, MAC_HEAD(__VA_ARGS__), __VA_ARGS__); }
+
+#define _WLI_DEFINE_REQUEST_(Meta, Ctors, ...)                  \
+	MAC_IF_SINGLE(Ctors)                                        \
+	(_WLI_DEFINE_SINGLE_CTOR_REQUEST(Meta, Ctors, __VA_ARGS__), \
+	 _WLI_DEFINE_MULTI_CTOR_REQUEST(Meta, __VA_ARGS__))
+#define _WLI_DEFINE_REQUEST(Meta, ...)        \
+	_WLI_DEFINE_REQUEST_(                     \
+		Meta,                                 \
+		_WLI_METHOD_CTORS(Meta, __VA_ARGS__), \
+		__VA_ARGS__                           \
+	)
 
 // External Interface
 
