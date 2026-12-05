@@ -321,23 +321,29 @@
 	_WLI_ANON_N_REQUEST_ARGS(__VA_ARGS__) \
 	_WLI_ARG_NAME_N(__VA_ARGS__)
 
-#define _WLI_DEFINE_REQUEST(Meta, ...)              \
-	_WLI_REQUEST_HEADER(Meta, __VA_ARGS__)          \
-	{                                               \
-		HandleRequest(                              \
-			WlObjectToObject((wl_object *) This),   \
-			_WLI_REQUEST_OPCODE(Meta, __VA_ARGS__)  \
-				MAC_WHEN(MAC_IS_LIST(__VA_ARGS__))( \
-					,                               \
-					_WLI_MAP_ARGS(                  \
-						Meta,                       \
-						_WLI_REQUEST_ARG_,          \
-						MAC_COMMA,                  \
-						MAC_REST(__VA_ARGS__)       \
-					)                               \
-				)                                   \
-		);                                          \
-	}
+#define _WLI_HANDLE_REQUEST_O(Meta, ...)                                     \
+	HandleRequest(WlObjectToObject((const wl_object *) This), MAC_ALL Meta);
+#define _WLI_HANDLE_REQUEST_D(Meta, ...)                                  \
+	HandleDestroy(WlObjectToObjectMut((wl_object *) This), MAC_ALL Meta);
+#define _WLI_HANDLE_REQUEST(Meta, Head, ...)      \
+	_WLI_DISPATCH_ARG(                            \
+		((_WLI_REQUEST_OPCODE(Meta, __VA_ARGS__)  \
+			  MAC_WHEN(MAC_IS_LIST(__VA_ARGS__))( \
+				  ,                               \
+				  _WLI_MAP_ARGS(                  \
+					  Meta,                       \
+					  _WLI_REQUEST_ARG_,          \
+					  MAC_COMMA,                  \
+					  MAC_REST(__VA_ARGS__)       \
+				  )                               \
+			  )),                                 \
+		 _WLI_HANDLE_REQUEST_),                   \
+		Head                                      \
+	)
+
+#define _WLI_DEFINE_REQUEST(Meta, ...)                                \
+	_WLI_REQUEST_HEADER(Meta, __VA_ARGS__)                            \
+	{ _WLI_HANDLE_REQUEST(Meta, MAC_HEAD(__VA_ARGS__), __VA_ARGS__) }
 
 // External Interface
 
@@ -391,7 +397,7 @@
 		if (!This) return nullptr;                                           \
 		object *Shim =                                                       \
 			CreateShimObject(WlObjectToObjectMut((wl_object *) This));       \
-		return (_WLI_TYPE(Spec) *) &Shim->Wl;                                \
+		return Shim ? (_WLI_TYPE(Spec) *) &Shim->Wl : nullptr;               \
 	}                                                                        \
 	void _WLI_BUILTIN(Spec, LinkEventQueue)(                                 \
 		_WLI_TYPE(Spec) * This,                                              \
@@ -428,7 +434,10 @@
 		{_WLI_VTABLE_ENTRY(_WLI_BUILTIN(Spec, CreateShim)),                  \
 		 _WLI_VTABLE_ENTRY(_WLI_BUILTIN(Spec, LinkEventQueue)),              \
 		 _WLI_VTABLE_ENTRY(_WLI_BUILTIN(Spec, DestroyClient)),               \
-		 (void (* const[])(void)){                                           \
-			 _WLI_FOREACH_REQUEST(Spec, _WLI_REQUEST_VTABLE_ENTRY)           \
-		 }}                                                                  \
+		 MAC_IF (_WLI_NO_REQUESTS(Spec))(                                    \
+			 nullptr,                                                        \
+			 (void (* const[])(void)){                                       \
+				 _WLI_FOREACH_REQUEST(Spec, _WLI_REQUEST_VTABLE_ENTRY)       \
+			 }                                                               \
+		 )}                                                                  \
 	};

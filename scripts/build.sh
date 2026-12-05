@@ -153,7 +153,7 @@ build_module() {
 			"TMP_DIR=build/${ModuleName}" \
 			"OUT_DIR=build" \
 			"CFLAGS=$DllCompilerSwitches -D_MODULE_NAME=\"$ModuleName\" -D_${CapitalName}_MODULE" \
-			"LDFLAGS=$DllLinkerSwitches -rpath . -soname $ModuleName$DllSuffix" \
+			"LDFLAGS=$DllLinkerSwitches -Wl,-rpath,.,-soname,$ModuleName$DllSuffix" \
 		; then
 			echo Setting result after module $Module
 			Result=1

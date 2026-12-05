@@ -24,11 +24,11 @@ $(TMP_DIR)/%.o: $(SRC_DIR)/%.c | $(GCH)
 	$(CC) $(CFLAGS) -c $(if $(PCH),-include $(abspath $(basename $(GCH))),) -MMD -MP -MT $@ -MF $(@:.o=.d) -save-temps=obj -o $@ $<
 
 $(OUT_DIR)/%.so: $(OBJS)
-	$(CC) $(LDFLAGS) -o $@ $^
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
 	readelf -a $@ > $@.dump
 
 $(OUT_DIR)/%.dll: $(OBJS)
-	$(CC) $(LDFLAGS) -o $@ $^
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^
 	objdump -x $@ > $@.dump
 
 -include $(DEPS) $(GCHD)

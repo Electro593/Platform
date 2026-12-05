@@ -87,4 +87,5 @@ object *AcquireObject(const connection *Connection, u32 Id);
 void	ReleaseObject(object *Object);
 void	DestroyObject(object *Object);
 
-void HandleRequest(object *WlObject, u16 Opcode, ...);
+void HandleRequest(const object *WlObject, u16 Opcode, ...);
+void HandleDestroy(object *WlObject, u16 Opcode, ...);

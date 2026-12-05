@@ -200,7 +200,7 @@ typedef struct sys_cmsghdr {
 	usize		   Length;
 	sys_cmsg_level Level;
 	sys_cmsg_type  Type;
-	u08			   Data[];
+	usize		   Data[];
 } sys_cmsghdr;
 
 typedef enum sys_clock {

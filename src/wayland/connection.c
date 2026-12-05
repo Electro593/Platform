@@ -37,7 +37,7 @@ Disconnect(connection *Connection)
 {
 	Assert(Connection);
 	sys_fd Socket = AtomicExchange(&Connection->Socket, -SYS_ENOENT);
-	if (Socket >= 0) Sys_Close(Connection->Socket);
+	if (Socket >= 0) Sys_Close(Socket);
 }
 
 static sys_cmsghdr *
@@ -46,9 +46,12 @@ AllocateFiles(connection *Connection, u08 FileCount)
 	Assert(Connection);
 	Assert(FileCount);
 
-	u08			 FilesSize = sizeof(sys_cmsghdr) + FileCount * sizeof(wl_file);
-	sys_cmsghdr *Files	   = Heap_AllocateA(Connection->Heap, FilesSize);
-	*Files = (sys_cmsghdr){FilesSize, SYS_SOL_SOCKET, SYS_SCM_RIGHTS};
+	sys_cmsghdr *Files;
+	usize		 FilesSize = sizeof(sys_cmsghdr) + FileCount * sizeof(wl_file);
+
+	FilesSize = ALIGN_UP(FilesSize, sizeof(Files->Data[0]));
+	Files	  = Heap_AllocateA(Connection->Heap, FilesSize);
+	*Files	  = (sys_cmsghdr){FilesSize, SYS_SOL_SOCKET, SYS_SCM_RIGHTS};
 	return Files;
 }
 
@@ -65,14 +68,19 @@ Send(
 	Assert(Connection);
 	Assert(WordCount);
 	Assert(Words);
-	Assert(!FileCount || Files);
+	Assert(!!FileCount == !!Files);
+
+	if (Files) {
+		Files->Length = sizeof(sys_cmsghdr) + FileCount * sizeof(wl_file);
+		Files->Length = ALIGN_UP(Files->Length, sizeof(Files->Data[0]));
+	}
 
 	u16		   Size	   = WordCount * sizeof(wl_uint);
 	sys_msghdr Message = {
 		.IOVectors	   = &(sys_iovec){Words, Size},
 		.IOVectorCount = 1,
-		.Control	   = Files,
-		.ControlSize   = FileCount ? Files->Length : 0
+		.Control	   = Files ? Files : nullptr,
+		.ControlSize   = Files ? Files->Length : 0
 	};
 
 	while (true) {
@@ -92,10 +100,10 @@ Send(
 			case -SYS_ECONNRESET: Disconnect(Connection); return;
 
 			default:
-				if (Result == Size) return;
+				if (Result == Message.IOVectors[0].Length) return;
 				if (Result == 0) break;
 				Assert(Result >= 0);
-				Assert(Result <= Size);
+				Assert(Result <= Message.IOVectors[0].Length);
 				Message.IOVectors[0].Base =
 					(u08 *) Message.IOVectors[0].Base + Result;
 				Message.IOVectors[0].Length -= Result;
@@ -119,8 +127,8 @@ FlushInternal(connection *Connection)
 		Connection->OutFiles
 	);
 
-	for (usize I = 0; I < Connection->OutFileCount; I++)
-		Sys_Close(Connection->OutFiles->Data[I]);
+	wl_file *Files = (wl_file *) Connection->OutFiles->Data;
+	for (usize I = 0; I < Connection->OutFileCount; I++) Sys_Close(Files[I]);
 
 	Connection->OutWordCount = 0;
 	Connection->OutFileCount = 0;
@@ -167,9 +175,6 @@ BeginMessage(
 	Message.Files =
 		(wl_file *) Connection->OutFiles->Data + Connection->OutFileCount;
 
-	Connection->OutWordCount += WordCount;
-	Connection->OutFileCount += FileCount;
-
 	*MessageOut = Message;
 	return true;
 }
@@ -206,7 +211,7 @@ WriteFile(message *Message, wl_file File)
 	while (true) {
 		s32 Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
 		if (Result != -SYS_EAGAIN) {
-			Assert(!Result);
+			Assert(Result >= 0);
 			Message->Files[Message->FileIndex++] = Result;
 			return;
 		}
@@ -214,9 +219,19 @@ WriteFile(message *Message, wl_file File)
 }
 
 void
-EndMessage(message *Message)
+AbortMessage(message *Message)
 {
 	Assert(Message);
+	Platform_UnlockMutex(&Message->Connection->OutLock);
+	Mem_Set(Message, 0, sizeof(message));
+}
+
+void
+CommitMessage(message *Message)
+{
+	Assert(Message);
+	Message->Connection->OutWordCount += Message->WordCount;
+	Message->Connection->OutFileCount += Message->FileCount;
 	Platform_UnlockMutex(&Message->Connection->OutLock);
 	Mem_Set(Message, 0, sizeof(message));
 }

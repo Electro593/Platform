@@ -83,4 +83,5 @@ bool BeginMessage(
 void WriteWord(message *Message, wl_uint Word);
 void WriteWords(message *Message, usize Size, void *Data);
 void WriteFile(message *Message, wl_file File);
-void EndMessage(message *Message);
+void AbortMessage(message *Message);
+void CommitMessage(message *Message);
