@@ -397,7 +397,7 @@
 		if (!This) return nullptr;                                           \
 		object *Shim =                                                       \
 			CreateShimObject(WlObjectToObjectMut((wl_object *) This));       \
-		return Shim ? (_WLI_TYPE(Spec) *) &Shim->Wl : nullptr;               \
+		return (_WLI_TYPE(Spec) *) &Shim->Wl;                                \
 	}                                                                        \
 	void _WLI_BUILTIN(Spec, LinkEventQueue)(                                 \
 		_WLI_TYPE(Spec) * This,                                              \

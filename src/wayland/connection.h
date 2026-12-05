@@ -15,7 +15,16 @@
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
+#include <util/scalar.h>
 #include <wayland.h>
+
+#define MAX_OUT_DATA_SIZE		4096
+#define MAX_DIRECT_MESSAGE_SIZE U16_MAX
+#define MAX_OUT_FILES_SIZE                                     \
+	ALIGN_UP(                                                  \
+		sizeof(sys_cmsghdr) + SYS_SCM_MAX_FD * sizeof(sys_fd), \
+		sizeof(usize)                                          \
+	)
 
 typedef usize message_ref;
 
@@ -34,23 +43,18 @@ typedef struct connection {
 	struct object_id_range *FreeIds;
 
 	mutex_handle OutLock;
-	u32			 OutWordCount;
-	u32			 OutFileCount;
-	wl_uint		*OutWords;
-	sys_cmsghdr *OutFiles;
+
+	u08 OutData[MAX_OUT_DATA_SIZE];
+	u08 OutFilesData[MAX_OUT_FILES_SIZE];
+
+	u16 MessageDataSize;
+	u16 MessageFilesSize;
+	u16 OutDataSize;
+
+	bool  DirectRequest;
+	bool  RequestTooLarge;
+	void *DirectRequestData;
 } connection;
-
-typedef struct message {
-	connection *Connection;
-
-	u16		 WordIndex;
-	u16		 WordCount;
-	wl_uint *Words;
-
-	u08		 FileIndex;
-	u08		 FileCount;
-	wl_file *Files;
-} message;
 
 bool IsConnected(const connection *Connection);
 
@@ -58,6 +62,7 @@ void DestroyConnection(connection *Connection);
 
 // TODO: These can call the user's error handler
 // TODO: Custom format attribute plugin to handle %s
+// TODO: Errors should disconnect
 void ConnectionError(connection *Connection, const char *Format, ...);
 void ObjectError(const object *Object, const char *Format, ...);
 void RequestError(
@@ -74,14 +79,8 @@ void RequestArgError(
 	...
 );
 
-bool BeginMessage(
-	connection *Connection,
-	usize		WordCount,
-	usize		FileCount,
-	message	   *MessageOut
-);
-void WriteWord(message *Message, wl_uint Word);
-void WriteWords(message *Message, usize Size, void *Data);
-void WriteFile(message *Message, wl_file File);
-void AbortMessage(message *Message);
-void CommitMessage(message *Message);
+bool BeginRequest(connection *Connection);
+bool WriteWord(connection *Connection, wl_uint Word);
+bool WriteWords(connection *Connection, usize Size, void *Data);
+bool WriteFile(connection *Connection, wl_file File);
+bool EndRequest(connection *Connection);
