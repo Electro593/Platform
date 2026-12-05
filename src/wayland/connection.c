@@ -48,10 +48,10 @@ AllocateFiles(connection *Connection, u08 FileCount)
 
 	sys_cmsghdr *Files;
 	usize		 FilesSize = sizeof(sys_cmsghdr) + FileCount * sizeof(wl_file);
+	usize		 DataSize  = ALIGN_UP(FilesSize, sizeof(Files->Data[0]));
 
-	FilesSize = ALIGN_UP(FilesSize, sizeof(Files->Data[0]));
-	Files	  = Heap_AllocateA(Connection->Heap, FilesSize);
-	*Files	  = (sys_cmsghdr){FilesSize, SYS_SOL_SOCKET, SYS_SCM_RIGHTS};
+	Files  = Heap_AllocateA(Connection->Heap, DataSize);
+	*Files = (sys_cmsghdr){FilesSize, SYS_SOL_SOCKET, SYS_SCM_RIGHTS};
 	return Files;
 }
 
@@ -68,19 +68,18 @@ Send(
 	Assert(Connection);
 	Assert(WordCount);
 	Assert(Words);
-	Assert(!!FileCount == !!Files);
+	Assert(!FileCount || Files);
 
-	if (Files) {
+	if (FileCount)
 		Files->Length = sizeof(sys_cmsghdr) + FileCount * sizeof(wl_file);
-		Files->Length = ALIGN_UP(Files->Length, sizeof(Files->Data[0]));
-	}
 
 	u16		   Size	   = WordCount * sizeof(wl_uint);
 	sys_msghdr Message = {
 		.IOVectors	   = &(sys_iovec){Words, Size},
 		.IOVectorCount = 1,
-		.Control	   = Files ? Files : nullptr,
-		.ControlSize   = Files ? Files->Length : 0
+		.Control	   = FileCount ? Files : nullptr,
+		.ControlSize =
+			FileCount ? ALIGN_UP(Files->Length, sizeof(Files->Data[0])) : 0
 	};
 
 	while (true) {
@@ -101,8 +100,12 @@ Send(
 
 			default:
 				if (Result == Message.IOVectors[0].Length) return;
-				if (Result == 0) break;
-				Assert(Result >= 0);
+				if (Result <= 0) {
+					Assert(false);
+					Disconnect(Connection);
+					return;
+				}
+
 				Assert(Result <= Message.IOVectors[0].Length);
 				Message.IOVectors[0].Base =
 					(u08 *) Message.IOVectors[0].Base + Result;

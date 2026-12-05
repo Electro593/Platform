@@ -283,12 +283,15 @@ InitializeObject(
 {
 	AcquireEventQueue(EventQueue);
 
-	usize	ObjectSize = Id == 1 ? sizeof(display_object) : sizeof(object);
+	bool IsDisplay = Id == 1 && !ShimBase;
+
+	usize	ObjectSize = IsDisplay ? sizeof(display_object) : sizeof(object);
 	object *Object	   = Heap_AllocateA(Connection->Heap, ObjectSize);
 
 	if (!Version) Version = 1;
 	wl_display *Display =
-		!ShimBase && Id == 1 ? (wl_display *) Object : Connection->Display;
+		IsDisplay ? (wl_display *) Object : Connection->Display;
+	object *Base = ShimBase ? ShimBase : Object;
 
 	object ObjectDefn = {
 		{
@@ -304,10 +307,10 @@ InitializeObject(
 			Interface->VTable.Requests,
 			Events,
 		},
-		ShimBase ? ShimBase : Object
+		Base
 	};
 
-	if (Id == 1)
+	if (IsDisplay)
 		Mem_Cpy(Object, &(display_object){ObjectDefn, Connection}, ObjectSize);
 	else Mem_Cpy(Object, &ObjectDefn, ObjectSize);
 
@@ -389,13 +392,14 @@ CreateChildObject(
 	connection	   *Connection = GetObjectConnection(Parent);
 	wl_event_queue *EventQueue = AtomicLoad(&Parent->Wl.EventQueue);
 
+	u32 OldId = Id;
 	if (!Id) Id = AllocateObjectId(Connection);
 	if (!Id) return nullptr;
 	if (!Version) Version = Parent->Wl.Version;
 
 	object *Object =
 		CreateObject(Connection, Id, Version, Interface, EventQueue);
-	if (!Object) FreeObjectId(Connection, Id);
+	if (!Object && !OldId) FreeObjectIdImmediately(Connection, Id);
 
 	return Object;
 }
@@ -417,7 +421,7 @@ CreateShimObject(object *Object)
 		Object->Wl.Interface,
 		EventQueue,
 		nullptr,
-		Object
+		Object->Base
 	);
 }
 
@@ -540,7 +544,7 @@ DestroyObject(object *Object)
 }
 
 static bool
-ValidateRequestV(
+PrepareRequestV(
 	const object			  *Object,
 	const wl_interface_method *Method,
 	va_list					   Args,
@@ -623,24 +627,25 @@ ValidateRequestV(
 				const wl_interface *Interface = Method->Constructors[CI++];
 				if (!Interface) {
 					Interface = VA_Next(Args, const wl_interface *);
-					VA_Next(Args, wl_uint);
-					if (!Interface) {
-						RequestArgError(Object, Method, AI, "cannot be null");
-						Success = false;
-						break;
-					}
 					WordCount++;
-					WordCount += (Interface->Name.Length + 4) / 4;
+					if (Interface)
+						WordCount += (Interface->Name.Length + 4) / 4;
+					VA_Next(Args, wl_uint);
 					WordCount++;
 				}
 				wl_object **New = VA_Next(Args, wl_object **);
+				WordCount++;
+				if (!Interface) {
+					RequestArgError(Object, Method, AI, "cannot be null");
+					Success = false;
+					break;
+				}
 				if (!New) {
 					RequestArgError(Object, Method, AI, "cannot be null");
 					Success = false;
 					break;
 				}
 				*New = nullptr;
-				WordCount++;
 				break;
 			case 'o':
 				if (Nullable) I++;
@@ -715,6 +720,7 @@ HandleConstructorsV(
 			case 'd': VA_Next(Args, wl_object *); break;
 		}
 	}
+	VA_End(Backup);
 	return true;
 
 failed:
@@ -723,7 +729,7 @@ failed:
 	VA_End(Backup);
 
 	for (J = 1, CI = 0; J < I; J++) {
-		char C = Format.Text[I];
+		char C = Format.Text[J];
 		if (J < Format.Length - 1 && Format.Text[J + 1] == '?') J++;
 		switch (C) {
 			case 'i': VA_Next(Args, wl_int); break;
@@ -868,7 +874,7 @@ HandleDestructorsV(const wl_interface_method *Method, va_list Args)
 	}
 }
 
-static void
+static bool
 HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 {
 	Assert(Object);
@@ -881,27 +887,24 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 	va_list A;
 	usize	WordCount, FileCount;
 	VA_Copy(A, Args);
-	bool Valid = ValidateRequestV(Object, Method, A, &WordCount, &FileCount);
+	bool Valid = PrepareRequestV(Object, Method, A, &WordCount, &FileCount);
 	VA_End(A);
-
-	usize MessageSize = WordCount * sizeof(wl_uint);
-	Assert(MessageSize <= U16_MAX);
 
 	message		Message;
 	connection *Connection = GetObjectConnection(Object);
 	if (!Valid || !BeginMessage(Connection, WordCount, FileCount, &Message))
-		return;
+		return false;
 
 	VA_Copy(A, Args);
 	Valid = HandleConstructorsV(Object, Method, A);
 	VA_End(A);
 	if (!Valid) {
 		AbortMessage(&Message);
-		return;
+		return false;
 	}
 
 	WriteWord(&Message, Object->Wl.Id);
-	WriteWord(&Message, MessageSize << 16 | Opcode);
+	WriteWord(&Message, (WordCount * sizeof(wl_uint)) << 16 | Opcode);
 
 	VA_Copy(A, Args);
 	WriteMessageV(Method, &Message, A);
@@ -910,6 +913,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 	CommitMessage(&Message);
 
 	HandleDestructorsV(Method, Args);
+	return true;
 }
 
 void
@@ -926,7 +930,6 @@ HandleDestroy(object *Object, u16 Opcode, ...)
 {
 	va_list List;
 	VA_Start(List, Opcode);
-	HandleRequestV(Object, Opcode, List);
-	DestroyObject(Object->Base);
+	if (HandleRequestV(Object, Opcode, List)) DestroyObject(Object->Base);
 	VA_End(List);
 }
