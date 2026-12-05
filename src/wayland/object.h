@@ -79,8 +79,8 @@ object *CreateObject(
 object *CreateChildObject(
 	const object	   *Parent,
 	const wl_interface *Interface,
-	u32					Id,
-	u32					Version
+	u32					Version,
+	u32					Id
 );
 object *CreateShimObject(object *Object);
 object *AcquireObject(const connection *Connection, u32 Id);

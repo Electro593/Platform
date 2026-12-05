@@ -19,6 +19,8 @@ typedef u32 wl_uint;
 typedef s32 wl_fixed;
 typedef s32 wl_file;
 
+typedef string wl_string;
+
 typedef struct wl_array {
 	wl_uint	 Size;
 	wl_uint *Data;

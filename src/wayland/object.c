@@ -376,8 +376,8 @@ object *
 CreateChildObject(
 	const object	   *Parent,
 	const wl_interface *Interface,
-	u32					Id,
-	u32					Version
+	u32					Version,
+	u32					Id
 )
 {
 	Assert(Parent);
@@ -669,7 +669,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					RequestArgError(Object, Method, AI, "cannot be null");
 				} else if (Interface) {
 					object *NewObject =
-						CreateChildObject(Object, Interface, 0, Version);
+						CreateChildObject(Object, Interface, Version, 0);
 					*New = &NewObject->Wl;
 					WriteWord(Connection, NewObject->Wl.Id);
 				} else {
