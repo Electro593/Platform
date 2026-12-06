@@ -486,7 +486,7 @@ Wayland_ConnectToSocket(string Name)
 	if (Name.Length >= sizeof((sys_sockaddr_unix){}.Data)) return FALSE;
 
 	s32 FileDescriptor =
-		Sys_Socket(SYS_ADDRESS_FAMILY_UNIX, SYS_SOCKET_STREAM, 0);
+		Sys_Socket(SYS_ADDRESS_FAMILY_UNIX, SYS_SOCK_STREAM, 0);
 	if (FileDescriptor < 0) return FALSE;
 
 	sys_sockaddr_unix Address;

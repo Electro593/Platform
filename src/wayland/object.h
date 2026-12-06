@@ -66,6 +66,7 @@ connection	 *GetObjectConnection(const object *Object);
 
 void LinkEventQueue(object *Object, wl_event_queue *EventQueue);
 
+void InitObjectIds(connection *Connection);
 u32	 AllocateObjectId(connection *Connection);
 void FreeObjectId(connection *Connection, u32 Id);
 

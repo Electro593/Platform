@@ -143,6 +143,25 @@ GetUnpackedObject(const connection *Connection, unpacked_ref Unpacked)
 	return (object *) ((u08 *) Connection->Heap + Unpacked.Offset);
 }
 
+void
+InitObjectIds(connection *Connection)
+{
+	Assert(Connection);
+	Platform_LockMutex(&Connection->IdLock);
+
+	Assert(!Connection->FreeIds);
+	Connection->FreeIds =
+		Heap_AllocateA(Connection->Heap, sizeof(object_id_range));
+
+	*Connection->FreeIds = (object_id_range){
+		nullptr,
+		MIN_CLIENT_OBJECT_ID + 1,
+		MIN_SERVER_OBJECT_ID - 1
+	};
+
+	Platform_UnlockMutex(&Connection->IdLock);
+}
+
 u32
 AllocateObjectId(connection *Connection)
 {

@@ -89,6 +89,7 @@ typedef enum sys_errno {
 	SYS_ENOSYS		 = 38, /* Invalid system call number */
 
 	SYS_ECONNRESET = 104,
+	SYS_ETIMEDOUT  = 110,
 } sys_errno;
 
 typedef enum sys_open_flags : s32 {
@@ -138,7 +139,10 @@ typedef enum sys_stat_mode : u32 {
 
 #define SYS_ADDRESS_FAMILY_UNIX 1
 
-#define SYS_SOCKET_STREAM 1
+typedef enum sys_sock {
+	SYS_SOCK_STREAM	  = 0x001,
+	SYS_SOCK_NONBLOCK = 0x800,
+} sys_sock;
 
 #define SYS_DEV_MAJOR(ID) \
 	(((ID & 0x00000000000FFF00ull) >> 8) | ((ID & 0xFFFFF00000000000ull) >> 32))
@@ -183,9 +187,15 @@ typedef struct sys_msghdr {
 	s32		   Flags;
 } sys_msghdr;
 
-typedef enum sys_cmsg_level {
+typedef enum sys_so {
+	SYS_SO_ERROR = 4,
+} sys_so;
+
+typedef u32 sys_socklen;
+
+typedef enum sys_sol {
 	SYS_SOL_SOCKET = 1,
-} sys_cmsg_level;
+} sys_sol;
 
 typedef enum sys_cmsg_type {
 	SYS_SCM_RIGHTS		= 1,
@@ -197,10 +207,10 @@ typedef enum sys_cmsg_type {
 #define SYS_SCM_MAX_FD 253
 
 typedef struct sys_cmsghdr {
-	usize		   Length;
-	sys_cmsg_level Level;
-	sys_cmsg_type  Type;
-	usize		   Data[];
+	usize		  Length;
+	sys_sol		  Level;
+	sys_cmsg_type Type;
+	usize		  Data[];
 } sys_cmsghdr;
 
 typedef enum sys_clock {
@@ -426,6 +436,7 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(44,  SendTo,       ssize,   s32 SocketFileDescriptor, vptr Buffer, usize Size, sys_msg_flags Flags, sys_sockaddr *Address, u32 AddressLength) \
 	SYSCALL(46,  SendMsg,      ssize,   s32 SocketFileDescriptor, sys_msghdr *Message, sys_msg_flags Flags) \
 	SYSCALL(47,  RecvMsg,      ssize,   s32 SocketFileDescriptor, sys_msghdr *Message, sys_msg_flags Flags) \
+	SYSCALL(55,  GetSockOpt,   s32,     sys_fd Socket, sys_sol Level, sys_so Opt, void *OptValue, sys_socklen *OptLen) \
 	SYSCALL(56,  Clone,        sys_pid, sys_clone_flags Flags, vptr Stack, s32 *ParentTidOut, s32 *ChildTidOut, usize TLS) \
 	SYSCALL(57,  Fork,         sys_pid, void) \
 	SYSCALL(60,  Exit,         void,    s32 ErrorCode) \
@@ -440,7 +451,7 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(231, ExitGroup,    s32,     s32 Status) \
 	SYSCALL(319, MemfdCreate,  s32,     c08 *Name, u32 Flags) \
 	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)    \
-// clang-format on
+	// clang-format on
 
 #define SYSCALL(ID, Name, ReturnType, ...)                            \
 	extern ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__);

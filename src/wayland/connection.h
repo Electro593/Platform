@@ -26,39 +26,36 @@
 		sizeof(usize)                                          \
 	)
 
-typedef usize message_ref;
-
 typedef struct connection {
+	usize HeapSize;
 	heap *Heap;
 
 	atomic sys_fd Socket;
 
-	wl_display	   *Display;
-	wl_event_queue *EventQueue;
-
+	mutex_handle			IdLock;
+	struct object_id_range *FreeIds;
+	wl_event_queue		   *EventQueue;
+	wl_display			   *Display;
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
-	mutex_handle			IdLock;
-	struct object_id_range *FreeIds;
-
 	mutex_handle OutLock;
+	u16			 OutDataSize;
+	u08			 OutData[MAX_OUT_DATA_SIZE];
+	u08			 OutFilesData[MAX_OUT_FILES_SIZE];
 
-	u08 OutData[MAX_OUT_DATA_SIZE];
-	u08 OutFilesData[MAX_OUT_FILES_SIZE];
-
-	u16 MessageDataSize;
-	u16 MessageFilesSize;
-	u16 OutDataSize;
-
-	bool  DirectRequest;
-	bool  RequestTooLarge;
-	void *DirectRequestData;
+	mutex_handle RequestLock;
+	bool		 BuildingRequest;
+	bool		 DirectRequest;
+	bool		 RequestTooLarge;
+	u16			 RequestDataCursor;
+	u16			 RequestFilesCursor;
+	void		*DirectRequestData;
 } connection;
 
-bool IsConnected(const connection *Connection);
-
-void DestroyConnection(connection *Connection);
+connection *CreateConnection(void);
+bool		IsConnected(const connection *Connection);
+void		DestroyConnection(connection *Connection);
 
 // TODO: These can call the user's error handler
 // TODO: Custom format attribute plugin to handle %s
@@ -79,7 +76,7 @@ void RequestArgError(
 	...
 );
 
-bool BeginRequest(connection *Connection);
+void BeginRequest(connection *Connection);
 bool WriteWord(connection *Connection, wl_uint Word);
 bool WriteWords(connection *Connection, usize Size, void *Data);
 bool WriteFile(connection *Connection, wl_file File);
