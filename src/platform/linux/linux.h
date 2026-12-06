@@ -10,6 +10,8 @@
 #ifndef _PLATFORM_LINUX_LINUX_H
 #define _PLATFORM_LINUX_LINUX_H
 
+#include <shared.h>
+
 #if _X64
 
 typedef s32 sys_fd;
@@ -169,11 +171,12 @@ typedef enum sys_msg_flags {
 	SYS_MSG_PEEK	 = 0x0002,
 	SYS_MSG_CTRUNC	 = 0x0008,
 	SYS_MSG_TRUNC	 = 0x0020,
+	SYS_MSG_DONTWAIT = 0x0040,
 	SYS_MSG_NOSIGNAL = 0x4000,
 } sys_msg_flags;
 
 typedef struct sys_iovec {
-	vptr  Base;
+	void *Base;
 	usize Length;
 } sys_iovec;
 

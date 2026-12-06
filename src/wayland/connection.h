@@ -15,16 +15,7 @@
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
-#include <util/scalar.h>
 #include <wayland.h>
-
-#define MAX_OUT_DATA_SIZE		4096
-#define MAX_DIRECT_MESSAGE_SIZE U16_MAX
-#define MAX_OUT_FILES_SIZE                                     \
-	ALIGN_UP(                                                  \
-		sizeof(sys_cmsghdr) + SYS_SCM_MAX_FD * sizeof(sys_fd), \
-		sizeof(usize)                                          \
-	)
 
 typedef struct connection {
 	usize HeapSize;
@@ -40,22 +31,22 @@ typedef struct connection {
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
 	mutex_handle OutLock;
-	u16			 OutDataSize;
-	u08			 OutData[MAX_OUT_DATA_SIZE];
-	u08			 OutFilesData[MAX_OUT_FILES_SIZE];
-
 	mutex_handle RequestLock;
-	bool		 BuildingRequest;
-	bool		 DirectRequest;
-	bool		 RequestTooLarge;
-	u16			 RequestDataCursor;
-	u16			 RequestFilesCursor;
-	void		*DirectRequestData;
+	u16			 OutDataSize;
+	u08			 OutData[4096];
+	u08			 OutFilesData[ALIGN_UP(
+		sizeof(sys_cmsghdr) + SYS_SCM_MAX_FD * sizeof(sys_fd),
+		sizeof(usize)
+	)];
 } connection;
 
+bool IsConnected(const connection *Connection);
+bool Disconnect(connection *Connection);
+
 connection *CreateConnection(void);
-bool		IsConnected(const connection *Connection);
 void		DestroyConnection(connection *Connection);
+
+bool FlushInternal(connection *Connection, void *Data);
 
 // TODO: These can call the user's error handler
 // TODO: Custom format attribute plugin to handle %s
@@ -75,9 +66,3 @@ void RequestArgError(
 	const char				  *Format,
 	...
 );
-
-void BeginRequest(connection *Connection);
-bool WriteWord(connection *Connection, wl_uint Word);
-bool WriteWords(connection *Connection, usize Size, void *Data);
-bool WriteFile(connection *Connection, wl_file File);
-bool EndRequest(connection *Connection);

@@ -23,12 +23,6 @@
 #define OUT_WORD_CAPACITY 1024
 #define OUT_FILE_CAPACITY (SYS_SCM_MAX_FD * sizeof(wl_file))
 
-#define SEND_TIMEOUT		  5
-#define MAX_BLOCKED_POLL_TIME 50
-
-#define CONNECT_TIMEOUT			 50
-#define MAX_BLOCKED_CONNECT_TIME 500
-
 static bool
 IsSocketConnected(sys_fd Socket)
 {
@@ -36,7 +30,7 @@ IsSocketConnected(sys_fd Socket)
 
 	while (true) {
 		sys_pollfd Poll	  = {.FileDescriptor = Socket};
-		s32		   Result = Sys_Poll(&Poll, 1, 0);
+		sys_errno  Result = Sys_Poll(&Poll, 1, 0);
 		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
 		Assert(Result >= 0);
 		return !(
@@ -45,10 +39,10 @@ IsSocketConnected(sys_fd Socket)
 	}
 }
 
-static bool
+static sys_errno
 PollSocketForWrite(sys_fd Socket, usize Timeout, usize MaxTimeout)
 {
-	if (Socket < 0) return false;
+	if (Socket < 0) return 0;
 
 	usize TotalTimeout = 0;
 	while (TotalTimeout < MaxTimeout) {
@@ -56,18 +50,18 @@ PollSocketForWrite(sys_fd Socket, usize Timeout, usize MaxTimeout)
 			.FileDescriptor	 = Socket,
 			.RequestedEvents = SYS_POLLOUT
 		};
-		s32 Result	  = Sys_Poll(&Poll, 1, Timeout);
-		TotalTimeout += MaxTimeout;
+		sys_errno Result  = Sys_Poll(&Poll, 1, Timeout);
+		TotalTimeout	 += MaxTimeout;
 
 		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
-		if (Result < 0) return false;
+		if (Result < 0) return Result;
 
 		if (Poll.ReturnedEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL))
-			return false;
-		if (Poll.ReturnedEvents & SYS_POLLOUT) return true;
+			return -SYS_ECONNRESET;
+		if (Poll.ReturnedEvents & SYS_POLLOUT) return 0;
 	}
 
-	return false;
+	return -SYS_ETIMEDOUT;
 }
 
 internal sys_fd
@@ -87,10 +81,10 @@ ConnectToSocketByName(string Name)
 	Mem_Cpy(Address.Data, Name.Text, Name.Length);
 	Address.Data[Name.Length] = 0;
 
-	s32 Result =
+	sys_errno Result =
 		Sys_Connect(Socket, (sys_sockaddr *) &Address, sizeof(Address));
 	if (Result == 0) return Socket;
-	if (Result == -SYS_EAGAIN && PollSocketForWrite(Socket, 50, 500))
+	if (Result == -SYS_EAGAIN && !PollSocketForWrite(Socket, 50, 500))
 		return true;
 
 	Sys_Close(Socket);
@@ -128,6 +122,98 @@ ConnectToSocket(void)
 	return -SYS_ENOENT;
 }
 
+static void
+CloseFiles(sys_cmsghdr *Files)
+{
+	Assert(Files);
+	sys_fd *Fds	  = (sys_fd *) Files->Data;
+	usize	Size  = Files->Length - sizeof(sys_cmsghdr);
+	Files->Length = sizeof(sys_cmsghdr);
+
+	Assert(Size % sizeof(sys_fd) == 0);
+	for (usize I = 0; I < Size / sizeof(sys_fd); I++) Sys_Close(Fds[I]);
+}
+
+static sys_fd
+WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
+{
+	Assert(Data);
+	Assert(DataSize);
+	Assert(*DataSize);
+	Assert(Files);
+	Assert(Files->Length >= sizeof(sys_cmsghdr));
+
+	Assert(*DataSize % sizeof(wl_uint) == 0);
+	sys_msghdr Message = {
+		.IOVectors	   = &(sys_iovec){Data, *DataSize},
+		.IOVectorCount = 1
+	};
+
+	usize FilesSize = Files->Length - sizeof(sys_cmsghdr);
+	Assert(FilesSize % sizeof(sys_fd) == 0);
+	if (FilesSize) {
+		Message.Control		= Files;
+		Message.ControlSize = ALIGN_UP(Files->Length, sizeof(Files->Data[0]));
+	};
+
+	while (true) {
+		ssize Result =
+			Sys_SendMsg(Socket, &Message, SYS_MSG_DONTWAIT | SYS_MSG_NOSIGNAL);
+
+		switch (Result) {
+			case -SYS_EINTR		: break;
+
+			case -SYS_EAGAIN	: return -SYS_EAGAIN;
+
+			case -SYS_EIO		:
+			case -SYS_EBADF		:
+			case -SYS_EPIPE		:
+			case -SYS_ECONNRESET: return -SYS_ECONNRESET;
+
+			default:
+				if (Result <= 0) {
+					Assert(false);
+					return -SYS_ECONNRESET;
+				}
+
+				if (FilesSize) {
+					CloseFiles(Files);
+					FilesSize			= 0;
+					Message.Control		= nullptr;
+					Message.ControlSize = 0;
+				}
+
+				if (Result == Message.IOVectors[0].Length) {
+					*DataSize = 0;
+					return true;
+				}
+
+				Assert(Result < Message.IOVectors[0].Length);
+				Message.IOVectors[0].Length -= Result;
+				Message.IOVectors[0].Base =
+					(u08 *) Message.IOVectors[0].Base + Result;
+				*DataSize = Message.IOVectors[0].Length;
+		}
+	}
+}
+
+bool
+IsConnected(const connection *Connection)
+{
+	Assert(Connection);
+	return IsSocketConnected(AtomicLoad(&Connection->Socket));
+}
+
+bool
+Disconnect(connection *Connection)
+{
+	Assert(Connection);
+	sys_fd Socket = AtomicExchange(&Connection->Socket, -SYS_ENOENT);
+	if (Socket < 0) return false;
+	Sys_Close(Socket);
+	return true;
+}
+
 connection *
 CreateConnection(void)
 {
@@ -159,378 +245,60 @@ CreateConnection(void)
 	Connection->Display = (wl_display *) &DisplayObject->Wl;
 
 	Platform_CreateMutex(&Connection->OutLock);
+	Platform_CreateMutex(&Connection->RequestLock);
 	Connection->OutDataSize = 0;
 	sys_cmsghdr *Files		= (sys_cmsghdr *) Connection->OutFilesData;
 	Files->Length			= sizeof(sys_cmsghdr);
 	Files->Level			= SYS_SOL_SOCKET;
 	Files->Type				= SYS_SCM_RIGHTS;
 
-	Platform_CreateMutex(&Connection->RequestLock);
-	Connection->BuildingRequest	   = false;
-	Connection->DirectRequest	   = false;
-	Connection->RequestTooLarge	   = false;
-	Connection->RequestDataCursor  = 0;
-	Connection->RequestFilesCursor = 0;
-	Connection->DirectRequestData  = nullptr;
-
 	return Connection;
-}
-
-bool
-IsConnected(const connection *Connection)
-{
-	Assert(Connection);
-	return IsSocketConnected(AtomicLoad(&Connection->Socket));
-}
-
-/// \pre Must hold \ref connection.OutLock.
-static void
-DestroyOutData(connection *Connection)
-{
-	Connection->OutDataSize = 0;
-
-	sys_cmsghdr *Files = (sys_cmsghdr *) Connection->OutFilesData;
-	sys_fd		*Fds   = (sys_fd *) Files->Data;
-
-	usize FilesSize = Files->Length - sizeof(sys_cmsghdr);
-	Files->Length	= sizeof(sys_cmsghdr);
-	Assert(FilesSize % sizeof(sys_fd) == 0);
-	for (usize I = 0; I < FilesSize / sizeof(sys_fd); I++) Sys_Close(Fds[I]);
-}
-
-/// \pre Must hold \ref connection.OutLock.
-static void
-DestroyRequest(connection *Connection)
-{
-	Assert(Connection);
-	if (!Connection->BuildingRequest) return;
-
-	Connection->BuildingRequest	  = false;
-	Connection->RequestDataCursor = 0;
-
-	if (Connection->DirectRequest) {
-		Connection->DirectRequest = false;
-		Heap_FreeA(Connection->DirectRequestData);
-		Connection->DirectRequestData = nullptr;
-	}
-
-	if (Connection->RequestFilesCursor) {
-		sys_cmsghdr *Files = (sys_cmsghdr *) Connection->OutFilesData;
-
-		usize FilesSize = Connection->RequestFilesCursor - Files->Length;
-		Assert(FilesSize % sizeof(sys_fd) == 0);
-
-		sys_fd *Fds = (sys_fd *) Files->Data;
-		for (usize I = 0; I < FilesSize / sizeof(sys_fd); I++)
-			Sys_Close(Fds[I]);
-
-		Connection->RequestFilesCursor = 0;
-	}
-}
-
-static bool
-Disconnect(connection *Connection)
-{
-	Assert(Connection);
-	sys_fd Socket = AtomicExchange(&Connection->Socket, -SYS_ENOENT);
-	if (Socket < 0) return false;
-	Sys_Close(Socket);
-	return true;
 }
 
 void
 DestroyConnection(connection *Connection)
 {
 	Disconnect(Connection);
+	CloseFiles((sys_cmsghdr *) Connection->OutFilesData);
 
+	Platform_DestroyMutex(&Connection->RequestLock);
 	Platform_DestroyMutex(&Connection->OutLock);
 	Platform_DestroyMutex(&Connection->IdLock);
-
-	DestroyRequest(Connection);
-	DestroyOutData(Connection);
 
 	// TODO: Heap size helper
 	Platform_FreeMemory(Connection, Connection->HeapSize);
 }
 
-static void
-DisconnectionError(connection *Connection)
-{
-	Assert(Connection);
-	if (Disconnect(Connection))
-		ConnectionError(
-			Connection,
-			" unexpectedly lost connection to the wayland server"
-		);
-}
-
-static bool
-Send(connection *Connection, void *Data)
-{
-	Assert(Connection);
-	Assert(Connection->OutDataSize);
-	Assert(Data);
-
-	sys_cmsghdr *Files	 = (sys_cmsghdr *) Connection->OutFilesData;
-	sys_msghdr	 Message = {
-		.IOVectors	   = &(sys_iovec){Data, Connection->OutDataSize},
-		.IOVectorCount = 1
-	};
-
-	usize FilesSize = Files->Length > sizeof(sys_cmsghdr);
-	if (FilesSize) {
-		Message.Control		= Files;
-		Message.ControlSize = ALIGN_UP(Files->Length, sizeof(Files->Data[0]));
-	};
-
-	while (true) {
-		sys_fd Socket = AtomicLoad(&Connection->Socket);
-		ssize  Result = Sys_SendMsg(Socket, &Message, SYS_MSG_NOSIGNAL);
-
-		switch (Result) {
-			case -SYS_EINTR: break;
-
-			case -SYS_EAGAIN:
-				if (Data != Message.IOVectors[0].Base)
-					Mem_Cpy(
-						Data,
-						Message.IOVectors[0].Base,
-						Message.IOVectors[0].Length
-					);
-				return false;
-
-			case -SYS_EIO		:
-			case -SYS_EBADF		:
-			case -SYS_EPIPE		:
-			case -SYS_ECONNRESET: DisconnectionError(Connection); return false;
-
-			default:
-				if (Result <= 0) {
-					Assert(false);
-					DisconnectionError(Connection);
-					return false;
-				}
-
-				if (FilesSize) {
-					Assert(FilesSize % sizeof(sys_fd) == 0);
-					sys_fd *Fds = (sys_fd *) Files->Data;
-					for (usize I = 0; I < FilesSize / sizeof(sys_fd); I++)
-						Sys_Close(Fds[I]);
-
-					Files->Length		= sizeof(sys_cmsghdr);
-					Message.Control		= nullptr;
-					Message.ControlSize = 0;
-				}
-
-				Assert(Result <= Message.IOVectors[0].Length);
-				Connection->OutDataSize -= Result;
-				if (Result == Message.IOVectors[0].Length) return true;
-
-				Message.IOVectors[0].Base =
-					(u08 *) Message.IOVectors[0].Base + Result;
-				Message.IOVectors[0].Length -= Result;
-		}
-	}
-}
-
-static bool
+bool
 FlushInternal(connection *Connection, void *Data)
 {
 	Assert(Connection);
+	while (true) {
+		sys_errno Result = WriteToSocket(
+			AtomicLoad(&Connection->Socket),
+			Data,
+			&Connection->OutDataSize,
+			(sys_cmsghdr *) Connection->OutFilesData
+		);
+		if (Result == 0) return true;
 
-	usize Timeout = 0;
-	bool  CanSend = true;
+		if (Result == -SYS_EAGAIN)
+			Result = PollSocketForWrite(AtomicLoad(&Connection->Socket), 5, 50);
 
-	while (Timeout < MAX_BLOCKED_POLL_TIME) {
-		if (CanSend) {
-			if (Send(Connection, Data)) return true;
-			CanSend = false;
-		}
-
-		sys_pollfd Poll = {
-			.FileDescriptor	 = AtomicLoad(&Connection->Socket),
-			.RequestedEvents = SYS_POLLOUT
-		};
-		s32 Result	= Sys_Poll(&Poll, 1, SEND_TIMEOUT);
-		Timeout	   += SEND_TIMEOUT;
-		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
-		Assert(Result >= 0);
-
-		if (Poll.ReturnedEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL)) {
-			DisconnectionError(Connection);
+		if (Result == -SYS_ETIMEDOUT) {
+			ConnectionError(Connection, "request buffer could not be flushed");
 			return false;
 		}
 
-		if (Poll.ReturnedEvents & SYS_POLLOUT) {
-			Timeout = 0;
-			CanSend = true;
-		}
-	}
-
-	ConnectionError(Connection, "request buffer could not be flushed");
-	return false;
-}
-
-void
-BeginRequest(connection *Connection)
-{
-	Assert(Connection);
-	Assert(!Connection->RequestFilesCursor);
-	if (!IsConnected(Connection)) return;
-
-	Platform_LockMutex(&Connection->RequestLock);
-
-	Platform_LockMutex(&Connection->OutLock);
-	sys_cmsghdr *Files			   = (sys_cmsghdr *) Connection->OutFilesData;
-	Connection->BuildingRequest	   = true;
-	Connection->RequestTooLarge	   = false;
-	Connection->RequestDataCursor  = Connection->OutDataSize;
-	Connection->RequestFilesCursor = Files->Length;
-	Platform_UnlockMutex(&Connection->OutLock);
-}
-
-static bool
-MaybeCompact(connection *Connection, usize WithSize)
-{
-	Assert(Connection);
-	Assert(Connection->RequestDataCursor + WithSize <= MAX_DIRECT_MESSAGE_SIZE);
-
-	if (Connection->DirectRequest) return true;
-	if (Connection->RequestDataCursor + WithSize <= OUT_FILE_CAPACITY)
-		return true;
-
-	Platform_LockMutex(&Connection->OutLock);
-
-	if (Connection->OutDataSize) {
-		sys_cmsghdr *Files	   = (sys_cmsghdr *) Connection->OutFilesData;
-		u16			 FilesSize = Files->Length;
-		u16			 DataSize  = Connection->OutDataSize;
-
-		Platform_UnlockMutex(&Connection->OutLock);
-		if (!FlushInternal(Connection, Connection->OutData)) return false;
-		Platform_LockMutex(&Connection->OutLock);
-
-		if (FilesSize != Files->Length) {
-			Mem_Cpy(
-				Connection->OutFilesData + Files->Length,
-				Connection->OutFilesData + FilesSize,
-				Connection->RequestFilesCursor - FilesSize
-			);
-			Connection->RequestFilesCursor -= FilesSize - Files->Length;
+		if (Result == -SYS_ECONNRESET) {
+			if (Disconnect(Connection))
+				ConnectionError(
+					Connection,
+					"unexpectedly lost connection to the wayland server"
+				);
+			return false;
 		}
 
-		Mem_Cpy(
-			Connection->OutData + Connection->OutDataSize,
-			Connection->OutData + DataSize,
-			Connection->RequestDataCursor - DataSize
-		);
-		Connection->RequestDataCursor -= DataSize - Connection->OutDataSize;
-
-		if (Connection->RequestDataCursor + WithSize <= OUT_FILE_CAPACITY) {
-			Platform_UnlockMutex(&Connection->OutLock);
-			return true;
-		}
+		Assert(Result == 0);
 	}
-
-	Connection->DirectRequest = true;
-	Connection->DirectRequestData =
-		Heap_AllocateA(Connection->Heap, MAX_DIRECT_MESSAGE_SIZE);
-	Mem_Cpy(
-		Connection->DirectRequestData,
-		Connection->OutData,
-		Connection->RequestDataCursor
-	);
-	Platform_UnlockMutex(&Connection->OutLock);
-	return true;
-}
-
-bool
-WriteWord(connection *Connection, wl_uint Word)
-{ return WriteWords(Connection, sizeof(Word), &Word); }
-
-bool
-WriteWords(connection *Connection, usize Size, void *Data)
-{
-	Assert(Connection);
-	Assert(!Size || Data);
-	if (!Connection->BuildingRequest) return true;
-	if (!Size) return true;
-
-	usize AlignedSize = ALIGN_UP(Size, sizeof(wl_uint));
-	if (Connection->RequestDataCursor > MAX_DIRECT_MESSAGE_SIZE - AlignedSize) {
-		Connection->RequestTooLarge = true;
-		Disconnect(Connection);
-		return false;
-	}
-	if (!MaybeCompact(Connection, AlignedSize)) {
-		DestroyRequest(Connection);
-		return false;
-	}
-
-	Mem_Cpy(Connection->OutData + Connection->RequestDataCursor, Data, Size);
-	Mem_Set(
-		Connection->OutData + Connection->RequestDataCursor + Size,
-		0,
-		AlignedSize - Size
-	);
-	Connection->RequestDataCursor += AlignedSize;
-	return true;
-}
-
-bool
-WriteFile(connection *Connection, wl_file File)
-{
-	Assert(Connection);
-	Assert(Connection->RequestFilesCursor <= MAX_OUT_FILES_SIZE - sizeof(File));
-
-	sys_fd Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
-	if (Result < 0) {
-		Disconnect(Connection);
-		DestroyRequest(Connection);
-		return false;
-	}
-
-	if (!Connection->BuildingRequest) {
-		Sys_Close(Result);
-		return true;
-	}
-
-	Mem_Cpy(
-		Connection->OutFilesData + Connection->RequestFilesCursor,
-		&Result,
-		sizeof(Result)
-	);
-	Connection->RequestFilesCursor += sizeof(Result);
-	return true;
-}
-
-bool
-EndRequest(connection *Connection)
-{
-	Assert(Connection);
-
-	if (Connection->BuildingRequest) {
-		Platform_LockMutex(&Connection->OutLock);
-
-		wl_uint *Word2 =
-			(wl_uint *) (Connection->OutData + Connection->OutDataSize) + 1;
-		usize RequestSize =
-			Connection->RequestDataCursor - Connection->OutDataSize;
-		*Word2 |= RequestSize << 16;
-
-		Connection->OutDataSize = Connection->RequestDataCursor;
-		sys_cmsghdr *Files		= (sys_cmsghdr *) Connection->OutFilesData;
-		Files->Length			= Connection->RequestFilesCursor;
-
-		Platform_UnlockMutex(&Connection->OutLock);
-
-		if (Connection->DirectRequest
-			&& !FlushInternal(Connection, Connection->DirectRequestData))
-			DestroyRequest(Connection);
-	}
-
-	bool Success = Connection->BuildingRequest;
-	if (Success) DestroyRequest(Connection);
-	Platform_UnlockMutex(&Connection->RequestLock);
-	return Success;
 }

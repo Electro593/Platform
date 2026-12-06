@@ -11,6 +11,7 @@
 
 #include "connection.h"
 #include "event.h"
+#include "request.h"
 
 #include <platform/platform.h>
 #include <shared.h>
@@ -558,24 +559,23 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 	const wl_interface_method *Method = &Object->Wl.Interface->Requests[Opcode];
 
-	connection *Connection = GetObjectConnection(Object);
-	BeginRequest(Connection);
+	request Request = BeginRequest(Object, Opcode);
 
-	WriteWord(Connection, Object->Wl.Id);
-	WriteWord(Connection, Opcode);
+	WriteWord(&Request, Object->Wl.Id);
+	WriteWord(&Request, Opcode);
 
 	for (usize I = 1, CI = 0, AI = 0; I < Method->Format.Length; I++, AI++) {
 		char C = Method->Format.Text[I];
 		bool Nullable =
 			I < Method->Format.Length - 1 && Method->Format.Text[I + 1] == '?';
 		switch (C) {
-			case 'i': WriteWord(Connection, VA_Next(Args, wl_int)); break;
-			case 'u': WriteWord(Connection, VA_Next(Args, wl_uint)); break;
-			case 'r': WriteWord(Connection, VA_Next(Args, wl_fixed)); break;
+			case 'i': WriteWord(&Request, VA_Next(Args, wl_int)); break;
+			case 'u': WriteWord(&Request, VA_Next(Args, wl_uint)); break;
+			case 'r': WriteWord(&Request, VA_Next(Args, wl_fixed)); break;
 
 			case 'f':
 				wl_file File = VA_Next(Args, wl_file);
-				if (!WriteFile(Connection, File))
+				if (!WriteFile(&Request, File))
 					RequestArgError(
 						Object,
 						Method,
@@ -602,13 +602,13 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 							String.Length
 						);
 
-					WriteWord(Connection, 0);
+					WriteWord(&Request, 0);
 					break;
 				}
 
 				if (!String.Length) {
-					WriteWord(Connection, 1);
-					WriteWord(Connection, 0);
+					WriteWord(&Request, 1);
+					WriteWord(&Request, 0);
 					break;
 				}
 
@@ -626,15 +626,15 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				if (String.Encoding == STRING_ENCODING_ASCII
 					|| String.Encoding == STRING_ENCODING_UTF8)
 				{
-					WriteWord(Connection, String.Length + 1);
-					WriteWords(Connection, String.Length, String.Text);
-					if (String.Length % 4 == 0) WriteWord(Connection, 0);
+					WriteWord(&Request, String.Length + 1);
+					WriteWords(&Request, String.Length, String.Text);
+					if (String.Length % 4 == 0) WriteWord(&Request, 0);
 					break;
 				}
 
 				usize Length =
 					String_GetTranscodedLength(String, STRING_ENCODING_UTF8);
-				WriteWord(Connection, Length + 1);
+				WriteWord(&Request, Length + 1);
 
 				wl_uint Buffer[2] = {};
 				usize	Offset	  = 0;
@@ -648,19 +648,19 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					Offset += String_WriteCodepoint(B, C);
 					Assert(Offset <= sizeof(Buffer));
 					if (Offset >= sizeof(Buffer[0])) {
-						WriteWord(Connection, Buffer[0]);
+						WriteWord(&Request, Buffer[0]);
 						Buffer[0]  = Buffer[1];
 						Buffer[1]  = 0;
 						Offset	  -= sizeof(Buffer[0]);
 					}
 				}
-				WriteWord(Connection, Buffer[0]);
+				WriteWord(&Request, Buffer[0]);
 				break;
 
 			case 'a':
 				wl_array Array = VA_Next(Args, wl_array);
-				WriteWord(Connection, Array.Size);
-				WriteWords(Connection, Array.Size, Array.Data);
+				WriteWord(&Request, Array.Size);
+				WriteWords(&Request, Array.Size, Array.Data);
 
 			case 'n':
 				Assert(Method->Constructors);
@@ -671,17 +671,17 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					if (!Interface) {
 						RequestArgError(Object, Method, AI, "cannot be null");
 					} else {
-						WriteWord(Connection, Interface->Name.Length + 1);
+						WriteWord(&Request, Interface->Name.Length + 1);
 						WriteWords(
-							Connection,
+							&Request,
 							Interface->Name.Length,
 							Interface->Name.Text
 						);
 						if (Interface->Name.Length % 4 == 0)
-							WriteWord(Connection, 0);
+							WriteWord(&Request, 0);
 					}
 					Version = VA_Next(Args, wl_uint);
-					WriteWord(Connection, Version);
+					WriteWord(&Request, Version);
 				}
 				wl_object **New = VA_Next(Args, wl_object **);
 				if (!New) {
@@ -690,7 +690,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					object *NewObject =
 						CreateChildObject(Object, Interface, Version, 0);
 					*New = &NewObject->Wl;
-					WriteWord(Connection, NewObject->Wl.Id);
+					WriteWord(&Request, NewObject->Wl.Id);
 				} else {
 					// TODO: Is there any way to avoid returning a nullptr here?
 					*New = nullptr;
@@ -702,7 +702,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				const wl_object *WlObject = VA_Next(Args, const wl_object *);
 				if (!Nullable && !WlObject)
 					RequestArgError(Object, Method, AI, "cannot be null");
-				WriteWord(Connection, WlObject ? WlObject->Id : 0);
+				WriteWord(&Request, WlObject ? WlObject->Id : 0);
 				break;
 
 			case 'd':
@@ -710,7 +710,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				wl_object *Destroyed = VA_Next(Args, wl_object *);
 				if (!Nullable && !Destroyed)
 					RequestArgError(Object, Method, AI, "cannot be null");
-				WriteWord(Connection, Destroyed ? Destroyed->Id : 0);
+				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
 				if (Destroyed)
 					DestroyObject(WlObjectToObjectMut(Destroyed)->Base);
 				break;
@@ -718,17 +718,17 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 			default: Assert(false);
 		}
 
-		if (Connection->RequestTooLarge)
+		if (Request.IsTooLarge)
 			RequestArgError(
 				Object,
 				Method,
 				AI,
-				"made the request too large (max %db)",
-				MAX_DIRECT_MESSAGE_SIZE
+				"made the request too large (max %#x bytes)",
+				MAX_REQUEST_SIZE
 			);
 	}
 
-	EndRequest(Connection);
+	EndRequest(&Request);
 }
 
 void
