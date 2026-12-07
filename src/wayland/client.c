@@ -401,7 +401,7 @@ DestroyConnection(client *Client)
 	Platform_DestroyMutex(&Client->IdLock);
 
 	// TODO: Heap size helper
-	Platform_FreeMemory(Client, Client->HeapSize);
+	Platform_FreeMemory(Client->Heap, Client->HeapSize);
 }
 
 static sys_errno

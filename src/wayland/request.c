@@ -33,7 +33,7 @@ DestroyRequest(request *Request)
 }
 
 static bool
-MaybeCompact(request *Request, usize WithCount)
+MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
 {
 	Assert(Request);
 	if (Request->IsDirect) return true;
@@ -41,9 +41,15 @@ MaybeCompact(request *Request, usize WithCount)
 	client *Client = Request->Client;
 
 	u08 *RequestWordsEnd =
-		(u08 *) (Request->Words + Request->WordCount + WithCount);
+		(u08 *) (Request->Words + Request->WordCount + WordCount);
+	u08 *RequestFilesEnd =
+		(u08 *) (Request->Files + Request->FileCount + FileCount);
 	u08 *ConnectionWordsEnd = Client->OutData + sizeof(Client->OutData);
-	if (RequestWordsEnd <= ConnectionWordsEnd) return true;
+	u08 *ConnectionFilesEnd =
+		Client->OutFilesData + sizeof(Client->OutFilesData);
+	if (RequestWordsEnd <= ConnectionWordsEnd
+		&& RequestFilesEnd <= ConnectionFilesEnd)
+		return true;
 
 	if (Client->OutDataSize) {
 		sys_cmsghdr *Files		  = (sys_cmsghdr *) Client->OutFilesData;
@@ -60,6 +66,8 @@ MaybeCompact(request *Request, usize WithCount)
 				Request->FileCount * sizeof(wl_file)
 			);
 			Request->Files = (wl_file *) Files->Data;
+			RequestFilesEnd =
+				(u08 *) (Request->Files + Request->FileCount + FileCount);
 		}
 
 		if (OldDataSize != Client->OutDataSize) {
@@ -72,9 +80,11 @@ MaybeCompact(request *Request, usize WithCount)
 			);
 			Request->Words = OutWords;
 			RequestWordsEnd =
-				(u08 *) (Request->Words + Request->WordCount + WithCount);
+				(u08 *) (Request->Words + Request->WordCount + WordCount);
 		}
 	}
+
+	Assert(RequestFilesEnd <= ConnectionFilesEnd);
 
 	if (RequestWordsEnd > ConnectionWordsEnd) {
 		Request->IsDirect = true;
@@ -107,7 +117,7 @@ WriteWords(request *Request, usize Size, void *Data)
 		return false;
 	}
 
-	if (!MaybeCompact(Request, Count)) {
+	if (!MaybeCompact(Request, Count, 0)) {
 		DestroyRequest(Request);
 		return false;
 	}
@@ -122,7 +132,6 @@ bool
 WriteFile(request *Request, wl_file File)
 {
 	Assert(Request);
-	Assert(Request->FileCount < MAX_REQUEST_FILES);
 
 	sys_fd Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
 	if (Result < 0) {
@@ -133,6 +142,11 @@ WriteFile(request *Request, wl_file File)
 
 	if (!Request->IsInitialized) {
 		Sys_Close(Result);
+		return true;
+	}
+
+	if (!MaybeCompact(Request, 0, 1)) {
+		DestroyRequest(Request);
 		return true;
 	}
 
