@@ -328,12 +328,15 @@
 		)),                                              \
 		_WL_METHOD_SINCE(__VA_ARGS__),                   \
 		_WL_METHOD_UNTIL(__VA_ARGS__),                   \
-		_WL_METHOD_CTOR_LITERALS(_WL_MAP_ARGS(           \
+		_WL_METHOD_CTOR_LITERALS(                        \
 			Meta,                                        \
-			_WL_ARG_CONSTRUCTOR_,                        \
-			MAC_NONE,                                    \
-			_WL_METHOD_ARGS(__VA_ARGS__)                 \
-		))                                               \
+			_WL_MAP_ARGS(                                \
+				Meta,                                    \
+				_WL_ARG_CONSTRUCTOR_,                    \
+				MAC_NONE,                                \
+				_WL_METHOD_ARGS(__VA_ARGS__)             \
+			)                                            \
+		)                                                \
 	},
 
 #define _WL_BUILTIN(Spec, Suffix) MAC_CAT2(_WL_NAME(Spec), Suffix)
@@ -540,9 +543,9 @@
 
 #define WL_BUILTINS(Btn, C)
 
-#define WL_DECLARE_HEADER(Spec)                                     \
-	typedef struct _WL_TYPE(Spec) _WL_TYPE(Spec);                   \
-	exported extern const wl_interface * const _WL_INTERFACE(Spec);
+#define WL_DECLARE_HEADER(Spec)                             \
+	typedef struct _WL_TYPE(Spec) _WL_TYPE(Spec);           \
+	exported extern const wl_interface _WL_INTERFACE(Spec);
 
 #define WL_DEFINE_HEADER(Spec)                                         \
 	struct _WL_TYPE(Spec) {                                            \
@@ -568,38 +571,38 @@
 			 , _WL_FOREACH_BUILTIN(Spec, _WL_DECLARE_STRUCT_BUILTIN))  \
 	};
 
-#define WL_DEFINE_SOURCE(Spec)                                             \
-	enum : u16 {                                                           \
-		_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST_OPCODE)               \
-			_WL_REQUEST_COUNT(Spec),                                       \
-	};                                                                     \
-	enum : u16 {                                                           \
-		_WL_FOREACH_EVENT(Spec, _WL_DEFINE_EVENT_OPCODE)                   \
-			_WL_EVENT_COUNT(Spec),                                         \
-	};                                                                     \
-	_WL_FOREACH_BUILTIN(Spec, _WL_DEFINE_BUILTIN);                         \
-	_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST);                         \
-	const wl_interface * const _WL_INTERFACE(Spec) = &(const wl_interface) \
-	{                                                                      \
-		CStringL(MAC_STR(_WL_TYPE(Spec))), _WL_MAX_VERSION(Spec),          \
-			_WL_DEPRECATED(Spec), _WL_BUILTIN_COUNT(Spec),                 \
-			_WL_REQUEST_COUNT(Spec), _WL_EVENT_COUNT(Spec),                \
-			MAC_IF (_WL_NO_REQUESTS(Spec))(                                \
-				nullptr,                                                   \
-				((const wl_interface_method[]){                            \
-					_WL_FOREACH_REQUEST(Spec, _WL_METHOD_LITERAL)          \
-				})                                                         \
-			),                                                             \
-			MAC_IF (_WL_NO_EVENTS(Spec))(                                  \
-				nullptr,                                                   \
-				(const wl_interface_method[]){                             \
-					_WL_FOREACH_EVENT(Spec, _WL_METHOD_LITERAL)            \
-				}                                                          \
-			),                                                             \
-			(void (* const[])(void))                                       \
-		{                                                                  \
-			_WL_FOREACH_BUILTIN(Spec, _WL_BUILTIN_VTABLE_ENTRY)            \
-			_WL_FOREACH_REQUEST(Spec, _WL_REQUEST_VTABLE_ENTRY)            \
-		}                                                                  \
-	}                                                                      \
-	MAC_SEMI()
+#define WL_DEFINE_SOURCE(Spec)                                      \
+	enum : u16 {                                                    \
+		_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST_OPCODE)        \
+			_WL_REQUEST_COUNT(Spec),                                \
+	};                                                              \
+	enum : u16 {                                                    \
+		_WL_FOREACH_EVENT(Spec, _WL_DEFINE_EVENT_OPCODE)            \
+			_WL_EVENT_COUNT(Spec),                                  \
+	};                                                              \
+	_WL_FOREACH_BUILTIN(Spec, _WL_DEFINE_BUILTIN);                  \
+	_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST);                  \
+	const wl_interface _WL_INTERFACE(Spec) = {                      \
+		CStringL(MAC_STR(_WL_TYPE(Spec))),                          \
+		_WL_MAX_VERSION(Spec),                                      \
+		_WL_DEPRECATED(Spec),                                       \
+		_WL_BUILTIN_COUNT(Spec),                                    \
+		_WL_REQUEST_COUNT(Spec),                                    \
+		_WL_EVENT_COUNT(Spec),                                      \
+		MAC_IF (_WL_NO_REQUESTS(Spec))(                             \
+			nullptr,                                                \
+			((const wl_interface_method[]){                         \
+				_WL_FOREACH_REQUEST(Spec, _WL_METHOD_LITERAL)       \
+			})                                                      \
+		),                                                          \
+		MAC_IF (_WL_NO_EVENTS(Spec))(                               \
+			nullptr,                                                \
+			(const wl_interface_method[]){                          \
+				_WL_FOREACH_EVENT(Spec, _WL_METHOD_LITERAL)         \
+			}                                                       \
+		),                                                          \
+		(void (* const[])(void)){                                   \
+			_WL_FOREACH_BUILTIN(Spec, _WL_BUILTIN_VTABLE_ENTRY)     \
+				_WL_FOREACH_REQUEST(Spec, _WL_REQUEST_VTABLE_ENTRY) \
+		}                                                           \
+	} MAC_SEMI()

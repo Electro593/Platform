@@ -90,8 +90,9 @@ typedef enum sys_errno {
 	SYS_ENOLCK		 = 37, /* No record locks available */
 	SYS_ENOSYS		 = 38, /* Invalid system call number */
 
-	SYS_ECONNRESET = 104,
-	SYS_ETIMEDOUT  = 110,
+	SYS_ECONNRESET	= 104,
+	SYS_ETIMEDOUT	= 110,
+	SYS_EINPROGRESS = 115,
 } sys_errno;
 
 typedef enum sys_open_flags : s32 {

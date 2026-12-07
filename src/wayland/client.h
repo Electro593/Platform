@@ -15,7 +15,9 @@
 #include <platform/linux/linux.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/intrin.h>
 #include <util/memory.h>
+#include <util/string.h>
 #include <wayland.h>
 
 typedef struct client {
@@ -42,8 +44,8 @@ typedef struct client {
 	void		*DirectIn;
 
 	mutex_handle OutLock;
-	u16			 OutDataSize;
 	u08			 OutData[4096];
+	u16			 OutDataSize;
 	union {
 		sys_cmsghdr OutFiles;
 		u08			OutFilesData[ALIGN_UP(
@@ -56,30 +58,16 @@ typedef struct client {
 bool IsConnected(const client *Client);
 bool Disconnect(client *Client);
 
-// TODO: Make these const char * restrict
-// TODO: Custom format attribute plugin to handle %s
-void ConnectionError(client *Client, wl_client_error Error, char *Format, ...);
-void ObjectError(const object *Object, wl_client_error Code, char *Format, ...);
-void
-ObjectWarning(const object *Object, wl_client_warning Code, char *Format, ...);
-void RequestError(
-	const object			  *Object,
-	const wl_interface_method *Method,
-	wl_client_error			   Code,
-	char					  *Format,
-	...
-);
-void RequestArgError(
-	const object			  *Object,
-	const wl_interface_method *Method,
-	usize					   ArgIndex,
-	wl_client_error			   Code,
-	char					  *Format,
-	...
+void ClientErrorV(
+	const object *Object,
+	u32			  Code,
+	bool		  IsError,
+	string		  Format,
+	va_list		  Args
 );
 
-client *CreateConnection(void);
-void	DestroyConnection(client *Client);
+client *CreateClient(void);
+void	DestroyClient(client *Client);
 
 void Flush(client *Client, s32 Timeout);
 

@@ -53,16 +53,16 @@ typedef struct display_object {
 
 const object *ToObject(const wl_object *WlObject);
 object		 *ToObjectMut(wl_object *WlObject);
-client		 *ObjectConnection(const object *Object);
+client		 *ObjectClient(const object *Object);
 
-wl_display *ConnectionDisplay(client *Client);
+wl_display *ClientDisplay(client *Client);
 
 void LinkQueue(object *Object, queue *Queue);
 
-display_object *InitObjects(client *Client);
-
 u32	 AllocateObjectId(client *Client);
 void FreeObjectId(client *Client, u32 Id);
+
+void InitObjects(client *Client);
 
 object *CreateObject(
 	client			   *Client,

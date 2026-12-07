@@ -32,28 +32,80 @@ DestroyRequest(request *Request)
 	for (usize I = 0; I < Request->FileCount; I++) Sys_Close(Request->Files[I]);
 }
 
+static void
+RequestError(request *Request, wl_client_error Code, char *Format, ...)
+{
+	DestroyRequest(Request);
+	Stack_Push();
+	va_list Args;
+	VA_Start(Args, Format);
+	ClientErrorV(
+		Request->Object,
+		Code,
+		true,
+		FStringL(
+			"in request %s: %s",
+			Request->Object->Wl.Interface->Requests[Request->Opcode].Name,
+			CString(Format)
+		),
+		Args
+	);
+	VA_End(Args);
+	Stack_Pop();
+}
+
+static void
+RequestArgError(
+	request		   *Request,
+	usize			ArgIndex,
+	wl_client_error Code,
+	char		   *Format,
+	...
+)
+{
+	DestroyRequest(Request);
+	Stack_Push();
+	va_list Args;
+	VA_Start(Args, Format);
+	ClientErrorV(
+		Request->Object,
+		Code,
+		true,
+		FStringL(
+			"in request %s, argument %zu: %s",
+			Request->Object->Wl.Interface->Requests[Request->Opcode].Name,
+			ArgIndex + 1,
+			CString(Format)
+		),
+		Args
+	);
+	VA_End(Args);
+	Stack_Pop();
+}
+
 static bool
 MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
 {
 	Assert(Request);
-	if (Request->IsDirect) return true;
-
 	client *Client = Request->Client;
 
 	u08 *RequestWordsEnd =
 		(u08 *) (Request->Words + Request->WordCount + WordCount);
 	u08 *RequestFilesEnd =
 		(u08 *) (Request->Files + Request->FileCount + FileCount);
-	u08 *ConnectionWordsEnd = Client->OutData + sizeof(Client->OutData);
-	u08 *ConnectionFilesEnd =
-		Client->OutFilesData + sizeof(Client->OutFilesData);
-	if (RequestWordsEnd <= ConnectionWordsEnd
-		&& RequestFilesEnd <= ConnectionFilesEnd)
+	u08 *ClientWordsEnd = Client->OutData + sizeof(Client->OutData);
+	u08 *ClientFilesEnd = Client->OutFilesData + sizeof(Client->OutFilesData);
+	if (RequestWordsEnd <= ClientWordsEnd && RequestFilesEnd <= ClientFilesEnd)
 		return true;
 
+	if (Request->IsDirect) {
+		Assert(RequestFilesEnd <= ClientFilesEnd);
+		return true;
+	}
+
 	if (Client->OutDataSize) {
-		u16			 OldFilesSize = Client->OutFiles.Length;
-		u16			 OldDataSize  = Client->OutDataSize;
+		u16 OldFilesSize = Client->OutFiles.Length;
+		u16 OldDataSize	 = Client->OutDataSize;
 
 		if (!FlushInternal(Client, Client->OutData)) return false;
 
@@ -83,9 +135,9 @@ MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
 		}
 	}
 
-	Assert(RequestFilesEnd <= ConnectionFilesEnd);
+	Assert(RequestFilesEnd <= ClientFilesEnd);
 
-	if (RequestWordsEnd > ConnectionWordsEnd) {
+	if (RequestWordsEnd > ClientWordsEnd) {
 		Request->IsDirect = true;
 		wl_uint *OldWords = Request->Words;
 		Request->Words	  = Heap_AllocateA(Client->Heap, MAX_REQUEST_SIZE);
@@ -95,11 +147,7 @@ MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
 	return true;
 }
 
-bool
-WriteWord(request *Request, wl_uint Word)
-{ return WriteWords(Request, sizeof(Word), &Word); }
-
-bool
+static bool
 WriteWords(request *Request, usize Size, void *Data)
 {
 	Assert(Request);
@@ -127,7 +175,11 @@ WriteWords(request *Request, usize Size, void *Data)
 	return true;
 }
 
-bool
+static bool
+WriteWord(request *Request, wl_uint Word)
+{ return WriteWords(Request, sizeof(Word), &Word); }
+
+static bool
 WriteFile(request *Request, wl_file File)
 {
 	Assert(Request);
@@ -154,15 +206,17 @@ WriteFile(request *Request, wl_file File)
 	return true;
 }
 
-request
+static request
 BeginRequest(const object *Object, u16 Opcode)
 {
 	Assert(Object);
-	client *Client = ObjectConnection(Object);
+	client *Client = ObjectClient(Object);
 
 	Platform_LockMutex(&Client->OutLock);
 	request Request = {};
 	Request.Client	= Client;
+	Request.Object	= Object;
+	Request.Opcode	= Opcode;
 
 	if (IsConnected(Client)) {
 		Request.IsInitialized = true;
@@ -177,7 +231,7 @@ BeginRequest(const object *Object, u16 Opcode)
 	return Request;
 }
 
-void
+static void
 EndRequest(request *Request)
 {
 	Assert(Request);
@@ -218,7 +272,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 	const wl_interface_method *Method = &Object->Wl.Interface->Requests[Opcode];
 
-	client *Client	= ObjectConnection(Object);
+	client *Client	= ObjectClient(Object);
 	request Request = BeginRequest(Object, Opcode);
 
 	for (usize I = 1, CI = 0, AI = 0; I < Method->Format.Length; I++, AI++) {
@@ -234,8 +288,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				wl_file File = VA_Next(Args, wl_file);
 				if (!WriteFile(&Request, File))
 					RequestArgError(
-						Object,
-						Method,
+						&Request,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"file must be an open and valid file descriptor, not "
@@ -251,8 +304,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				if (!String.Text) {
 					if (!Nullable)
 						RequestArgError(
-							Object,
-							Method,
+							&Request,
 							AI,
 							WL_CLIENT_ERROR_INVALID_ARGUMENT,
 							"string cannot be null"
@@ -260,8 +312,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 					if (String.Length)
 						RequestArgError(
-							Object,
-							Method,
+							&Request,
 							AI,
 							WL_CLIENT_ERROR_INVALID_ARGUMENT,
 							"string is null with a non-zero length of %zu",
@@ -281,8 +332,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				usize NullByteIndex = String_FindCharFromLeft(String, 0);
 				if (NullByteIndex != USIZE_MAX)
 					RequestArgError(
-						Object,
-						Method,
+						&Request,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"string has an internal null byte at index %zu in %s",
@@ -338,8 +388,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					Interface = VA_Next(Args, const wl_interface *);
 					if (!Interface) {
 						RequestArgError(
-							Object,
-							Method,
+							&Request,
 							AI,
 							WL_CLIENT_ERROR_INVALID_ARGUMENT,
 							"interface cannot be null"
@@ -356,12 +405,12 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					}
 					Version = VA_Next(Args, wl_uint);
 					WriteWord(&Request, Version);
+					AI += 2;
 				}
 				wl_object **New = VA_Next(Args, wl_object **);
 				if (!New) {
 					RequestArgError(
-						Object,
-						Method,
+						&Request,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"constructed object out-param cannot be null"
@@ -381,16 +430,14 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				const wl_object *WlObject = VA_Next(Args, const wl_object *);
 				if (!Nullable && !WlObject)
 					RequestArgError(
-						Object,
-						Method,
+						&Request,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"object cannot be null"
 					);
-				if (WlObject && ObjectConnection(ToObject(WlObject)) != Client)
+				if (WlObject && ObjectClient(ToObject(WlObject)) != Client)
 					RequestArgError(
-						Object,
-						Method,
+						&Request,
 						AI,
 						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
 						"object cannot belong to another display"
@@ -403,23 +450,23 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				wl_object *Destroyed = VA_Next(Args, wl_object *);
 				if (!Nullable && !Destroyed)
 					RequestArgError(
-						Object,
-						Method,
+						&Request,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"destructed object cannot be null"
 					);
-				if (Destroyed
-					&& ObjectConnection(ToObject(Destroyed)) != Client)
+				bool CrossDisplay =
+					Destroyed && ObjectClient(ToObject(Destroyed)) != Client;
+				if (CrossDisplay)
 					RequestArgError(
-						Object,
-						Method,
+						&Request,
 						AI,
 						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
 						"destructed object cannot belong to another display"
 					);
 				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
-				if (Destroyed) DestroyObject(ToObjectMut(Destroyed)->Base);
+				if (Destroyed && !CrossDisplay)
+					DestroyObject(ToObjectMut(Destroyed)->Base);
 				break;
 
 			default: Assert(false);
@@ -428,8 +475,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 	if (Request.IsTooLarge)
 		RequestError(
-			Object,
-			Method,
+			&Request,
 			WL_CLIENT_ERROR_REQUEST_TOO_LARGE,
 			"requests cannot be larger than %#x bytes",
 			MAX_REQUEST_SIZE

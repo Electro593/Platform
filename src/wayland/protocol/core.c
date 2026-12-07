@@ -38,7 +38,7 @@ WL_DEFINE_SOURCE(WL_FIXES)
 wl_display *
 WlDisplay(void)
 {
-	client *Client = CreateConnection();
+	client *Client = CreateClient();
 	if (!Client) return nullptr;
 	return (wl_display *) &Client->Display->Object.Wl;
 }

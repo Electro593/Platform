@@ -16,6 +16,7 @@
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/scalar.h>
+#include <util/string.h>
 #include <wayland.h>
 
 queue *
@@ -35,7 +36,9 @@ WlQueueDestroy(wl_queue *This)
 	if (This) DestroyQueue(ToQueue(This));
 }
 
-bool NextEvent(queue *Queue, s32 Timeout) {
+bool
+NextEvent(queue *Queue, s32 Timeout)
+{
 	Platform_LockMutex(&Queue->Client->InLock);
 	// TODO:
 	// If an event is ready, send it.
@@ -56,6 +59,24 @@ CreateQueue(client *Client)
 	return Queue;
 }
 
+static void
+QueueError(queue *Queue, wl_client_error Code, char *Format, ...)
+{
+	Assert(Queue);
+	va_list Args;
+	VA_Start(Args, Format);
+	Stack_Push();
+	ClientErrorV(
+		&Queue->Client->Display->Object,
+		Code,
+		true,
+		FStringL("in queue at %p: %s", &Queue->Wl, CString(Format)),
+		Args
+	);
+	Stack_Pop();
+	VA_End(Args);
+}
+
 void
 AcquireQueue(queue *Queue)
 {
@@ -66,11 +87,10 @@ AcquireQueue(queue *Queue)
 		Assert(RefCount);
 
 		if (RefCount == U32_MAX) {
-			ConnectionError(
-				Queue->Client,
+			QueueError(
+				Queue,
 				WL_CLIENT_ERROR_TOO_MANY_REFS,
-				"the queue at %p cannot have more than %u linked objects",
-				&Queue->Wl,
+				"queue cannot have more than %u linked objects",
 				U32_MAX
 			);
 			return;
@@ -113,12 +133,10 @@ DestroyQueue(queue *Queue)
 		return;
 	}
 
-	ConnectionError(
-		Queue->Client,
+	QueueError(
+		Queue,
 		WL_CLIENT_ERROR_ACTIVE_QUEUE,
-		"attempted to destroy the queue at %p while %u objects are still "
-		"linked to it",
-		&Queue->Wl,
+		"queue cannot be destroyed while it still has %u objects linked to it",
 		RefCount - 1
 	);
 }

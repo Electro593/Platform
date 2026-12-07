@@ -43,7 +43,7 @@ IsSocketConnected(sys_fd Socket)
 static s32
 PollSocketForWrite(sys_fd Socket, s32 Timeout)
 {
-	if (Socket < 0) return 0;
+	if (Socket < 0) return -SYS_ECONNRESET;
 
 	while (true) {
 		sys_pollfd Poll = {
@@ -83,8 +83,20 @@ ConnectToSocketByName(string Name)
 	s32 Result =
 		Sys_Connect(Socket, (sys_sockaddr *) &Address, sizeof(Address));
 	if (Result == 0) return Socket;
-	if (Result == -SYS_EAGAIN && !PollSocketForWrite(Socket, 100))
-		return Socket;
+	if (Result == -SYS_EAGAIN || Result == -SYS_EINPROGRESS) {
+		if (!PollSocketForWrite(Socket, 100)) {
+			s32			Error;
+			sys_socklen ErrorLen = sizeof(Error);
+			Result				 = Sys_GetSockOpt(
+				Socket,
+				SYS_SOL_SOCKET,
+				SYS_SO_ERROR,
+				&Error,
+				&ErrorLen
+			);
+			if (Result == 0 && Error == 0) return Socket;
+		}
+	}
 
 	Sys_Close(Socket);
 	return -SYS_EINVAL;
@@ -134,7 +146,7 @@ CloseFiles(sys_cmsghdr *Files)
 }
 
 static s32
-WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
+WriteToSocket(sys_fd Socket, u08 *Data, u16 *DataSize, sys_cmsghdr *Files)
 {
 	if (Socket < 0) return -SYS_EBADF;
 
@@ -226,21 +238,20 @@ Disconnect(client *Client)
 	return true;
 }
 
-static void
-ConnectionErrorV(
-	client		 *Client,
+void
+ClientErrorV(
 	const object *Object,
 	u32			  Code,
 	bool		  IsError,
-	char		 *Format,
+	string		  Format,
 	va_list		  Args
 )
 {
-	Assert(Client);
-	Assert(Format);
+	Assert(Object);
+	client *Client = ObjectClient(Object);
 
 	if (IsError) Disconnect(Client);
-	wl_display *Display = ConnectionDisplay(Client);
+	wl_display *Display = ClientDisplay(Client);
 
 	void (*Error)(wl_display *, const wl_object *, u32, string) =
 		AtomicLoad(&Display->Events->Error);
@@ -251,126 +262,54 @@ ConnectionErrorV(
 			Display,
 			Object ? &Object->Wl : (const wl_object *) Display,
 			Code,
-			FVString(CString(Format), Args)
+			FVString(Format, Args)
 		);
 		Stack_Pop();
 	}
 }
 
-void
-ConnectionError(client *Client, wl_client_error Code, char *Format, ...)
+static void
+ClientError(client *Client, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ConnectionErrorV(Client, nullptr, Code, true, Format, Args);
-	VA_End(Args);
-}
-
-void
-ConnectionWarning(client *Client, wl_client_warning Code, char *Format, ...)
-{
-	va_list Args;
-	VA_Start(Args, Format);
-	ConnectionErrorV(Client, nullptr, Code, false, Format, Args);
-	VA_End(Args);
-}
-
-void
-ObjectError(const object *Object, wl_client_error Code, char *Format, ...)
-{
-	va_list Args;
-	VA_Start(Args, Format);
-	ConnectionErrorV(
-		ObjectConnection(Object),
-		Object,
+	ClientErrorV(
+		ToObject((wl_object *) Client->Display),
 		Code,
 		true,
-		Format,
+		CString(Format),
 		Args
 	);
 	VA_End(Args);
 }
 
-void
-ObjectWarning(const object *Object, wl_client_warning Code, char *Format, ...)
+static void
+ClientWarning(client *Client, wl_client_warning Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ConnectionErrorV(
-		ObjectConnection(Object),
-		Object,
+	ClientErrorV(
+		ToObject((wl_object *) Client->Display),
 		Code,
 		false,
-		Format,
+		CString(Format),
 		Args
 	);
 	VA_End(Args);
-}
-
-void
-RequestError(
-	const object			  *Object,
-	const wl_interface_method *Method,
-	wl_client_error			   Code,
-	char					  *Format,
-	...
-)
-{
-	Stack_Push();
-	va_list Args;
-	VA_Start(Args, Format);
-	ConnectionErrorV(
-		ObjectConnection(Object),
-		Object,
-		Code,
-		true,
-		FStringL("in %s: %s\0", Method->Name, CString(Format)).Text,
-		Args
-	);
-	VA_End(Args);
-	Stack_Pop();
-}
-
-void
-RequestArgError(
-	const object			  *Object,
-	const wl_interface_method *Method,
-	usize					   ArgIndex,
-	wl_client_error			   Code,
-	char					  *Format,
-	...
-)
-{
-	Stack_Push();
-	va_list Args;
-	VA_Start(Args, Format);
-	ConnectionErrorV(
-		ObjectConnection(Object),
-		Object,
-		Code,
-		true,
-		FStringL(
-			"in %s, argument %zu: %s\0",
-			Method->Name,
-			ArgIndex + 1,
-			CString(Format)
-		)
-			.Text,
-		Args
-	);
-	VA_End(Args);
-	Stack_Pop();
 }
 
 client *
-CreateConnection(void)
+CreateClient(void)
 {
 	sys_fd Socket = ConnectToSocket();
 	if (Socket < 0) return nullptr;
 
 	usize HeapSize = 16 * 1024 * 1024;
 	void *Data	   = Platform_AllocateMemory(HeapSize);
-	if (!Data) return nullptr;
+	if (!Data) {
+		Sys_Close(Socket);
+		return nullptr;
+	}
 
 	// TODO: Auto-sizing heap
 	heap   *Heap	 = Heap_Init(Data, HeapSize);
@@ -383,7 +322,9 @@ CreateConnection(void)
 	Client->Queue = CreateQueue(Client);
 
 	Platform_CreateMutex(&Client->IdLock);
-	Client->Display = InitObjects(Client);
+	for (usize I = 0; I < ARRAY_COUNT(Client->ObjectRefChunks); I++)
+		AtomicStore(&Client->ObjectRefChunks[I], nullptr, ATOMIC_FENCE_NONE);
+	InitObjects(Client);
 
 	Platform_CreateMutex(&Client->InLock);
 	Client->InWordCount = 0;
@@ -400,7 +341,7 @@ CreateConnection(void)
 }
 
 void
-DestroyConnection(client *Client)
+DestroyClient(client *Client)
 {
 	Disconnect(Client);
 	CloseFiles(&Client->OutFiles);
@@ -433,7 +374,7 @@ DoFlush(client *Client, void *Data, s32 Timeout)
 
 		if (Result != 0) {
 			if (Disconnect(Client))
-				ConnectionError(
+				ClientError(
 					Client,
 					WL_CLIENT_ERROR_DISCONNECTED,
 					"lost client to the wayland server"
@@ -453,7 +394,7 @@ Flush(client *Client, s32 Timeout)
 	Platform_UnlockMutex(&Client->OutLock);
 
 	if (Result == -SYS_ETIMEDOUT)
-		ConnectionWarning(
+		ClientWarning(
 			Client,
 			WL_CLIENT_WARNING_WRITE_TIMEOUT,
 			"request buffer was not fully flushed"
@@ -467,7 +408,7 @@ FlushInternal(client *Client, void *Data)
 	s32 Result = DoFlush(Client, Data, 50);
 
 	if (Result == -SYS_ETIMEDOUT) {
-		ConnectionError(
+		ClientError(
 			Client,
 			WL_CLIENT_ERROR_WRITE_TIMEOUT,
 			"request buffer could not be flushed"

@@ -19,7 +19,9 @@
 #define MAX_REQUEST_FILES SYS_SCM_MAX_FD
 
 typedef struct request {
-	client *Client;
+	client		 *Client;
+	const object *Object;
+	u16			  Opcode;
 
 	bool IsInitialized;
 	bool IsDirect;
@@ -31,13 +33,6 @@ typedef struct request {
 	wl_uint *Words;
 	wl_file *Files;
 } request;
-
-bool WriteWord(request *Request, wl_uint Word);
-bool WriteWords(request *Request, usize Size, void *Data);
-bool WriteFile(request *Request, wl_file File);
-
-request BeginRequest(const object *Object, u16 Opcode);
-void	EndRequest(request *Request);
 
 void HandleRequest(const object *WlObject, u16 Opcode, ...);
 void HandleDestroy(object *WlObject, u16 Opcode, ...);
