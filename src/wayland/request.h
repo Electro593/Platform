@@ -38,3 +38,6 @@ bool WriteFile(request *Request, wl_file File);
 
 request BeginRequest(const object *Object, u16 Opcode);
 void	EndRequest(request *Request);
+
+void HandleRequest(const object *WlObject, u16 Opcode, ...);
+void HandleDestroy(object *WlObject, u16 Opcode, ...);

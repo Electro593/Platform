@@ -83,7 +83,8 @@ ConnectToSocketByName(string Name)
 	sys_errno Result =
 		Sys_Connect(Socket, (sys_sockaddr *) &Address, sizeof(Address));
 	if (Result == 0) return Socket;
-	if (Result == -SYS_EAGAIN && !PollSocketForWrite(Socket, 100)) return true;
+	if (Result == -SYS_EAGAIN && !PollSocketForWrite(Socket, 100))
+		return Socket;
 
 	Sys_Close(Socket);
 	return -SYS_EINVAL;
@@ -188,7 +189,7 @@ WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 
 				if (Result == Message.IOVectors[0].Length) {
 					*DataSize = 0;
-					return true;
+					return 0;
 				}
 
 				Assert(Result < Message.IOVectors[0].Length);

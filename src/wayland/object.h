@@ -81,6 +81,3 @@ object *CreateShimObject(const object *Object);
 object *AcquireObject(const client *Client, u32 Id);
 void	ReleaseObject(object *Object);
 void	DestroyObject(object *Object);
-
-void HandleRequest(const object *WlObject, u16 Opcode, ...);
-void HandleDestroy(object *WlObject, u16 Opcode, ...);

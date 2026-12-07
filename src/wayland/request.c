@@ -15,7 +15,10 @@
 #include <platform/linux/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
+#include <util/intrin.h>
 #include <util/memory.h>
+#include <util/scalar.h>
+#include <util/string.h>
 #include <wayland.h>
 
 static void
@@ -180,4 +183,253 @@ EndRequest(request *Request)
 	}
 
 	Platform_UnlockMutex(&Client->OutLock);
+}
+
+static void
+HandleRequestV(const object *Object, u16 Opcode, va_list Args)
+{
+	Assert(Object);
+	Assert(Object->Wl.Interface);
+	Assert(Object->Wl.Interface->Requests);
+	Assert(Opcode < Object->Wl.Interface->RequestCount);
+
+	const wl_interface_method *Method = &Object->Wl.Interface->Requests[Opcode];
+
+	client *Client	= ObjectConnection(Object);
+	request Request = BeginRequest(Object, Opcode);
+
+	for (usize I = 1, CI = 0, AI = 0; I < Method->Format.Length; I++, AI++) {
+		char C = Method->Format.Text[I];
+		bool Nullable =
+			I < Method->Format.Length - 1 && Method->Format.Text[I + 1] == '?';
+		switch (C) {
+			case 'i': WriteWord(&Request, VA_Next(Args, wl_int)); break;
+			case 'u': WriteWord(&Request, VA_Next(Args, wl_uint)); break;
+			case 'r': WriteWord(&Request, VA_Next(Args, wl_fixed)); break;
+
+			case 'f':
+				wl_file File = VA_Next(Args, wl_file);
+				if (!WriteFile(&Request, File))
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"file must be an open and valid file descriptor, not "
+						"%d",
+						File
+					);
+				break;
+
+			case 's':
+				if (Nullable) I++;
+				string String = VA_Next(Args, string);
+
+				if (!String.Text) {
+					if (!Nullable)
+						RequestArgError(
+							Object,
+							Method,
+							AI,
+							WL_CLIENT_ERROR_INVALID_ARGUMENT,
+							"string cannot be null"
+						);
+
+					if (String.Length)
+						RequestArgError(
+							Object,
+							Method,
+							AI,
+							WL_CLIENT_ERROR_INVALID_ARGUMENT,
+							"string is null with a non-zero length of %zu",
+							String.Length
+						);
+
+					WriteWord(&Request, 0);
+					break;
+				}
+
+				if (!String.Length) {
+					WriteWord(&Request, 1);
+					WriteWord(&Request, 0);
+					break;
+				}
+
+				usize NullByteIndex = String_FindCharFromLeft(String, 0);
+				if (NullByteIndex != USIZE_MAX)
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"string has an internal null byte at index %zu in %s",
+						NullByteIndex,
+						String
+					);
+
+				if (String.Encoding == STRING_ENCODING_ASCII
+					|| String.Encoding == STRING_ENCODING_UTF8)
+				{
+					WriteWord(&Request, String.Length + 1);
+					WriteWords(&Request, String.Length, String.Text);
+					if (String.Length % 4 == 0) WriteWord(&Request, 0);
+					break;
+				}
+
+				usize Length =
+					String_GetTranscodedLength(String, STRING_ENCODING_UTF8);
+				WriteWord(&Request, Length + 1);
+
+				wl_uint Buffer[2] = {};
+				usize	Offset	  = 0;
+				while (String.Length) {
+					u32	   C = String_NextCodepoint(&String);
+					string B = CLEString(
+						(c08 *) Buffer + Offset,
+						sizeof(Buffer) - Offset,
+						STRING_ENCODING_UTF8
+					);
+					Offset += String_WriteCodepoint(B, C);
+					Assert(Offset <= sizeof(Buffer));
+					if (Offset >= sizeof(Buffer[0])) {
+						WriteWord(&Request, Buffer[0]);
+						Buffer[0]  = Buffer[1];
+						Buffer[1]  = 0;
+						Offset	  -= sizeof(Buffer[0]);
+					}
+				}
+				WriteWord(&Request, Buffer[0]);
+				break;
+
+			case 'a':
+				wl_array Array = VA_Next(Args, wl_array);
+				WriteWord(&Request, Array.Size);
+				WriteWords(&Request, Array.Size, Array.Data);
+				break;
+
+			case 'n':
+				Assert(Method->Constructors);
+				const wl_interface *Interface = Method->Constructors[CI++];
+				u32					Version	  = 0;
+				if (!Interface) {
+					Interface = VA_Next(Args, const wl_interface *);
+					if (!Interface) {
+						RequestArgError(
+							Object,
+							Method,
+							AI,
+							WL_CLIENT_ERROR_INVALID_ARGUMENT,
+							"interface cannot be null"
+						);
+					} else {
+						WriteWord(&Request, Interface->Name.Length + 1);
+						WriteWords(
+							&Request,
+							Interface->Name.Length,
+							Interface->Name.Text
+						);
+						if (Interface->Name.Length % 4 == 0)
+							WriteWord(&Request, 0);
+					}
+					Version = VA_Next(Args, wl_uint);
+					WriteWord(&Request, Version);
+				}
+				wl_object **New = VA_Next(Args, wl_object **);
+				if (!New) {
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"constructed object out-param cannot be null"
+					);
+				} else if (Interface) {
+					object *NewObject =
+						CreateChildObject(Object, Interface, Version, 0);
+					*New = &NewObject->Wl;
+					WriteWord(&Request, NewObject->Wl.Id);
+				} else {
+					*New = nullptr;
+				}
+				break;
+
+			case 'o':
+				if (Nullable) I++;
+				const wl_object *WlObject = VA_Next(Args, const wl_object *);
+				if (!Nullable && !WlObject)
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"object cannot be null"
+					);
+				if (WlObject && ObjectConnection(ToObject(WlObject)) != Client)
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+						"object cannot belong to another display"
+					);
+				WriteWord(&Request, WlObject ? WlObject->Id : 0);
+				break;
+
+			case 'd':
+				if (Nullable) I++;
+				wl_object *Destroyed = VA_Next(Args, wl_object *);
+				if (!Nullable && !Destroyed)
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"destructed object cannot be null"
+					);
+				if (Destroyed
+					&& ObjectConnection(ToObject(Destroyed)) != Client)
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+						"destructed object cannot belong to another display"
+					);
+				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
+				if (Destroyed) DestroyObject(ToObjectMut(Destroyed)->Base);
+				break;
+
+			default: Assert(false);
+		}
+	}
+
+	if (Request.IsTooLarge)
+		RequestError(
+			Object,
+			Method,
+			WL_CLIENT_ERROR_REQUEST_TOO_LARGE,
+			"requests cannot be larger than %#x bytes",
+			MAX_REQUEST_SIZE
+		);
+
+	EndRequest(&Request);
+}
+
+void
+HandleRequest(const object *Object, u16 Opcode, ...)
+{
+	va_list List;
+	VA_Start(List, Opcode);
+	HandleRequestV(Object, Opcode, List);
+	VA_End(List);
+}
+
+void
+HandleDestroy(object *Object, u16 Opcode, ...)
+{
+	va_list List;
+	VA_Start(List, Opcode);
+	HandleRequestV(Object, Opcode, List);
+	DestroyObject(Object->Base);
+	VA_End(List);
 }
