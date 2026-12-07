@@ -17,8 +17,6 @@
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
-#include <util/scalar.h>
-#include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
 

@@ -26,11 +26,10 @@ DestroyRequest(request *Request)
 {
 	Assert(Request);
 	if (!Request->IsInitialized) return;
+	Request->IsInitialized = false;
 
 	if (Request->IsDirect) Heap_FreeA(Request->Words);
 	for (usize I = 0; I < Request->FileCount; I++) Sys_Close(Request->Files[I]);
-
-	Mem_Set(Request, 0, sizeof(request));
 }
 
 static bool
@@ -54,7 +53,7 @@ MaybeCompact(request *Request, usize WithCount)
 		if (!FlushInternal(Client, Client->OutData)) return false;
 
 		if (OldFilesSize != Files->Length) {
-			Assert(!Files->Length);
+			Assert(Files->Length == sizeof(sys_cmsghdr));
 			Mem_Cpy(
 				Files->Data,
 				Request->Files,
@@ -77,7 +76,7 @@ MaybeCompact(request *Request, usize WithCount)
 		}
 	}
 
-	if (RequestWordsEnd <= ConnectionWordsEnd) {
+	if (RequestWordsEnd > ConnectionWordsEnd) {
 		Request->IsDirect = true;
 		wl_uint *OldWords = Request->Words;
 		Request->Words	  = Heap_AllocateA(Client->Heap, MAX_REQUEST_SIZE);
@@ -113,7 +112,7 @@ WriteWords(request *Request, usize Size, void *Data)
 		return false;
 	}
 
-	Request->Words[Count - 1] = 0;
+	Request->Words[Request->WordCount + Count - 1] = 0;
 	Mem_Cpy(&Request->Words[Request->WordCount], Data, Size);
 	Request->WordCount += Count;
 	return true;
@@ -149,12 +148,14 @@ BeginRequest(const object *Object, u16 Opcode)
 
 	Platform_LockMutex(&Client->OutLock);
 	request Request = {};
+	Request.Client	= Client;
 
 	if (IsConnected(Client)) {
 		Request.IsInitialized = true;
 		Request.Words = (wl_uint *) (Client->OutData + Client->OutDataSize);
-		Request.Files =
-			(wl_file *) ((sys_cmsghdr *) Client->OutFilesData)->Data;
+
+		sys_cmsghdr *Files = (sys_cmsghdr *) Client->OutFilesData;
+		Request.Files	   = (wl_file *) (Client->OutFilesData + Files->Length);
 	}
 
 	WriteWord(&Request, Object->Wl.Id);
@@ -173,13 +174,20 @@ EndRequest(request *Request)
 		Request->Words[1] |= (Request->WordCount * sizeof(wl_uint)) << 16;
 
 		sys_cmsghdr *Files = (sys_cmsghdr *) Client->OutFilesData;
-		Assert(Client->OutData + Client->OutDataSize == (u08 *) Request->Words);
+		Assert(
+			Request->IsDirect
+			|| Client->OutData + Client->OutDataSize == (u08 *) Request->Words
+		);
 		Assert(Client->OutFilesData + Files->Length == (u08 *) Request->Files);
 		Client->OutDataSize += Request->WordCount * sizeof(wl_uint);
 		Files->Length		+= Request->FileCount * sizeof(wl_file);
 
-		if (Request->IsDirect) FlushInternal(Client, Request->Words);
-		DestroyRequest(Request);
+		if (Request->IsDirect) {
+			FlushInternal(Client, Request->Words);
+			Heap_FreeA(Request->Words);
+		}
+
+		Request->IsInitialized = false;
 	}
 
 	Platform_UnlockMutex(&Client->OutLock);

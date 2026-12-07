@@ -41,7 +41,6 @@ typedef struct client {
 	wl_file		 InFiles[SYS_SCM_MAX_FD];
 	void		*DirectIn;
 
-	// TODO: I could simplify this by having a linked list of committed messages
 	mutex_handle OutLock;
 	u16			 OutDataSize;
 	u08			 OutData[4096];

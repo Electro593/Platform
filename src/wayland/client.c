@@ -133,7 +133,7 @@ CloseFiles(sys_cmsghdr *Files)
 	for (usize I = 0; I < Size / sizeof(sys_fd); I++) Sys_Close(Fds[I]);
 }
 
-static sys_fd
+static sys_errno
 WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 {
 	Assert(Data);
@@ -160,6 +160,8 @@ WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 		return 0;
 	}
 
+	sys_errno Errno = -SYS_ECONNRESET;
+
 	while (true) {
 		ssize Result =
 			Sys_SendMsg(Socket, &Message, SYS_MSG_DONTWAIT | SYS_MSG_NOSIGNAL);
@@ -167,17 +169,17 @@ WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 		switch (Result) {
 			case -SYS_EINTR		: break;
 
-			case -SYS_EAGAIN	: return -SYS_EAGAIN;
+			case -SYS_EAGAIN	: Errno = -SYS_EAGAIN; goto shift;
 
 			case -SYS_EIO		:
 			case -SYS_EBADF		:
 			case -SYS_EPIPE		:
-			case -SYS_ECONNRESET: return -SYS_ECONNRESET;
+			case -SYS_ECONNRESET: goto shift;
 
 			default:
 				if (Result <= 0) {
 					Assert(false);
-					return -SYS_ECONNRESET;
+					goto shift;
 				}
 
 				if (FilesSize) {
@@ -196,9 +198,14 @@ WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 				Message.IOVectors[0].Length -= Result;
 				Message.IOVectors[0].Base =
 					(u08 *) Message.IOVectors[0].Base + Result;
-				*DataSize = Message.IOVectors[0].Length;
 		}
 	}
+
+shift:
+	ssize BytesWritten = *DataSize - Message.IOVectors[0].Length;
+	Mem_Cpy(Data, Data + BytesWritten, Message.IOVectors[0].Length);
+	*DataSize = Message.IOVectors[0].Length;
+	return Errno;
 }
 
 bool
