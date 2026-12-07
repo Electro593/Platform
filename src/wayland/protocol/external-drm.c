@@ -11,4 +11,4 @@
 
 #include <wayland/external-drm.h>
 
-WLI_DEFINE_SOURCE(WL_DRM)
+WL_DEFINE_SOURCE(WL_DRM)

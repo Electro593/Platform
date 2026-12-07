@@ -101,7 +101,7 @@ typedef u32	 c32;
 
 #define ARRAY_COUNT(Array) (sizeof(Array) / sizeof((Array)[0]))
 
-#define _FOREACH(Name, Count, ...) MAC_CONCAT(_FOREACH_, MAC_ARGCOUNT(MAC_SKIP(Count, _, _, __VA_ARGS__)) (Name, __VA_ARGS__))
+#define _FOREACH(Name, Count, ...) MAC_CAT2(_FOREACH_, MAC_LEN(MAC_SKIP(Count, _, _, __VA_ARGS__)) (Name, __VA_ARGS__))
 #define _FOREACH_(Name, ...) MAC_EVAL(MAC_EVAL(Name) (__VA_ARGS__))
 #define _FOREACH_0(Name, ...) _FOREACH_(Name, __VA_ARGS__, It, Index)
 #define _FOREACH_1(Name, ...) _FOREACH_(Name, __VA_ARGS__, Index)
@@ -119,7 +119,7 @@ typedef u32	 c32;
 
 #include <macro.h>
 
-#define Error(Message) do {                                                   \
+#define ERROR(Message) do {                                                   \
 	Platform_Assert(__FILE__, __LINE__, "", Message);                         \
 	STOP;                                                                     \
 } while(0)

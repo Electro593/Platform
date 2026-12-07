@@ -128,7 +128,7 @@ Load(platform_state *Platform, platform_module *Module)
 #define TEST(FunctionName, TestName, TestCode)         \
 	static void Test_##FunctionName##_##TestName(void) \
 	{                                                  \
-		MAC_UNPACKAGE(TestCode)                        \
+		MAC_ALL TestCode                        \
 	}
 BIGINT_TESTS
 STRING_TESTS

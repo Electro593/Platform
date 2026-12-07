@@ -9,13 +9,14 @@
 
 #include "request.h"
 
+#include "connection.h"
+#include "object.h"
+
 #include <platform/linux/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <wayland.h>
-#include <wayland/connection.h>
-#include <wayland/object.h>
 
 static void
 DestroyRequest(request *Request)
@@ -146,7 +147,7 @@ request
 BeginRequest(const object *Object, u16 Opcode)
 {
 	Assert(Object);
-	connection *Connection = GetObjectConnection(Object);
+	connection *Connection = ObjectConnection(Object);
 
 	Platform_LockMutex(&Connection->RequestLock);
 	request Request = {};

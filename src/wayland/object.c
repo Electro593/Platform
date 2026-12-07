@@ -20,6 +20,7 @@
 #include <util/scalar.h>
 #include <util/string.h>
 #include <wayland.h>
+#include <wayland/core.h>
 
 #define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
 #define OFFSET_SHIFT  (REFCOUNT_BITS + 2 - ALLOC_ALIGN_EXP)
@@ -33,35 +34,42 @@ typedef struct unpacked_ref {
 } unpacked_ref;
 
 const object *
-WlObjectToObject(const wl_object *WlObject)
+ToObject(const wl_object *WlObject)
 {
 	Assert(WlObject);
 	return (const object *) ((u08 *) WlObject - OFFSET_OF(const object, Wl));
 }
 
 object *
-WlObjectToObjectMut(wl_object *WlObject)
+ToObjectMut(wl_object *WlObject)
 {
 	Assert(WlObject);
 	return (object *) ((u08 *) WlObject - OFFSET_OF(object, Wl));
 }
 
 connection *
-GetObjectConnection(const object *Object)
+ObjectConnection(const object *Object)
 {
 	Assert(Object);
 	display_object *DisplayObject =
-		(display_object *) WlObjectToObject((wl_object *) Object->Wl.Display);
+		(display_object *) ToObject((wl_object *) Object->Wl.Display);
 	return DisplayObject->Connection;
 }
 
+wl_display *
+GetConnectionDisplay(connection *Connection)
+{
+	Assert(Connection);
+	return (wl_display *) &Connection->Display->Object.Wl;
+}
+
 void
-LinkEventQueue(object *Object, wl_event_queue *WlEventQueue)
+LinkEventQueue(object *Object, queue *Queue)
 {
 	Assert(Object);
-	if (!WlEventQueue) WlEventQueue = GetObjectConnection(Object)->EventQueue;
-	AcquireEventQueue(WlEventQueue);
-	ReleaseEventQueue(AtomicExchange(&Object->Wl.EventQueue, WlEventQueue));
+	if (!Queue) Queue = ObjectConnection(Object)->Queue;
+	AcquireQueue(Queue);
+	ReleaseQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl));
 }
 
 static usize
@@ -144,8 +152,8 @@ GetUnpackedObject(const connection *Connection, unpacked_ref Unpacked)
 	return (object *) ((u08 *) Connection->Heap + Unpacked.Offset);
 }
 
-void
-InitObjectIds(connection *Connection)
+display_object *
+InitObjects(connection *Connection)
 {
 	Assert(Connection);
 	Platform_LockMutex(&Connection->IdLock);
@@ -161,6 +169,14 @@ InitObjectIds(connection *Connection)
 	};
 
 	Platform_UnlockMutex(&Connection->IdLock);
+
+	return (display_object *) CreateObject(
+		Connection,
+		MIN_CLIENT_OBJECT_ID,
+		0,
+		WlDisplayInterface,
+		&Connection->Queue->Wl
+	);
 }
 
 u32
@@ -173,7 +189,8 @@ AllocateObjectId(connection *Connection)
 		Platform_UnlockMutex(&Connection->IdLock);
 		ConnectionError(
 			Connection,
-			"has too many client objects (max %u)",
+			WL_CLIENT_ERROR_TOO_MANY_OBJECTS,
+			"already allocated all %u client ids",
 			MIN_SERVER_OBJECT_ID - MIN_CLIENT_OBJECT_ID
 		);
 		return 0;
@@ -296,43 +313,46 @@ InitializeObject(
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
-	wl_event_queue	   *EventQueue,
+	wl_queue		   *WlQueue,
 	void (* const atomic * const Events)(void),
 	object *ShimBase
 )
 {
-	AcquireEventQueue(EventQueue);
+	AcquireQueue(ToQueue(WlQueue));
 
 	bool IsDisplay = Id == 1 && !ShimBase;
 
-	usize	ObjectSize = IsDisplay ? sizeof(display_object) : sizeof(object);
-	object *Object	   = Heap_AllocateA(Connection->Heap, ObjectSize);
+	usize BuiltinsSize = Interface->BuiltinCount * sizeof(Interface->VTable[0]);
+	usize ObjectSize =
+		(IsDisplay ? sizeof(display_object) : sizeof(object)) + BuiltinsSize;
+	object *Object = Heap_AllocateA(Connection->Heap, ObjectSize);
 
 	if (!Version) Version = 1;
-	wl_display *Display =
-		IsDisplay ? (wl_display *) Object : Connection->Display;
-	object *Base = ShimBase ? ShimBase : Object;
+
+	display_object *DisplayObject =
+		IsDisplay ? (display_object *) Object : Connection->Display;
+	wl_display *Display = (wl_display *) &DisplayObject->Object.Wl;
+	object	   *Base	= ShimBase ? ShimBase : Object;
 
 	object ObjectDefn = {
+		Base,
 		{
 			Id,
 			Version,
 			Interface,
 			Display,
-			EventQueue,
+			WlQueue,
 			nullptr,
-			Interface->VTable.CreateShim,
-			Interface->VTable.LinkEventQueue,
-			Interface->VTable.DestroyClient,
-			Interface->VTable.Requests,
+			Interface->VTable + Interface->BuiltinCount,
 			Events,
-		},
-		Base
+		}
 	};
 
 	if (IsDisplay)
-		Mem_Cpy(Object, &(display_object){ObjectDefn, Connection}, ObjectSize);
+		Mem_Cpy(Object, &(display_object){Connection, ObjectDefn}, ObjectSize);
 	else Mem_Cpy(Object, &ObjectDefn, ObjectSize);
+
+	Mem_Cpy(Object->Wl.Builtins, Interface->VTable, BuiltinsSize);
 
 	return Object;
 }
@@ -341,9 +361,8 @@ static void
 DestroyRawObject(object *Object)
 {
 	Assert(Object);
-	wl_event_queue *EventQueue =
-		AtomicExchange(&Object->Wl.EventQueue, nullptr);
-	if (EventQueue) ReleaseEventQueue(EventQueue);
+	wl_queue *WlQueue = AtomicExchange(&Object->Wl.Queue, nullptr);
+	if (WlQueue) ReleaseQueue(ToQueue(WlQueue));
 	if (Object->Wl.Events) Heap_FreeA((void *) Object->Wl.Events);
 	Heap_FreeA(Object);
 }
@@ -354,7 +373,7 @@ CreateObject(
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
-	wl_event_queue	   *EventQueue
+	wl_queue		   *WlQueue
 )
 {
 	Assert(Interface);
@@ -373,7 +392,7 @@ CreateObject(
 		Id,
 		Version,
 		Interface,
-		EventQueue,
+		WlQueue,
 		Events,
 		nullptr
 	);
@@ -383,11 +402,17 @@ CreateObject(
 	if (Interface->MaxVersion && Version > Interface->MaxVersion)
 		ObjectError(
 			Object,
-			"has a maximum version of v%u",
+			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
+			"maximum version is v%u",
 			Interface->MaxVersion
 		);
 
-	if (Interface->Deprecated) ObjectError(Object, "is deprecated");
+	if (Interface->Deprecated)
+		ObjectWarning(
+			Object,
+			WL_CLIENT_WARNING_OBJECT_DEPRECATED,
+			"avoid creating deprecated objects"
+		);
 
 	return Object;
 }
@@ -401,22 +426,22 @@ CreateChildObject(
 )
 {
 	Assert(Parent);
-	connection	   *Connection = GetObjectConnection(Parent);
-	wl_event_queue *EventQueue = AtomicLoad(&Parent->Wl.EventQueue);
+	connection *Connection = ObjectConnection(Parent);
+	wl_queue   *WlQueue	   = AtomicLoad(&Parent->Wl.Queue);
 
 	if (!Id) Id = AllocateObjectId(Connection);
 	if (!Version) Version = Parent->Wl.Version;
 
-	return CreateObject(Connection, Id, Version, Interface, EventQueue);
+	return CreateObject(Connection, Id, Version, Interface, WlQueue);
 }
 
 object *
-CreateShimObject(object *Object)
+CreateShimObject(const object *Object)
 {
 	Assert(Object);
-	connection *Connection = GetObjectConnection(Object);
+	connection *Connection = ObjectConnection(Object);
 
-	wl_event_queue *EventQueue = AtomicLoad(&Object->Wl.EventQueue);
+	wl_queue *WlQueue = AtomicLoad(&Object->Wl.Queue);
 
 	AcquireObject(Connection, Object->Wl.Id);
 
@@ -425,7 +450,7 @@ CreateShimObject(object *Object)
 		Object->Wl.Id,
 		Object->Wl.Version,
 		Object->Wl.Interface,
-		EventQueue,
+		WlQueue,
 		nullptr,
 		Object->Base
 	);
@@ -451,7 +476,9 @@ AcquireObject(const connection *Connection, u32 Id)
 		if (Unpacked.RefCount == MASK(REFCOUNT_BITS)) {
 			ObjectError(
 				GetUnpackedObject(Connection, Unpacked),
-				"has too many references (max %zu)",
+				WL_CLIENT_ERROR_TOO_MANY_OBJECT_REFS,
+				"objects cannot have more than %zu concurrent shims and event "
+				"references",
 				MASK(REFCOUNT_BITS)
 			);
 			return nullptr;
@@ -472,7 +499,7 @@ void
 ReleaseObject(object *Object)
 {
 	Assert(Object);
-	connection *Connection = GetObjectConnection(Object);
+	connection *Connection = ObjectConnection(Object);
 
 	usize Id		  = Object->Wl.Id;
 	usize ChunkId	  = ObjectRefChunkId(Id);
@@ -517,7 +544,7 @@ void
 DestroyObject(object *Object)
 {
 	Assert(Object);
-	connection *Connection = GetObjectConnection(Object);
+	connection *Connection = ObjectConnection(Object);
 
 	if (Object->Base != Object) {
 		ReleaseObject(Object->Base);
@@ -542,7 +569,7 @@ DestroyObject(object *Object)
 
 		object_ref Packed = PackRef(Unpacked);
 		if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, Packed)) {
-			ReleaseEventQueue(AtomicExchange(&Object->Wl.EventQueue, nullptr));
+			ReleaseQueue(AtomicExchange(&Object->Wl.Queue, nullptr));
 			ReleaseObject(Object);
 			return;
 		}
@@ -580,7 +607,9 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Object,
 						Method,
 						AI,
-						"has an invalid value %d",
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"has value %d, which is not an open and valid file "
+						"descriptor",
 						File
 					);
 				break;
@@ -591,14 +620,21 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 				if (!String.Text) {
 					if (!Nullable)
-						RequestArgError(Object, Method, AI, "cannot be null");
+						RequestArgError(
+							Object,
+							Method,
+							AI,
+							WL_CLIENT_ERROR_INVALID_ARGUMENT,
+							"cannot be null"
+						);
 
 					if (String.Length)
 						RequestArgError(
 							Object,
 							Method,
 							AI,
-							"is null with a length of %zu",
+							WL_CLIENT_ERROR_INVALID_ARGUMENT,
+							"is null with a non-zero length of %zu",
 							String.Length
 						);
 
@@ -618,6 +654,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Object,
 						Method,
 						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"has an internal null byte at index %zu in %s",
 						NullByteIndex,
 						String
@@ -669,7 +706,13 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				if (!Interface) {
 					Interface = VA_Next(Args, const wl_interface *);
 					if (!Interface) {
-						RequestArgError(Object, Method, AI, "cannot be null");
+						RequestArgError(
+							Object,
+							Method,
+							AI,
+							WL_CLIENT_ERROR_INVALID_ARGUMENT,
+							"cannot be null"
+						);
 					} else {
 						WriteWord(&Request, Interface->Name.Length + 1);
 						WriteWords(
@@ -685,7 +728,13 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				}
 				wl_object **New = VA_Next(Args, wl_object **);
 				if (!New) {
-					RequestArgError(Object, Method, AI, "cannot be null");
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"cannot be null"
+					);
 				} else if (Interface) {
 					object *NewObject =
 						CreateChildObject(Object, Interface, Version, 0);
@@ -701,7 +750,13 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				if (Nullable) I++;
 				const wl_object *WlObject = VA_Next(Args, const wl_object *);
 				if (!Nullable && !WlObject)
-					RequestArgError(Object, Method, AI, "cannot be null");
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"cannot be null"
+					);
 				WriteWord(&Request, WlObject ? WlObject->Id : 0);
 				break;
 
@@ -709,24 +764,29 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				if (Nullable) I++;
 				wl_object *Destroyed = VA_Next(Args, wl_object *);
 				if (!Nullable && !Destroyed)
-					RequestArgError(Object, Method, AI, "cannot be null");
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"cannot be null"
+					);
 				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
-				if (Destroyed)
-					DestroyObject(WlObjectToObjectMut(Destroyed)->Base);
+				if (Destroyed) DestroyObject(ToObjectMut(Destroyed)->Base);
 				break;
 
 			default: Assert(false);
 		}
-
-		if (Request.IsTooLarge)
-			RequestArgError(
-				Object,
-				Method,
-				AI,
-				"made the request too large (max %#x bytes)",
-				MAX_REQUEST_SIZE
-			);
 	}
+
+	if (Request.IsTooLarge)
+		RequestError(
+			Object,
+			Method,
+			WL_CLIENT_ERROR_REQUEST_TOO_LARGE,
+			"requests cannot be larger than %#x bytes",
+			MAX_REQUEST_SIZE
+		);
 
 	EndRequest(&Request);
 }

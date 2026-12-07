@@ -17,37 +17,51 @@
 #include <util/scalar.h>
 #include <wayland.h>
 
-wl_event_queue *
+queue *
+ToQueue(wl_queue *WlQueue)
+{
+	Assert(WlQueue);
+	return (queue *) ((u08 *) WlQueue - OFFSET_OF(queue, Wl));
+}
+
+static void
+WlQueueDestroy(wl_queue *This)
+{
+	if (This) DestroyQueue(ToQueue(This));
+}
+
+queue *
 CreateEventQueue(connection *Connection)
 {
 	Assert(Connection);
-	wl_event_queue *WlEventQueue =
-		Heap_AllocateA(Connection->Heap, sizeof(wl_event_queue));
-	*WlEventQueue = (wl_event_queue){Connection, 1};
-	return WlEventQueue;
+	queue  QueueDefn = {{WlQueueDestroy}, Connection, 1};
+	queue *Queue	 = Heap_AllocateA(Connection->Heap, sizeof(QueueDefn));
+	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
+	return Queue;
 }
 
 void
-AcquireEventQueue(wl_event_queue *WlEventQueue)
+AcquireQueue(queue *Queue)
 {
-	Assert(WlEventQueue);
+	Assert(Queue);
 
-	u32 RefCount = AtomicLoad(&WlEventQueue->RefCount, ATOMIC_FENCE_NONE);
+	u32 RefCount = AtomicLoad(&Queue->RefCount, ATOMIC_FENCE_NONE);
 	while (true) {
 		Assert(RefCount);
 
 		if (RefCount == U32_MAX) {
 			ConnectionError(
-				WlEventQueue->Connection,
-				"Cannot acquire event queue: too many concurrent references "
-				"(max %u).",
+				Queue->Connection,
+				WL_CLIENT_ERROR_TOO_MANY_QUEUE_LIKS,
+				"the queue at %p cannot have more than %u linked objects",
+				Queue,
 				U32_MAX
 			);
 			return;
 		}
 
 		bool Success = AtomicCompareExchange(
-			&WlEventQueue->RefCount,
+			&Queue->RefCount,
 			&RefCount,
 			RefCount + 1,
 			ATOMIC_FENCE_NONE
@@ -57,36 +71,37 @@ AcquireEventQueue(wl_event_queue *WlEventQueue)
 }
 
 void
-ReleaseEventQueue(wl_event_queue *WlEventQueue)
+ReleaseQueue(queue *Queue)
 {
-	Assert(WlEventQueue);
+	Assert(Queue);
 
-	u32 RefCount =
-		AtomicSubFetch(&WlEventQueue->RefCount, 1, ATOMIC_FENCE_STORE);
+	u32 RefCount = AtomicSubFetch(&Queue->RefCount, 1, ATOMIC_FENCE_STORE);
 	Assert(RefCount);
 }
 
 void
-DestroyEventQueue(wl_event_queue *WlEventQueue)
+DestroyQueue(queue *Queue)
 {
-	Assert(WlEventQueue);
+	Assert(Queue);
 
 	u32	 RefCount = 1;
 	bool Success  = AtomicCompareExchangeStrong(
-		&WlEventQueue->RefCount,
+		&Queue->RefCount,
 		&RefCount,
 		0,
 		ATOMIC_FENCE_LOAD
 	);
 
 	if (Success) {
-		Heap_FreeA(WlEventQueue);
+		Heap_FreeA(Queue);
 		return;
 	}
 
 	ConnectionError(
-		WlEventQueue->Connection,
-		"Cannot destroy event queue: %u objects still reference it.",
+		Queue->Connection,
+		WL_CLIENT_ERROR_DESTROYED_ACTIVE_QUEUE,
+		"attempted to destroy the queue at %p while %u objects are still "
+		"linked to it",
 		RefCount - 1
 	);
 }

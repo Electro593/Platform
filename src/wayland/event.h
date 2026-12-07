@@ -9,24 +9,28 @@
 
 #pragma once
 
-#include "connection.h"
-
 #include <shared.h>
 #include <wayland.h>
 
-typedef struct wl_event_queue {
-	connection *Connection;
+typedef struct connection connection;
+
+typedef struct queue {
+	wl_queue Wl;
+
+	connection * const Connection;
 
 	atomic u32 RefCount;
-} wl_event_queue;
+} queue;
 
-wl_event_queue *CreateEventQueue(connection *Connection);
+queue *ToQueue(wl_queue *WlQueue);
 
-/// \warning Must not be called after \p EventQueue is destroyed.
-void AcquireEventQueue(wl_event_queue *EventQueue);
+queue *CreateQueue(connection *Connection);
 
-/// \warning Must not be called after \p EventQueue is destroyed.
-void ReleaseEventQueue(wl_event_queue *EventQueue);
+/// \warning Must not be called after \p Queue is destroyed.
+void AcquireQueue(queue *Queue);
 
-/// \warning Must not be called after \p EventQueue is destroyed.
-void DestroyEventQueue(wl_event_queue *EventQueue);
+/// \warning Must not be called after \p Queue is destroyed.
+void ReleaseQueue(queue *Queue);
+
+/// \warning Must not be called after \p Queue is destroyed.
+void DestroyQueue(queue *Queue);

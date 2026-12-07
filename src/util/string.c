@@ -295,21 +295,21 @@ typedef struct fstring_format_list {
 /// @param[in] LITERAL The string literal to use. It must be a literal without
 /// any width or encoding modifiers.
 /// @return The newly constructed string.
-#define CStringL_UTF8(LITERAL) CLEString(MAC_CONCAT(u8, LITERAL), sizeof(MAC_CONCAT(u8, LITERAL)) - 1, STRING_ENCODING_UTF8)
+#define CStringL_UTF8(LITERAL) CLEString(MAC_CAT2(u8, LITERAL), sizeof(MAC_CAT2(u8, LITERAL)) - 1, STRING_ENCODING_UTF8)
 
 /// @brief Constructs a Unicode UTF-16 string from a literal C string. Note that
 /// this does not include the null terminator.
 /// @param[in] LITERAL The string literal to use. It must be a literal without
 /// any width or encoding modifiers.
 /// @return The newly constructed string.
-#define CStringL_UTF16(LITERAL) CLEString(MAC_CONCAT(u, LITERAL), sizeof(MAC_CONCAT(u, LITERAL)) - 2, STRING_ENCODING_UTF16)
+#define CStringL_UTF16(LITERAL) CLEString(MAC_CAT2(u, LITERAL), sizeof(MAC_CAT2(u, LITERAL)) - 2, STRING_ENCODING_UTF16)
 
 /// @brief Constructs a Unicode UTF-32 string from a literal C string. Note that
 /// this does not include the null terminator.
 /// @param[in] LITERAL The string literal to use. It must be a literal without
 /// any width or encoding modifiers.
 /// @return The newly constructed string.
-#define CStringL_UTF32(LITERAL) CLEString(MAC_CONCAT(U, LITERAL), sizeof(MAC_CONCAT(U, LITERAL)) - 4, STRING_ENCODING_UTF32)
+#define CStringL_UTF32(LITERAL) CLEString(MAC_CAT2(U, LITERAL), sizeof(MAC_CAT2(U, LITERAL)) - 4, STRING_ENCODING_UTF32)
 
 /// @brief Constructs an ASCII string from a literal C string. Preferable over
 /// `CString` since it can determine the string's size via `sizeof`. Includes

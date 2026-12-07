@@ -167,9 +167,10 @@ StatementAttributeLikeMacros:
   - internal
   - external
 StatementMacros:
-  - E
-  - Q
-  - T
+  - Def
+  - Btn
+  - Req
+  - Evt
 TabWidth: 4
 TypeNames: []
 TypenameMacros:

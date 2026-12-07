@@ -9,6 +9,8 @@
 
 #include "connection.h"
 
+#include "object.h"
+
 #include <platform/linux/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
@@ -17,8 +19,6 @@
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
-#include <wayland/event.h>
-#include <wayland/object.h>
 
 #define OUT_WORD_CAPACITY 1024
 #define OUT_FILE_CAPACITY (SYS_SCM_MAX_FD * sizeof(wl_file))
@@ -214,6 +214,125 @@ Disconnect(connection *Connection)
 	return true;
 }
 
+static void
+ConnectionErrorV(
+	connection	 *Connection,
+	const object *Object,
+	u32			  Code,
+	bool		  IsError,
+	char		 *Format,
+	va_list		  Args
+)
+{
+	Assert(Connection);
+	Assert(Format);
+
+	if (IsError) Disconnect(Connection);
+
+	wl_display *Display = ConnectionDisplay(Connection);
+	if (!Display->Events->Error) return;
+
+	Display->Events->Error(
+		Display,
+		Object ? &Object->Wl : (const wl_object *) Display,
+		Code,
+		FVString(CString(Format), Args)
+	);
+}
+
+void
+ConnectionError(connection *Connection, wl_client_error Code, char *Format, ...)
+{
+	va_list Args;
+	VA_Start(Args, Format);
+	ConnectionErrorV(Connection, nullptr, Code, false, Format, Args);
+	VA_End(Args);
+}
+
+void
+ObjectError(const object *Object, wl_client_error Code, char *Format, ...)
+{
+	va_list Args;
+	VA_Start(Args, Format);
+	ConnectionErrorV(
+		ObjectConnection(Object),
+		Object,
+		Code,
+		false,
+		Format,
+		Args
+	);
+	VA_End(Args);
+}
+
+void
+ObjectWarning(const object *Object, wl_client_warning Code, char *Format, ...)
+{
+	va_list Args;
+	VA_Start(Args, Format);
+	ConnectionErrorV(
+		ObjectConnection(Object),
+		Object,
+		Code,
+		false,
+		Format,
+		Args
+	);
+	VA_End(Args);
+}
+
+void
+RequestError(
+	const object			  *Object,
+	const wl_interface_method *Method,
+	wl_client_error			   Code,
+	char					  *Format,
+	...
+)
+{
+	va_list Args;
+	VA_Start(Args, Format);
+	ConnectionErrorV(
+		ObjectConnection(Object),
+		Object,
+		Code,
+		true,
+		FStringL("in %s: %s\0", Method->Name, CString(Format)).Text,
+		Args
+	);
+	VA_End(Args);
+}
+
+void
+RequestArgError(
+	const object			  *Object,
+	const wl_interface_method *Method,
+	usize					   ArgIndex,
+	wl_client_error			   Code,
+	char					  *Format,
+	...
+)
+{
+	va_list Args;
+	VA_Start(Args, Format);
+	// TODO: Arg name + type string
+	ConnectionErrorV(
+		ObjectConnection(Object),
+		Object,
+		Code,
+		true,
+		FStringL(
+			"in %s, argument %zu: %s\0",
+			Method->Name,
+			ArgIndex + 1,
+			CString(Format)
+		)
+			.Text,
+		Args
+	);
+	VA_End(Args);
+}
+
 connection *
 CreateConnection(void)
 {
@@ -232,17 +351,10 @@ CreateConnection(void)
 
 	AtomicStore(&Connection->Socket, Socket);
 
+	Connection->Queue = CreateQueue(Connection);
+
 	Platform_CreateMutex(&Connection->IdLock);
-	InitObjectIds(Connection);
-	Connection->EventQueue = CreateEventQueue(Connection);
-	object *DisplayObject  = CreateObject(
-		Connection,
-		MIN_CLIENT_OBJECT_ID,
-		0,
-		WlDisplayInterface,
-		Connection->EventQueue
-	);
-	Connection->Display = (wl_display *) &DisplayObject->Wl;
+	Connection->Display = InitObjects(Connection);
 
 	Platform_CreateMutex(&Connection->OutLock);
 	Platform_CreateMutex(&Connection->RequestLock);
@@ -286,7 +398,11 @@ FlushInternal(connection *Connection, void *Data)
 			Result = PollSocketForWrite(AtomicLoad(&Connection->Socket), 5, 50);
 
 		if (Result == -SYS_ETIMEDOUT) {
-			ConnectionError(Connection, "request buffer could not be flushed");
+			ConnectionError(
+				Connection,
+				WL_CLIENT_ERROR_STALLED_OUT,
+				"request buffer could not be flushed"
+			);
 			return false;
 		}
 
@@ -294,7 +410,8 @@ FlushInternal(connection *Connection, void *Data)
 			if (Disconnect(Connection))
 				ConnectionError(
 					Connection,
-					"unexpectedly lost connection to the wayland server"
+					WL_CLIENT_ERROR_DISCONNECTED,
+					"lost connection to the wayland server"
 				);
 			return false;
 		}

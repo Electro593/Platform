@@ -9,8 +9,12 @@
 
 #pragma once
 
+#include "macro.h"
+
 #include <shared.h>
 #include <wayland.h>
+#include <wayland/core.h>
+#include <wayland/event.h>
 
 #define MIN_CLIENT_OBJECT_ID 1
 #define MIN_SERVER_OBJECT_ID 0xFF000000
@@ -33,40 +37,33 @@ typedef struct object_id_range {
 	u32						End;
 } object_id_range;
 
-/// \warning This must be kept in sync with #_WLI_DEFINE_STRUCT.
-typedef struct wl_object {
-	const u32				   Id;
-	const u32				   Version;
-	const wl_interface * const Interface;
-	wl_display * const		   Display;
-	wl_event_queue * atomic	   EventQueue;
-	const void * const atomic  UserData;
-	void (* const CreateShim)(void);
-	void (* const LinkEventQueue)(void);
-	void (* const DestroyClient)(void);
-	void (* const * const Requests)(void);
-	void (* const atomic * const Events)(void);
-} wl_object;
+WL_DEFINE_HEADER(WL_OBJECT)
 
 typedef struct object {
-	wl_object Wl;
-
 	struct object * const Base;
+
+	wl_object Wl;
 } object;
 
 typedef struct display_object {
-	object Object;
-
 	connection * const Connection;
+
+	object Object;
 } display_object;
 
-const object *WlObjectToObject(const wl_object *WlObject);
-object		 *WlObjectToObjectMut(wl_object *WlObject);
-connection	 *GetObjectConnection(const object *Object);
+const object *ToObject(const wl_object *WlObject);
+object		 *ToObjectMut(wl_object *WlObject);
+connection	 *ObjectConnection(const object *Object);
 
-void LinkEventQueue(object *Object, wl_event_queue *EventQueue);
+wl_display *ConnectionDisplay(connection *Connection);
 
-void InitObjectIds(connection *Connection);
+// TODO: Verify for all of these (and elsewhere) that objects and queues belong
+// to the same connection
+
+void LinkQueue(object *Object, queue *Queue);
+
+display_object *InitObjects(connection *Connection);
+
 u32	 AllocateObjectId(connection *Connection);
 void FreeObjectId(connection *Connection, u32 Id);
 
@@ -75,7 +72,7 @@ object *CreateObject(
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
-	wl_event_queue	   *EventQueue
+	wl_queue		   *WlQueue
 );
 object *CreateChildObject(
 	const object	   *Parent,
@@ -83,7 +80,7 @@ object *CreateChildObject(
 	u32					Version,
 	u32					Id
 );
-object *CreateShimObject(object *Object);
+object *CreateShimObject(const object *Object);
 object *AcquireObject(const connection *Connection, u32 Id);
 void	ReleaseObject(object *Object);
 void	DestroyObject(object *Object);

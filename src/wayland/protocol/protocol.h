@@ -9,7 +9,8 @@
 
 #pragma once
 
+#include "../event.h"	// IWYU pragma: export
+#include "../macro.h"	// IWYU pragma: export
 #include "../object.h"	// IWYU pragma: export
-#include "../wli.h"		// IWYU pragma: export
 
 #include <wayland.h>  // IWYU pragma: export

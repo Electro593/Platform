@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "event.h"
 #include "object.h"
 
 #include <platform/linux/linux.h>
@@ -23,10 +24,11 @@ typedef struct connection {
 
 	atomic sys_fd Socket;
 
+	queue *Queue;
+
 	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;
-	wl_event_queue		   *EventQueue;
-	wl_display			   *Display;
+	display_object		   *Display;
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
@@ -43,26 +45,35 @@ typedef struct connection {
 bool IsConnected(const connection *Connection);
 bool Disconnect(connection *Connection);
 
-connection *CreateConnection(void);
-void		DestroyConnection(connection *Connection);
-
-bool FlushInternal(connection *Connection, void *Data);
-
+// TODO: Make these const char * restrict
 // TODO: These can call the user's error handler
 // TODO: Custom format attribute plugin to handle %s
-// TODO: Errors should disconnect
-void ConnectionError(connection *Connection, const char *Format, ...);
-void ObjectError(const object *Object, const char *Format, ...);
+void ConnectionError(
+	connection	   *Connection,
+	wl_client_error Error,
+	char		   *Format,
+	...
+);
+void ObjectError(const object *Object, wl_client_error Code, char *Format, ...);
+void
+ObjectWarning(const object *Object, wl_client_warning Code, char *Format, ...);
 void RequestError(
 	const object			  *Object,
 	const wl_interface_method *Method,
-	const char				  *Format,
+	wl_client_error			   Code,
+	char					  *Format,
 	...
 );
 void RequestArgError(
 	const object			  *Object,
 	const wl_interface_method *Method,
-	usize					   Index,
-	const char				  *Format,
+	usize					   ArgIndex,
+	wl_client_error			   Code,
+	char					  *Format,
 	...
 );
+
+connection *CreateConnection(void);
+void		DestroyConnection(connection *Connection);
+
+bool FlushInternal(connection *Connection, void *Data);

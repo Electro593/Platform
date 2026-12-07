@@ -7,11 +7,12 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "object.h"
+
 #include <platform/linux/linux.h>
 #include <shared.h>
 #include <util/scalar.h>
 #include <wayland.h>
-#include <wayland/object.h>
 
 #define MAX_REQUEST_SIZE  U16_MAX
 #define MAX_REQUEST_WORDS (MAX_REQUEST_SIZE / sizeof(wl_uint))

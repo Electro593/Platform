@@ -9,17 +9,40 @@
 
 #pragma once
 
-#include "../../wli.h"
+#include "../../macro.h"
 
 #include <shared.h>
-#include <wayland.h>
 
-#define WL_DISPLAY(T, Q, E, C)                        \
-	T(WlDisplay, wl_display)                          \
-	Q(O(C, Sync), N(WL_CALLBACK))                     \
-	Q(O(C, GetRegistry), N(WL_REGISTRY))              \
-	E(O(C, Error), O(WL_OBJECT), U(Code), S(Message)) \
-	E(O(C, DeleteId), U(Id))
+#undef WL_BUILTINS
+#define WL_BUILTINS(Btn, C)                                                  \
+	Btn(O(C, CreateShim), N(WL_THIS), {                                      \
+		if (!This) return nullptr;                                           \
+		object *Shim = CreateShimObject(ToObject((const wl_object *) This)); \
+		return (WL_TYPEC(C) *) &Shim->Wl;                                    \
+	})                                                                       \
+	Btn(D(C, LinkQueue), D(, WL_QUEUE, true), {                              \
+		if (This)                                                            \
+			LinkQueue(                                                       \
+				ToObjectMut((wl_object *) This),                             \
+				WlQueue ? ToQueue(WlQueue) : nullptr                         \
+			);                                                               \
+	})                                                                       \
+	Btn(D(C, DestroyClient), {                                               \
+		if (This) DestroyObject(ToObjectMut((wl_object *) This));            \
+	})
+
+#define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
+	Def(WlDisplay, wl_display)                                                 \
+	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                      \
+		if (!This) return nullptr;                                             \
+		queue *Queue =                                                         \
+			CreateQueue(ObjectConnection(ToObject((const wl_object *) This))); \
+		return &Queue->Wl;                                                     \
+	})                                                                         \
+	Req(O(C, Sync), N(WL_CALLBACK))                                            \
+	Req(O(C, GetRegistry), N(WL_REGISTRY))                                     \
+	Evt(O(C, Error), O(WL_OBJECT), U(Code), S(Message))                        \
+	Evt(O(C, DeleteId), U(Id))
 
 typedef enum wl_display_error : u32 {
 	WL_DISPLAY_ERROR_INVALID_OBJECT = 0,
@@ -28,44 +51,44 @@ typedef enum wl_display_error : u32 {
 	WL_DISPLAY_ERROR_IMPLEMENTATION = 3,
 } wl_display_error;
 
-#define WL_REGISTRY(T, Q, E, C)                        \
-	T(WlRegistry, wl_registry, WL_DISPLAY)             \
-	Q(O(C, Bind), U(Name), N(WL_OBJECT))               \
-	E(O(C, Global), U(Name), S(Interface), U(Version)) \
-	E(O(C, GlobalRemove), U(Name))
+#define WL_REGISTRY(Def, Btn, Req, Evt, C)               \
+	Def(WlRegistry, wl_registry, WL_DISPLAY)             \
+	Req(O(C, Bind), U(Name), N(WL_OBJECT))               \
+	Evt(O(C, Global), U(Name), S(Interface), U(Version)) \
+	Evt(O(C, GlobalRemove), U(Name))
 
-#define WL_CALLBACK(T, Q, E, C)    \
-	T(WlCallback, wl_callback)     \
-	E(D(C, Done), U(CallbackData))
+#define WL_CALLBACK(Def, Btn, Req, Evt, C) \
+	Def(WlCallback, wl_callback)           \
+	Evt(D(C, Done), U(CallbackData))
 
-#define WL_COMPOSITOR(T, Q, E, C)               \
-	T(WlCompositor, wl_compositor, WL_REGISTRY) \
-	Q(O(C, CreateSurface), N(WL_SURFACE))       \
-	Q(O(C, CreateRegion), N(WL_REGION))         \
-	Q(D(C, Release, 7))
+#define WL_COMPOSITOR(Def, Btn, Req, Evt, C)      \
+	Def(WlCompositor, wl_compositor, WL_REGISTRY) \
+	Req(O(C, CreateSurface), N(WL_SURFACE))       \
+	Req(O(C, CreateRegion), N(WL_REGION))         \
+	Req(D(C, Release, 7))
 
-#define WL_SHM_POOL(T, Q, E, C)       \
-	T(WlShmPool, wl_shm_pool, WL_SHM) \
-	Q(O(C, CreateBuffer),             \
-	  N(WL_BUFFER),                   \
-	  I(Offset),                      \
-	  I(Width),                       \
-	  I(Height),                      \
-	  I(Stride),                      \
-	  U(Format, wl_shm_format))       \
-	Q(D(C, Destroy))                  \
-	Q(O(C, Resize), I(Size))
+#define WL_SHM_POOL(Def, Btn, Req, Evt, C) \
+	Def(WlShmPool, wl_shm_pool, WL_SHM)    \
+	Req(O(C, CreateBuffer),                \
+		N(WL_BUFFER),                      \
+		I(Offset),                         \
+		I(Width),                          \
+		I(Height),                         \
+		I(Stride),                         \
+		U(Format, wl_shm_format))          \
+	Req(D(C, Destroy))                     \
+	Req(O(C, Resize), I(Size))
 
 typedef enum wl_shm_pool_error : u32 {
 	WL_SHM_POOL_ERROR_INVALID_FORMAT = 0,  // v3
 	WL_SHM_POOL_ERROR_INVALID_STRIDE = 1,  // v3
 } wl_shm_pool_error;
 
-#define WL_SHM(T, Q, E, C)                              \
-	T(WlShm, wl_shm, WL_REGISTRY, 3)                    \
-	Q(O(C, CreatePool), N(WL_SHM_POOL), F(Fd), I(Size)) \
-	Q(D(C, Release, 2))                                 \
-	E(O(C, Format), U(Format, wl_shm_format))
+#define WL_SHM(Def, Btn, Req, Evt, C)                     \
+	Def(WlShm, wl_shm, WL_REGISTRY, 3)                    \
+	Req(O(C, CreatePool), N(WL_SHM_POOL), F(Fd), I(Size)) \
+	Req(D(C, Release, 2))                                 \
+	Evt(O(C, Format), U(Format, wl_shm_format))
 
 typedef enum wl_shm_error : u32 {
 	WL_SHM_ERROR_INVALID_FORMAT			 = 0,  // v1-v2
@@ -226,24 +249,24 @@ typedef enum wl_shm_format : u32 {
 	// clang-format on
 } wl_shm_format;
 
-#define WL_BUFFER(T, Q, E, C) \
-	T(WlBuffer, wl_buffer)    \
-	Q(D(C, Destroy))          \
-	E(O(C, Release))
+#define WL_BUFFER(Def, Btn, Req, Evt, C) \
+	Def(WlBuffer, wl_buffer)             \
+	Req(D(C, Destroy))                   \
+	Evt(O(C, Release))
 
-#define WL_DATA_OFFER(T, Q, E, C)                                       \
-	T(WlDataOffer, wl_data_offer, WL_DATA_DEVICE)                       \
-	Q(O(C, Accept), U(Serial), S(MimeType, true))                       \
-	Q(O(C, Receive), S(MimeType), F(Fd))                                \
-	Q(D(C, Destroy))                                                    \
-	Q(O(C, Finish, 3))                                                  \
-	Q(O(C, SetActions, 3),                                              \
-	  U(DndActions, wl_data_device_manager_dnd_action),                 \
-	  U(PreferredAction, wl_data_device_manager_dnd_action))            \
-	E(O(C, Offer), S(MimeType))                                         \
-	E(O(C, SourceActions, 3),                                           \
-	  U(SourceActions, wl_data_device_manager_dnd_action))              \
-	E(O(C, Action, 3), U(DndAction, wl_data_device_manager_dnd_action))
+#define WL_DATA_OFFER(Def, Btn, Req, Evt, C)                              \
+	Def(WlDataOffer, wl_data_offer, WL_DATA_DEVICE)                       \
+	Req(O(C, Accept), U(Serial), S(MimeType, true))                       \
+	Req(O(C, Receive), S(MimeType), F(Fd))                                \
+	Req(D(C, Destroy))                                                    \
+	Req(O(C, Finish, 3))                                                  \
+	Req(O(C, SetActions, 3),                                              \
+		U(DndActions, wl_data_device_manager_dnd_action),                 \
+		U(PreferredAction, wl_data_device_manager_dnd_action))            \
+	Evt(O(C, Offer), S(MimeType))                                         \
+	Evt(O(C, SourceActions, 3),                                           \
+		U(SourceActions, wl_data_device_manager_dnd_action))              \
+	Evt(O(C, Action, 3), U(DndAction, wl_data_device_manager_dnd_action))
 
 typedef enum wl_data_offer_error : u32 {
 	WL_DATA_OFFER_ERROR_INVALID_FINISH		= 0,
@@ -252,54 +275,54 @@ typedef enum wl_data_offer_error : u32 {
 	WL_DATA_OFFER_ERROR_INVALID_OFFER		= 3,
 } wl_data_offer_error;
 
-#define WL_DATA_SOURCE(T, Q, E, C)                                           \
-	T(WlDataSource, wl_data_source, WL_DATA_DEVICE_MANAGER)                  \
-	Q(O(C, Offer), S(MimeType))                                              \
-	Q(D(C, Destroy))                                                         \
-	Q(O(C, SetActions, 3), U(DndActions, wl_data_device_manager_dnd_action)) \
-	E(O(C, Target), S(MimeType, true))                                       \
-	E(O(C, Send), S(MimeType), F(Fd))                                        \
-	E(O(C, Cancelled, 3))                                                    \
-	E(O(C, DndDropPerformed, 3))                                             \
-	E(O(C, DndFinished, 3))                                                  \
-	E(O(C, Action, 3), U(DndAction, wl_data_device_manager_dnd_action))
+#define WL_DATA_SOURCE(Def, Btn, Req, Evt, C)                                  \
+	Def(WlDataSource, wl_data_source, WL_DATA_DEVICE_MANAGER)                  \
+	Req(O(C, Offer), S(MimeType))                                              \
+	Req(D(C, Destroy))                                                         \
+	Req(O(C, SetActions, 3), U(DndActions, wl_data_device_manager_dnd_action)) \
+	Evt(O(C, Target), S(MimeType, true))                                       \
+	Evt(O(C, Send), S(MimeType), F(Fd))                                        \
+	Evt(O(C, Cancelled, 3))                                                    \
+	Evt(O(C, DndDropPerformed, 3))                                             \
+	Evt(O(C, DndFinished, 3))                                                  \
+	Evt(O(C, Action, 3), U(DndAction, wl_data_device_manager_dnd_action))
 
 typedef enum wl_data_source_error : u32 {
 	WL_DATA_SOURCE_ERROR_INVALID_ACTION_MASK = 0,
 	WL_DATA_SOURCE_ERROR_INVALID_SOURCE		 = 1,
 } wl_data_source_error;
 
-#define WL_DATA_DEVICE(T, Q, E, C)                              \
-	T(WlDataDevice, wl_data_device, WL_DATA_DEVICE_MANAGER)     \
-	Q(O(C, StartDrag),                                          \
-	  O(, WL_DATA_SOURCE, true),                                \
-	  O(Origin, WL_SURFACE),                                    \
-	  O(Icon, WL_SURFACE, true),                                \
-	  U(Serial))                                                \
-	Q(O(C, SetSelection), O(, WL_DATA_SOURCE, true), U(Serial)) \
-	Q(D(C, Release, 2))                                         \
-	E(O(C, DataOffer), N(WL_DATA_OFFER))                        \
-	E(O(C, Enter),                                              \
-	  U(Serial),                                                \
-	  O(WL_SURFACE),                                            \
-	  R(X),                                                     \
-	  R(Y),                                                     \
-	  O(, WL_DATA_OFFER, true))                                 \
-	E(O(C, Leave))                                              \
-	E(O(C, Motion), U(Time), R(X), R(Y))                        \
-	E(O(C, Drop))                                               \
-	E(O(C, Selection), O(, WL_DATA_OFFER, true))
+#define WL_DATA_DEVICE(Def, Btn, Req, Evt, C)                     \
+	Def(WlDataDevice, wl_data_device, WL_DATA_DEVICE_MANAGER)     \
+	Req(O(C, StartDrag),                                          \
+		O(, WL_DATA_SOURCE, true),                                \
+		O(Origin, WL_SURFACE),                                    \
+		O(Icon, WL_SURFACE, true),                                \
+		U(Serial))                                                \
+	Req(O(C, SetSelection), O(, WL_DATA_SOURCE, true), U(Serial)) \
+	Req(D(C, Release, 2))                                         \
+	Evt(O(C, DataOffer), N(WL_DATA_OFFER))                        \
+	Evt(O(C, Enter),                                              \
+		U(Serial),                                                \
+		O(WL_SURFACE),                                            \
+		R(X),                                                     \
+		R(Y),                                                     \
+		O(, WL_DATA_OFFER, true))                                 \
+	Evt(O(C, Leave))                                              \
+	Evt(O(C, Motion), U(Time), R(X), R(Y))                        \
+	Evt(O(C, Drop))                                               \
+	Evt(O(C, Selection), O(, WL_DATA_OFFER, true))
 
 typedef enum wl_data_device_error : u32 {
 	WL_DATA_DEVICE_ERROR_ROLE		 = 0,
 	WL_DATA_DEVICE_ERROR_USED_SOURCE = 1,
 } wl_data_device_error;
 
-#define WL_DATA_DEVICE_MANAGER(T, Q, E, C)                         \
-	T(WlDataDeviceManager, wl_data_device_manager, WL_REGISTRY, 4) \
-	Q(O(C, CreateDataSource), N(WL_DATA_SOURCE))                   \
-	Q(O(C, GetDataDevice), N(WL_DATA_DEVICE), O(WL_SEAT))          \
-	Q(D(C, Release, 4))
+#define WL_DATA_DEVICE_MANAGER(Def, Btn, Req, Evt, C)                \
+	Def(WlDataDeviceManager, wl_data_device_manager, WL_REGISTRY, 4) \
+	Req(O(C, CreateDataSource), N(WL_DATA_SOURCE))                   \
+	Req(O(C, GetDataDevice), N(WL_DATA_DEVICE), O(WL_SEAT))          \
+	Req(D(C, Release, 4))
 
 typedef enum wl_data_device_manager_dnd_action : u32 {
 	WL_DATA_DEVICE_MANAGER_DND_ACTION_NONE = 0x0,  // v3
@@ -308,42 +331,48 @@ typedef enum wl_data_device_manager_dnd_action : u32 {
 	WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK  = 0x4,  // v3
 } wl_data_device_manager_dnd_action;
 
-#define WL_SHELL(T, Q, E, C)                                     \
-	T(WlShell, wl_shell, WL_REGISTRY, , true)                    \
-	Q(O(C, GetShellSurface), N(WL_SHELL_SURFACE), O(WL_SURFACE))
+#define WL_SHELL(Def, Btn, Req, Evt, C)                            \
+	Def(WlShell, wl_shell, WL_REGISTRY, , true)                    \
+	Req(O(C, GetShellSurface), N(WL_SHELL_SURFACE), O(WL_SURFACE))
 
 typedef enum wl_shell_error : u32 {
 	WL_SHELL_ERROR_ROLE = 0,
 } wl_shell_error;
 
-#define WL_SHELL_SURFACE(T, Q, E, C)                                           \
-	T(WlShellSurface, wl_shell_surface, WL_SHELL, , true)                      \
-	Q(O(C, Pong), U(Serial))                                                   \
-	Q(O(C, Move), O(WL_SEAT), U(Serial))                                       \
-	Q(O(C, Resize), O(WL_SEAT), U(Serial), U(Edges, wl_shell_surface_resize))  \
-	Q(O(C, SetToplevel))                                                       \
-	Q(O(C, SetTransient),                                                      \
-	  O(Parent, WL_SURFACE),                                                   \
-	  I(X),                                                                    \
-	  I(Y),                                                                    \
-	  U(Flags, wl_shell_surface_transient))                                    \
-	Q(O(C, SetFullscreen),                                                     \
-	  U(Method, wl_shell_surface_fullscreen_method),                           \
-	  U(Framerate),                                                            \
-	  O(, WL_OUTPUT, true))                                                    \
-	Q(O(C, SetPopup),                                                          \
-	  O(WL_SEAT),                                                              \
-	  U(Serial),                                                               \
-	  O(Parent, WL_SURFACE),                                                   \
-	  I(X),                                                                    \
-	  I(Y),                                                                    \
-	  U(Flags, wl_shell_surface_transient))                                    \
-	Q(O(C, SetMaximized), O(, WL_OUTPUT, true))                                \
-	Q(O(C, SetTitle), S(Title))                                                \
-	Q(O(C, SetClass), S(Class))                                                \
-	E(O(C, Ping), U(Serial))                                                   \
-	E(O(C, Configure), U(Edges, wl_shell_surface_resize), I(Width), I(Height)) \
-	E(O(C, PopupDone))
+#define WL_SHELL_SURFACE(Def, Btn, Req, Evt, C)             \
+	Def(WlShellSurface, wl_shell_surface, WL_SHELL, , true) \
+	Req(O(C, Pong), U(Serial))                              \
+	Req(O(C, Move), O(WL_SEAT), U(Serial))                  \
+	Req(O(C, Resize),                                       \
+		O(WL_SEAT),                                         \
+		U(Serial),                                          \
+		U(Edges, wl_shell_surface_resize))                  \
+	Req(O(C, SetToplevel))                                  \
+	Req(O(C, SetTransient),                                 \
+		O(Parent, WL_SURFACE),                              \
+		I(X),                                               \
+		I(Y),                                               \
+		U(Flags, wl_shell_surface_transient))               \
+	Req(O(C, SetFullscreen),                                \
+		U(Method, wl_shell_surface_fullscreen_method),      \
+		U(Framerate),                                       \
+		O(, WL_OUTPUT, true))                               \
+	Req(O(C, SetPopup),                                     \
+		O(WL_SEAT),                                         \
+		U(Serial),                                          \
+		O(Parent, WL_SURFACE),                              \
+		I(X),                                               \
+		I(Y),                                               \
+		U(Flags, wl_shell_surface_transient))               \
+	Req(O(C, SetMaximized), O(, WL_OUTPUT, true))           \
+	Req(O(C, SetTitle), S(Title))                           \
+	Req(O(C, SetClass), S(Class))                           \
+	Evt(O(C, Ping), U(Serial))                              \
+	Evt(O(C, Configure),                                    \
+		U(Edges, wl_shell_surface_resize),                  \
+		I(Width),                                           \
+		I(Height))                                          \
+	Evt(O(C, PopupDone))
 
 typedef enum wl_shell_surface_resize : u32 {
 	WL_SHELL_SURFACE_RESIZE_NONE		 = 0,
@@ -368,24 +397,24 @@ typedef enum wl_shell_surface_fullscreen_method : u32 {
 	WL_SHELL_SURFACE_FULLSCREEN_METHOD_FILL	   = 3,
 } wl_shell_surface_fullscreen_method;
 
-#define WL_SURFACE(T, Q, E, C)                                              \
-	T(WlSurface, wl_surface, WL_COMPOSITOR)                                 \
-	Q(D(C, Destroy))                                                        \
-	Q(O(C, Attach), O(, WL_BUFFER, true), I(X), I(Y))                       \
-	Q(O(C, Damage), I(X), I(Y), I(Width), I(Height))                        \
-	Q(O(C, Frame), N(WL_CALLBACK))                                          \
-	Q(O(C, SetOpaqueRegion), O(, WL_REGION, true))                          \
-	Q(O(C, SetInputRegion), O(, WL_REGION, true))                           \
-	Q(O(C, Commit))                                                         \
-	Q(O(C, SetBufferTransform, 2), I(Transform, wl_output_transform))       \
-	Q(O(C, SetBufferScale, 3), I(Scale))                                    \
-	Q(O(C, DamageBuffer, 4), I(X), I(Y), I(Width), I(Height))               \
-	Q(O(C, Offset, 5), I(X), I(Y))                                          \
-	Q(O(C, GetRelease, 7), N(WL_CALLBACK))                                  \
-	E(O(C, Enter), O(WL_OUTPUT))                                            \
-	E(O(C, Leave), O(WL_OUTPUT))                                            \
-	E(O(C, PreferredBufferScale, 6), I(Factor))                             \
-	E(O(C, PreferredBufferTransform, 6), U(Transform, wl_output_transform))
+#define WL_SURFACE(Def, Btn, Req, Evt, C)                                     \
+	Def(WlSurface, wl_surface, WL_COMPOSITOR)                                 \
+	Req(D(C, Destroy))                                                        \
+	Req(O(C, Attach), O(, WL_BUFFER, true), I(X), I(Y))                       \
+	Req(O(C, Damage), I(X), I(Y), I(Width), I(Height))                        \
+	Req(O(C, Frame), N(WL_CALLBACK))                                          \
+	Req(O(C, SetOpaqueRegion), O(, WL_REGION, true))                          \
+	Req(O(C, SetInputRegion), O(, WL_REGION, true))                           \
+	Req(O(C, Commit))                                                         \
+	Req(O(C, SetBufferTransform, 2), I(Transform, wl_output_transform))       \
+	Req(O(C, SetBufferScale, 3), I(Scale))                                    \
+	Req(O(C, DamageBuffer, 4), I(X), I(Y), I(Width), I(Height))               \
+	Req(O(C, Offset, 5), I(X), I(Y))                                          \
+	Req(O(C, GetRelease, 7), N(WL_CALLBACK))                                  \
+	Evt(O(C, Enter), O(WL_OUTPUT))                                            \
+	Evt(O(C, Leave), O(WL_OUTPUT))                                            \
+	Evt(O(C, PreferredBufferScale, 6), I(Factor))                             \
+	Evt(O(C, PreferredBufferTransform, 6), U(Transform, wl_output_transform))
 
 typedef enum wl_surface_error : u32 {
 	WL_SURFACE_ERROR_INVALID_SCALE		 = 0,
@@ -396,14 +425,14 @@ typedef enum wl_surface_error : u32 {
 	WL_SURFACE_ERROR_NO_BUFFER			 = 5,
 } wl_surface_error;
 
-#define WL_SEAT(T, Q, E, C)                                   \
-	T(WlSeat, wl_seat, WL_REGISTRY, 11)                       \
-	Q(O(C, GetPointer), N(WL_POINTER))                        \
-	Q(O(C, GetKeyboard), N(WL_KEYBOARD))                      \
-	Q(O(C, GetTouch), N(WL_TOUCH))                            \
-	Q(D(C, Release, 5))                                       \
-	E(O(C, Capabilities), U(Capabilites, wl_seat_capability)) \
-	E(O(C, Name, 2), S(Name))
+#define WL_SEAT(Def, Btn, Req, Evt, C)                          \
+	Def(WlSeat, wl_seat, WL_REGISTRY, 11)                       \
+	Req(O(C, GetPointer), N(WL_POINTER))                        \
+	Req(O(C, GetKeyboard), N(WL_KEYBOARD))                      \
+	Req(O(C, GetTouch), N(WL_TOUCH))                            \
+	Req(D(C, Release, 5))                                       \
+	Evt(O(C, Capabilities), U(Capabilites, wl_seat_capability)) \
+	Evt(O(C, Name, 2), S(Name))
 
 typedef enum wl_seat_capability : u32 {
 	WL_SEAT_CAPABILITY_POINTER	= 0x1,
@@ -415,32 +444,32 @@ typedef enum wl_seat_error : u32 {
 	WL_SEAT_ERROR_MISSING_CAPABILITY = 0,
 } wl_seat_error;
 
-#define WL_POINTER(T, Q, E, C)                                         \
-	T(WlPointer, wl_pointer, WL_SEAT)                                  \
-	Q(O(C, SetCursor),                                                 \
-	  U(Serial),                                                       \
-	  O(, WL_SURFACE, true),                                           \
-	  I(HotspotX),                                                     \
-	  I(HotspotY))                                                     \
-	Q(D(C, Release, 3))                                                \
-	E(O(C, Enter), U(Serial), O(WL_SURFACE), R(SurfaceX), R(SurfaceY)) \
-	E(O(C, Leave), U(Serial), O(WL_SURFACE))                           \
-	E(O(C, Motion), U(Time), R(SurfaceX), R(SurfaceY))                 \
-	E(O(C, Button),                                                    \
-	  U(Serial),                                                       \
-	  U(Time),                                                         \
-	  U(Button),                                                       \
-	  U(State, wl_pointer_button_state))                               \
-	E(O(C, Axis), U(Time), U(Axis, wl_pointer_axis), R(Value))         \
-	E(O(C, Frame, 5))                                                  \
-	E(O(C, AxisSource, 5), U(AxisSource, wl_pointer_axis_source))      \
-	E(O(C, AxisStop, 5), U(Time), U(Axis, wl_pointer_axis))            \
-	E(O(C, AxisDiscrete, 5, 7), U(Axis, wl_pointer_axis), I(Discrete)) \
-	E(O(C, AxisValue120, 8), U(Axis, wl_pointer_axis), I(Value120))    \
-	E(O(C, AxisRelativeDirection, 9),                                  \
-	  U(Axis, wl_pointer_axis),                                        \
-	  U(Direction, wl_pointer_axis_relative_direction))                \
-	E(O(C, Warp, 11), R(SurfaceX), R(SurfaceY))
+#define WL_POINTER(Def, Btn, Req, Evt, C)                                \
+	Def(WlPointer, wl_pointer, WL_SEAT)                                  \
+	Req(O(C, SetCursor),                                                 \
+		U(Serial),                                                       \
+		O(, WL_SURFACE, true),                                           \
+		I(HotspotX),                                                     \
+		I(HotspotY))                                                     \
+	Req(D(C, Release, 3))                                                \
+	Evt(O(C, Enter), U(Serial), O(WL_SURFACE), R(SurfaceX), R(SurfaceY)) \
+	Evt(O(C, Leave), U(Serial), O(WL_SURFACE))                           \
+	Evt(O(C, Motion), U(Time), R(SurfaceX), R(SurfaceY))                 \
+	Evt(O(C, Button),                                                    \
+		U(Serial),                                                       \
+		U(Time),                                                         \
+		U(Button),                                                       \
+		U(State, wl_pointer_button_state))                               \
+	Evt(O(C, Axis), U(Time), U(Axis, wl_pointer_axis), R(Value))         \
+	Evt(O(C, Frame, 5))                                                  \
+	Evt(O(C, AxisSource, 5), U(AxisSource, wl_pointer_axis_source))      \
+	Evt(O(C, AxisStop, 5), U(Time), U(Axis, wl_pointer_axis))            \
+	Evt(O(C, AxisDiscrete, 5, 7), U(Axis, wl_pointer_axis), I(Discrete)) \
+	Evt(O(C, AxisValue120, 8), U(Axis, wl_pointer_axis), I(Value120))    \
+	Evt(O(C, AxisRelativeDirection, 9),                                  \
+		U(Axis, wl_pointer_axis),                                        \
+		U(Direction, wl_pointer_axis_relative_direction))                \
+	Evt(O(C, Warp, 11), R(SurfaceX), R(SurfaceY))
 
 typedef enum wl_pointer_error : u32 {
 	WL_POINTER_ERROR_ROLE = 0,
@@ -468,20 +497,24 @@ typedef enum wl_pointer_axis_relative_direction : u32 {
 	WL_POINTER_AXIS_RELATIVE_DIRECTION_INVERTED	 = 1,
 } wl_pointer_axis_relative_direction;
 
-#define WL_KEYBOARD(T, Q, E, C)                                               \
-	T(WlKeyboard, wl_keyboard, WL_SEAT)                                       \
-	Q(D(C, Release, 3))                                                       \
-	E(O(C, Keymap), U(Format, wl_keyboard_keymap_format), F(Fd), U(Size))     \
-	E(O(C, Enter), U(Serial), O(WL_SURFACE), A(Keys))                         \
-	E(O(C, Leave), U(Serial), O(WL_SURFACE))                                  \
-	E(O(C, Key), U(Serial), U(Time), U(Key), U(State, wl_keyboard_key_state)) \
-	E(O(C, Modifiers),                                                        \
-	  U(Serial),                                                              \
-	  U(ModsDepressed),                                                       \
-	  U(ModsLatched),                                                         \
-	  U(ModsLocked),                                                          \
-	  U(Group))                                                               \
-	E(O(C, RepeatInfo, 4), I(Rate), I(Delay))
+#define WL_KEYBOARD(Def, Btn, Req, Evt, C)                                  \
+	Def(WlKeyboard, wl_keyboard, WL_SEAT)                                   \
+	Req(D(C, Release, 3))                                                   \
+	Evt(O(C, Keymap), U(Format, wl_keyboard_keymap_format), F(Fd), U(Size)) \
+	Evt(O(C, Enter), U(Serial), O(WL_SURFACE), A(Keys))                     \
+	Evt(O(C, Leave), U(Serial), O(WL_SURFACE))                              \
+	Evt(O(C, Key),                                                          \
+		U(Serial),                                                          \
+		U(Time),                                                            \
+		U(Key),                                                             \
+		U(State, wl_keyboard_key_state))                                    \
+	Evt(O(C, Modifiers),                                                    \
+		U(Serial),                                                          \
+		U(ModsDepressed),                                                   \
+		U(ModsLatched),                                                     \
+		U(ModsLocked),                                                      \
+		U(Group))                                                           \
+	Evt(O(C, RepeatInfo, 4), I(Rate), I(Delay))
 
 typedef enum wl_keyboard_keymap_format : u32 {
 	WL_KEYBOARD_KEYMAP_FORMAT_NO_KEYMAP = 0,
@@ -494,34 +527,34 @@ typedef enum wl_keyboard_key_state : u32 {
 	WL_KEYBOARD_KEY_STATE_REPEATED = 2,	 // v10
 } wl_keyboard_key_state;
 
-#define WL_TOUCH(T, Q, E, C)                                            \
-	T(WlTouch, wl_touch, WL_SEAT)                                       \
-	Q(D(C, Release, 3))                                                 \
-	E(O(C, Down), U(Serial), U(Time), O(WL_SURFACE), I(Id), R(X), R(Y)) \
-	E(O(C, Up), U(Serial), U(Time), I(Id))                              \
-	E(O(C, Motion), U(Time), I(Id), R(X), R(Y))                         \
-	E(O(C, Frame))                                                      \
-	E(O(C, Cancel))                                                     \
-	E(O(C, Shape, 6), I(Id), R(Major), R(Minor))                        \
-	E(O(C, Orientation, 6), I(Id), R(Orientation))
+#define WL_TOUCH(Def, Btn, Req, Evt, C)                                   \
+	Def(WlTouch, wl_touch, WL_SEAT)                                       \
+	Req(D(C, Release, 3))                                                 \
+	Evt(O(C, Down), U(Serial), U(Time), O(WL_SURFACE), I(Id), R(X), R(Y)) \
+	Evt(O(C, Up), U(Serial), U(Time), I(Id))                              \
+	Evt(O(C, Motion), U(Time), I(Id), R(X), R(Y))                         \
+	Evt(O(C, Frame))                                                      \
+	Evt(O(C, Cancel))                                                     \
+	Evt(O(C, Shape, 6), I(Id), R(Major), R(Minor))                        \
+	Evt(O(C, Orientation, 6), I(Id), R(Orientation))
 
-#define WL_OUTPUT(T, Q, E, C)                                                \
-	T(WlOutput, wl_output, WL_REGISTRY, 4)                                   \
-	Q(D(C, Release, 3))                                                      \
-	E(O(C, Geometry),                                                        \
-	  I(X),                                                                  \
-	  I(Y),                                                                  \
-	  I(PhysicalWidth),                                                      \
-	  I(PhysicalHeight),                                                     \
-	  I(Subpixel, wl_output_subpixel),                                       \
-	  S(Make),                                                               \
-	  S(Model),                                                              \
-	  I(Transform, wl_output_transform))                                     \
-	E(O(C, Mode), U(Flags, wl_output_mode), I(Width), I(Height), I(Refresh)) \
-	E(O(C, Done, 2))                                                         \
-	E(O(C, Scale, 2), I(Factor))                                             \
-	E(O(C, Name, 4), S(Name))                                                \
-	E(O(C, Description, 4), S(Description))
+#define WL_OUTPUT(Def, Btn, Req, Evt, C)                                       \
+	Def(WlOutput, wl_output, WL_REGISTRY, 4)                                   \
+	Req(D(C, Release, 3))                                                      \
+	Evt(O(C, Geometry),                                                        \
+		I(X),                                                                  \
+		I(Y),                                                                  \
+		I(PhysicalWidth),                                                      \
+		I(PhysicalHeight),                                                     \
+		I(Subpixel, wl_output_subpixel),                                       \
+		S(Make),                                                               \
+		S(Model),                                                              \
+		I(Transform, wl_output_transform))                                     \
+	Evt(O(C, Mode), U(Flags, wl_output_mode), I(Width), I(Height), I(Refresh)) \
+	Evt(O(C, Done, 2))                                                         \
+	Evt(O(C, Scale, 2), I(Factor))                                             \
+	Evt(O(C, Name, 4), S(Name))                                                \
+	Evt(O(C, Description, 4), S(Description))
 
 typedef enum wl_output_subpixel : u32 {
 	WL_OUTPUT_SUBPIXEL_UNKNOWN		  = 0,
@@ -548,92 +581,92 @@ typedef enum wl_output_mode : u32 {
 	WL_OUTPUT_MODE_PREFERRED = 0x2,
 } wl_output_mode;
 
-#define WL_REGION(T, Q, E, C)                          \
-	T(WlRegion, wl_region, WL_COMPOSITOR)              \
-	Q(D(C, Destroy))                                   \
-	Q(O(C, Add), I(X), I(Y), I(Width), I(Height))      \
-	Q(O(C, Subtract), I(X), I(Y), I(Width), I(Height))
+#define WL_REGION(Def, Btn, Req, Evt, C)                 \
+	Def(WlRegion, wl_region, WL_COMPOSITOR)              \
+	Req(D(C, Destroy))                                   \
+	Req(O(C, Add), I(X), I(Y), I(Width), I(Height))      \
+	Req(O(C, Subtract), I(X), I(Y), I(Width), I(Height))
 
-#define WL_SUBCOMPOSITOR(T, Q, E, C)                  \
-	T(WlSubcompositor, wl_subcompositor, WL_REGISTRY) \
-	Q(D(C, Destroy))                                  \
-	Q(O(C, GetSubsurface),                            \
-	  N(WL_SUBSURFACE),                               \
-	  O(WL_SURFACE),                                  \
-	  O(Parent, WL_SURFACE))
+#define WL_SUBCOMPOSITOR(Def, Btn, Req, Evt, C)         \
+	Def(WlSubcompositor, wl_subcompositor, WL_REGISTRY) \
+	Req(D(C, Destroy))                                  \
+	Req(O(C, GetSubsurface),                            \
+		N(WL_SUBSURFACE),                               \
+		O(WL_SURFACE),                                  \
+		O(Parent, WL_SURFACE))
 
 typedef enum wl_subcompositor_error : u32 {
 	WL_SUBCOMPOSITOR_ERROR_BAD_SURFACE = 0,
 	WL_SUBCOMPOSITOR_ERROR_BAD_PARENT  = 1,
 } wl_subcompositor_error;
 
-#define WL_SUBSURFACE(T, Q, E, C)                    \
-	T(WlSubsurface, wl_subsurface, WL_SUBCOMPOSITOR) \
-	Q(D(C, Destroy))                                 \
-	Q(O(C, SetPosition), I(X), I(Y))                 \
-	Q(O(C, PlaceAbove), O(Sibling, WL_SURFACE))      \
-	Q(O(C, PlaceBelow), O(Sibling, WL_SURFACE))      \
-	Q(O(C, SetSync))                                 \
-	Q(O(C, SetDesync))
+#define WL_SUBSURFACE(Def, Btn, Req, Evt, C)           \
+	Def(WlSubsurface, wl_subsurface, WL_SUBCOMPOSITOR) \
+	Req(D(C, Destroy))                                 \
+	Req(O(C, SetPosition), I(X), I(Y))                 \
+	Req(O(C, PlaceAbove), O(Sibling, WL_SURFACE))      \
+	Req(O(C, PlaceBelow), O(Sibling, WL_SURFACE))      \
+	Req(O(C, SetSync))                                 \
+	Req(O(C, SetDesync))
 
 typedef enum wl_subsurface_error : u32 {
 	WL_SUBSURFACE_ERROR_BAD_SURFACE = 0,
 } wl_subsurface_error;
 
-#define WL_FIXES(T, Q, E, C)                             \
-	T(WlFixes, wl_fixes, WL_REGISTRY, 2)                 \
-	Q(D(C, Destroy))                                     \
-	Q(O(C, DestroyRegistry), D(WL_REGISTRY))             \
-	Q(O(C, AckGlobalRemove, 2), O(WL_REGISTRY), U(Name))
+#define WL_FIXES(Def, Btn, Req, Evt, C)                    \
+	Def(WlFixes, wl_fixes, WL_REGISTRY, 2)                 \
+	Req(D(C, Destroy))                                     \
+	Req(O(C, DestroyRegistry), D(WL_REGISTRY))             \
+	Req(O(C, AckGlobalRemove, 2), O(WL_REGISTRY), U(Name))
 
 typedef enum wl_fixes_error : u32 {
 	WL_FIXES_ERROR_INVALID_ACK_REMOVE = 0,	// v2
 } wl_fixes_error;
 
-WLI_DECLARE_HEADER(WL_DISPLAY)
-WLI_DECLARE_HEADER(WL_REGISTRY)
-WLI_DECLARE_HEADER(WL_CALLBACK)
-WLI_DECLARE_HEADER(WL_COMPOSITOR)
-WLI_DECLARE_HEADER(WL_SHM_POOL)
-WLI_DECLARE_HEADER(WL_SHM)
-WLI_DECLARE_HEADER(WL_BUFFER)
-WLI_DECLARE_HEADER(WL_DATA_OFFER)
-WLI_DECLARE_HEADER(WL_DATA_SOURCE)
-WLI_DECLARE_HEADER(WL_DATA_DEVICE)
-WLI_DECLARE_HEADER(WL_DATA_DEVICE_MANAGER)
-WLI_DECLARE_HEADER(WL_SHELL)
-WLI_DECLARE_HEADER(WL_SHELL_SURFACE)
-WLI_DECLARE_HEADER(WL_SURFACE)
-WLI_DECLARE_HEADER(WL_SEAT)
-WLI_DECLARE_HEADER(WL_POINTER)
-WLI_DECLARE_HEADER(WL_KEYBOARD)
-WLI_DECLARE_HEADER(WL_TOUCH)
-WLI_DECLARE_HEADER(WL_OUTPUT)
-WLI_DECLARE_HEADER(WL_REGION)
-WLI_DECLARE_HEADER(WL_SUBCOMPOSITOR)
-WLI_DECLARE_HEADER(WL_SUBSURFACE)
-WLI_DECLARE_HEADER(WL_FIXES)
+WL_DECLARE_HEADER(WL_DISPLAY)
+WL_DECLARE_HEADER(WL_REGISTRY)
+WL_DECLARE_HEADER(WL_CALLBACK)
+WL_DECLARE_HEADER(WL_COMPOSITOR)
+WL_DECLARE_HEADER(WL_SHM_POOL)
+WL_DECLARE_HEADER(WL_SHM)
+WL_DECLARE_HEADER(WL_BUFFER)
+WL_DECLARE_HEADER(WL_DATA_OFFER)
+WL_DECLARE_HEADER(WL_DATA_SOURCE)
+WL_DECLARE_HEADER(WL_DATA_DEVICE)
+WL_DECLARE_HEADER(WL_DATA_DEVICE_MANAGER)
+WL_DECLARE_HEADER(WL_SHELL)
+WL_DECLARE_HEADER(WL_SHELL_SURFACE)
+WL_DECLARE_HEADER(WL_SURFACE)
+WL_DECLARE_HEADER(WL_SEAT)
+WL_DECLARE_HEADER(WL_POINTER)
+WL_DECLARE_HEADER(WL_KEYBOARD)
+WL_DECLARE_HEADER(WL_TOUCH)
+WL_DECLARE_HEADER(WL_OUTPUT)
+WL_DECLARE_HEADER(WL_REGION)
+WL_DECLARE_HEADER(WL_SUBCOMPOSITOR)
+WL_DECLARE_HEADER(WL_SUBSURFACE)
+WL_DECLARE_HEADER(WL_FIXES)
 
-WLI_DEFINE_HEADER(WL_DISPLAY)
-WLI_DEFINE_HEADER(WL_REGISTRY)
-WLI_DEFINE_HEADER(WL_CALLBACK)
-WLI_DEFINE_HEADER(WL_COMPOSITOR)
-WLI_DEFINE_HEADER(WL_SHM_POOL)
-WLI_DEFINE_HEADER(WL_SHM)
-WLI_DEFINE_HEADER(WL_BUFFER)
-WLI_DEFINE_HEADER(WL_DATA_OFFER)
-WLI_DEFINE_HEADER(WL_DATA_SOURCE)
-WLI_DEFINE_HEADER(WL_DATA_DEVICE)
-WLI_DEFINE_HEADER(WL_DATA_DEVICE_MANAGER)
-WLI_DEFINE_HEADER(WL_SHELL)
-WLI_DEFINE_HEADER(WL_SHELL_SURFACE)
-WLI_DEFINE_HEADER(WL_SURFACE)
-WLI_DEFINE_HEADER(WL_SEAT)
-WLI_DEFINE_HEADER(WL_POINTER)
-WLI_DEFINE_HEADER(WL_KEYBOARD)
-WLI_DEFINE_HEADER(WL_TOUCH)
-WLI_DEFINE_HEADER(WL_OUTPUT)
-WLI_DEFINE_HEADER(WL_REGION)
-WLI_DEFINE_HEADER(WL_SUBCOMPOSITOR)
-WLI_DEFINE_HEADER(WL_SUBSURFACE)
-WLI_DEFINE_HEADER(WL_FIXES)
+WL_DEFINE_HEADER(WL_DISPLAY)
+WL_DEFINE_HEADER(WL_REGISTRY)
+WL_DEFINE_HEADER(WL_CALLBACK)
+WL_DEFINE_HEADER(WL_COMPOSITOR)
+WL_DEFINE_HEADER(WL_SHM_POOL)
+WL_DEFINE_HEADER(WL_SHM)
+WL_DEFINE_HEADER(WL_BUFFER)
+WL_DEFINE_HEADER(WL_DATA_OFFER)
+WL_DEFINE_HEADER(WL_DATA_SOURCE)
+WL_DEFINE_HEADER(WL_DATA_DEVICE)
+WL_DEFINE_HEADER(WL_DATA_DEVICE_MANAGER)
+WL_DEFINE_HEADER(WL_SHELL)
+WL_DEFINE_HEADER(WL_SHELL_SURFACE)
+WL_DEFINE_HEADER(WL_SURFACE)
+WL_DEFINE_HEADER(WL_SEAT)
+WL_DEFINE_HEADER(WL_POINTER)
+WL_DEFINE_HEADER(WL_KEYBOARD)
+WL_DEFINE_HEADER(WL_TOUCH)
+WL_DEFINE_HEADER(WL_OUTPUT)
+WL_DEFINE_HEADER(WL_REGION)
+WL_DEFINE_HEADER(WL_SUBCOMPOSITOR)
+WL_DEFINE_HEADER(WL_SUBSURFACE)
+WL_DEFINE_HEADER(WL_FIXES)
