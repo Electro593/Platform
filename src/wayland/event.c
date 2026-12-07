@@ -54,7 +54,7 @@ AcquireQueue(queue *Queue)
 				Queue->Connection,
 				WL_CLIENT_ERROR_TOO_MANY_QUEUE_LIKS,
 				"the queue at %p cannot have more than %u linked objects",
-				Queue,
+				&Queue->Wl,
 				U32_MAX
 			);
 			return;
@@ -102,6 +102,7 @@ DestroyQueue(queue *Queue)
 		WL_CLIENT_ERROR_DESTROYED_ACTIVE_QUEUE,
 		"attempted to destroy the queue at %p while %u objects are still "
 		"linked to it",
+		&Queue->Wl,
 		RefCount - 1
 	);
 }

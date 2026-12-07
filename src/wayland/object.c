@@ -64,9 +64,19 @@ GetConnectionDisplay(connection *Connection)
 }
 
 void
-LinkEventQueue(object *Object, queue *Queue)
+LinkQueue(object *Object, queue *Queue)
 {
 	Assert(Object);
+	if (Queue && ObjectConnection(Object) != Queue->Connection) {
+		ObjectError(
+			Object,
+			WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+			"cannot link the queue at %p because it belongs to a different "
+			"display",
+			&Queue->Wl
+		);
+		Queue = nullptr;
+	}
 	if (!Queue) Queue = ObjectConnection(Object)->Queue;
 	AcquireQueue(Queue);
 	ReleaseQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl));
@@ -586,7 +596,8 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 	const wl_interface_method *Method = &Object->Wl.Interface->Requests[Opcode];
 
-	request Request = BeginRequest(Object, Opcode);
+	connection *Connection = ObjectConnection(Object);
+	request		Request	   = BeginRequest(Object, Opcode);
 
 	WriteWord(&Request, Object->Wl.Id);
 	WriteWord(&Request, Opcode);
@@ -757,6 +768,15 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"cannot be null"
 					);
+				if (WlObject
+					&& ObjectConnection(ToObject(WlObject)) != Connection)
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+						"cannot belong to another display"
+					);
 				WriteWord(&Request, WlObject ? WlObject->Id : 0);
 				break;
 
@@ -770,6 +790,15 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"cannot be null"
+					);
+				if (Destroyed
+					&& ObjectConnection(ToObject(Destroyed)) != Connection)
+					RequestArgError(
+						Object,
+						Method,
+						AI,
+						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+						"cannot belong to another display"
 					);
 				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
 				if (Destroyed) DestroyObject(ToObjectMut(Destroyed)->Base);

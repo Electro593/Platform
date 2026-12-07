@@ -46,7 +46,6 @@ bool IsConnected(const connection *Connection);
 bool Disconnect(connection *Connection);
 
 // TODO: Make these const char * restrict
-// TODO: These can call the user's error handler
 // TODO: Custom format attribute plugin to handle %s
 void ConnectionError(
 	connection	   *Connection,

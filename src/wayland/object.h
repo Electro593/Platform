@@ -57,9 +57,6 @@ connection	 *ObjectConnection(const object *Object);
 
 wl_display *ConnectionDisplay(connection *Connection);
 
-// TODO: Verify for all of these (and elsewhere) that objects and queues belong
-// to the same connection
-
 void LinkQueue(object *Object, queue *Queue);
 
 display_object *InitObjects(connection *Connection);

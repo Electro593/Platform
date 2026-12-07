@@ -9,6 +9,7 @@
 
 #include "connection.h"
 
+#include "event.h"
 #include "object.h"
 
 #include <platform/linux/linux.h>
