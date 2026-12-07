@@ -37,11 +37,13 @@ WlQueueDestroy(wl_queue *This)
 
 bool NextEvent(queue *Queue, s32 Timeout) {
 	Platform_LockMutex(&Queue->Client->InLock);
+	// TODO:
 	// If an event is ready, send it.
 	// Otherwise, poll the socket.
 	// If data is found, enqueue it.
 	// If data is ready, send it.
 	Platform_UnlockMutex(&Queue->Client->InLock);
+	return false;
 }
 
 queue *

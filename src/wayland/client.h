@@ -33,12 +33,15 @@ typedef struct client {
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
 	mutex_handle InLock;
+	u16			 InWordStart;
+	u16			 InFileStart;
 	u16			 InWordCount;
 	u16			 InFileCount;
 	wl_uint		 InWords[1024];
 	wl_file		 InFiles[SYS_SCM_MAX_FD];
 	void		*DirectIn;
 
+	// TODO: I could simplify this by having a linked list of committed messages
 	mutex_handle OutLock;
 	u16			 OutDataSize;
 	u08			 OutData[4096];
