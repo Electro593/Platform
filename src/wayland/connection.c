@@ -316,7 +316,6 @@ RequestArgError(
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	// TODO: Arg name + type string
 	ConnectionErrorV(
 		ObjectConnection(Object),
 		Object,

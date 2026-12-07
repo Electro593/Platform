@@ -619,8 +619,8 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Method,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"has value %d, which is not an open and valid file "
-						"descriptor",
+						"file must be an open and valid file descriptor, not "
+						"%d",
 						File
 					);
 				break;
@@ -636,7 +636,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 							Method,
 							AI,
 							WL_CLIENT_ERROR_INVALID_ARGUMENT,
-							"cannot be null"
+							"string cannot be null"
 						);
 
 					if (String.Length)
@@ -645,7 +645,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 							Method,
 							AI,
 							WL_CLIENT_ERROR_INVALID_ARGUMENT,
-							"is null with a non-zero length of %zu",
+							"string is null with a non-zero length of %zu",
 							String.Length
 						);
 
@@ -666,7 +666,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Method,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"has an internal null byte at index %zu in %s",
+						"string has an internal null byte at index %zu in %s",
 						NullByteIndex,
 						String
 					);
@@ -722,7 +722,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 							Method,
 							AI,
 							WL_CLIENT_ERROR_INVALID_ARGUMENT,
-							"cannot be null"
+							"interface cannot be null"
 						);
 					} else {
 						WriteWord(&Request, Interface->Name.Length + 1);
@@ -744,7 +744,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Method,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"cannot be null"
+						"constructed object out-param cannot be null"
 					);
 				} else if (Interface) {
 					object *NewObject =
@@ -766,7 +766,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Method,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"cannot be null"
+						"object cannot be null"
 					);
 				if (WlObject
 					&& ObjectConnection(ToObject(WlObject)) != Connection)
@@ -775,7 +775,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Method,
 						AI,
 						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
-						"cannot belong to another display"
+						"object cannot belong to another display"
 					);
 				WriteWord(&Request, WlObject ? WlObject->Id : 0);
 				break;
@@ -789,7 +789,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Method,
 						AI,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"cannot be null"
+						"destructed object cannot be null"
 					);
 				if (Destroyed
 					&& ObjectConnection(ToObject(Destroyed)) != Connection)
@@ -798,7 +798,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						Method,
 						AI,
 						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
-						"cannot belong to another display"
+						"destructed object cannot belong to another display"
 					);
 				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
 				if (Destroyed) DestroyObject(ToObjectMut(Destroyed)->Base);
