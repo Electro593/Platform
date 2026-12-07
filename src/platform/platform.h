@@ -16,7 +16,9 @@
 #define _DEFINED_INCLUDE_HEADER
 #endif
 
+#define _NO_DEFINE_INTRINSICS
 #include "platform.c"
+#undef _NO_DEFINE_INTRINSICS
 
 #ifdef _DEFINED_INCLUDE_HEADER
 #undef INCLUDE_HEADER

@@ -47,17 +47,24 @@ ToObjectMut(wl_object *WlObject)
 	return (object *) ((u08 *) WlObject - OFFSET_OF(object, Wl));
 }
 
+static display_object *
+ToDisplayObject(wl_display *WlDisplay)
+{
+	Assert(WlDisplay);
+	object *Object = ToObjectMut((wl_object *) WlDisplay);
+	return (display_object *) ((u08 *) Object
+							   - OFFSET_OF(display_object, Object));
+}
+
 client *
 ObjectConnection(const object *Object)
 {
 	Assert(Object);
-	display_object *DisplayObject =
-		(display_object *) ToObject((wl_object *) Object->Wl.Display);
-	return DisplayObject->Client;
+	return ToDisplayObject(Object->Wl.Display)->Client;
 }
 
 wl_display *
-GetConnectionDisplay(client *Client)
+ConnectionDisplay(client *Client)
 {
 	Assert(Client);
 	return (wl_display *) &Client->Display->Object.Wl;
@@ -79,7 +86,7 @@ LinkQueue(object *Object, queue *Queue)
 	}
 	if (!Queue) Queue = ObjectConnection(Object)->Queue;
 	AcquireQueue(Queue);
-	ReleaseQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl));
+	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl)));
 }
 
 static usize
@@ -179,13 +186,15 @@ InitObjects(client *Client)
 
 	Platform_UnlockMutex(&Client->IdLock);
 
-	return (display_object *) CreateObject(
+	object *Object = CreateObject(
 		Client,
 		MIN_CLIENT_OBJECT_ID,
 		0,
 		WlDisplayInterface,
 		&Client->Queue->Wl
 	);
+
+	return ToDisplayObject((wl_display *) &Object->Wl);
 }
 
 u32
@@ -330,16 +339,16 @@ InitializeObject(
 	AcquireQueue(ToQueue(WlQueue));
 
 	bool IsDisplay = Id == 1 && !ShimBase;
+	if (!Version) Version = 1;
 
 	usize BuiltinsSize = Interface->BuiltinCount * sizeof(Interface->VTable[0]);
 	usize ObjectSize =
 		(IsDisplay ? sizeof(display_object) : sizeof(object)) + BuiltinsSize;
-	object *Object = Heap_AllocateA(Client->Heap, ObjectSize);
-
-	if (!Version) Version = 1;
+	void *Data = Heap_AllocateA(Client->Heap, ObjectSize);
 
 	display_object *DisplayObject =
-		IsDisplay ? (display_object *) Object : Client->Display;
+		IsDisplay ? (display_object *) Data : Client->Display;
+	object	   *Object	= IsDisplay ? &DisplayObject->Object : Data;
 	wl_display *Display = (wl_display *) &DisplayObject->Object.Wl;
 	object	   *Base	= ShimBase ? ShimBase : Object;
 
@@ -358,7 +367,11 @@ InitializeObject(
 	};
 
 	if (IsDisplay)
-		Mem_Cpy(Object, &(display_object){Client, ObjectDefn}, ObjectSize);
+		Mem_Cpy(
+			DisplayObject,
+			&(display_object){Client, ObjectDefn},
+			ObjectSize
+		);
 	else Mem_Cpy(Object, &ObjectDefn, ObjectSize);
 
 	Mem_Cpy(Object->Wl.Builtins, Interface->VTable, BuiltinsSize);
@@ -577,7 +590,7 @@ DestroyObject(object *Object)
 
 		object_ref Packed = PackRef(Unpacked);
 		if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, Packed)) {
-			ReleaseQueue(AtomicExchange(&Object->Wl.Queue, nullptr));
+			ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, nullptr)));
 			ReleaseObject(Object);
 			return;
 		}
@@ -707,6 +720,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 				wl_array Array = VA_Next(Args, wl_array);
 				WriteWord(&Request, Array.Size);
 				WriteWords(&Request, Array.Size, Array.Data);
+				break;
 
 			case 'n':
 				Assert(Method->Constructors);

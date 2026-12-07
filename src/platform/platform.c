@@ -259,13 +259,6 @@ _Mem_Set(vptr D, u08 B, usize Bytes)
 	while (Bytes--) *DB++ = B;
 }
 
-vptr
-memset(vptr D, u08 B, usize Bytes)
-{
-	_Mem_Set(D, B, Bytes);
-	return D;
-}
-
 inline internal void
 _Mem_Cpy(vptr D, vptr S, usize Bytes)
 {
@@ -276,13 +269,6 @@ _Mem_Cpy(vptr D, vptr S, usize Bytes)
 	u08 *DB = D;
 	u08 *SB = S;
 	while (Bytes--) *DB++ = *SB++;
-}
-
-vptr
-memcpy(vptr D, vptr S, usize Bytes)
-{
-	_Mem_Cpy(D, S, Bytes);
-	return D;
 }
 
 inline internal s08
@@ -300,9 +286,25 @@ _Mem_Cmp(vptr A, vptr B, usize Bytes)
 	return EQUAL;
 }
 
+#ifndef _NO_DEFINE_INTRINSICS
+vptr
+memset(vptr D, u08 B, usize Bytes)
+{
+	_Mem_Set(D, B, Bytes);
+	return D;
+}
+
+vptr
+memcpy(vptr D, vptr S, usize Bytes)
+{
+	_Mem_Cpy(D, S, Bytes);
+	return D;
+}
+
 s08
 memcmp(vptr A, vptr B, usize Bytes)
 { return _Mem_Cmp(A, B, Bytes); }
+#endif
 
 #pragma GCC diagnostic pop
 
