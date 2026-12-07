@@ -8,6 +8,7 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include "client.h"
+
 #include "event.h"
 #include "object.h"
 
@@ -366,8 +367,12 @@ CreateConnection(void)
 	Platform_CreateMutex(&Client->IdLock);
 	Client->Display = InitObjects(Client);
 
+	Platform_CreateMutex(&Client->InLock);
+	Client->InWordCount = 0;
+	Client->InFileCount = 0;
+	Client->DirectIn	= nullptr;
+
 	Platform_CreateMutex(&Client->OutLock);
-	Platform_CreateMutex(&Client->RequestLock);
 	Client->OutDataSize = 0;
 	sys_cmsghdr *Files	= (sys_cmsghdr *) Client->OutFilesData;
 	Files->Length		= sizeof(sys_cmsghdr);
@@ -383,8 +388,8 @@ DestroyConnection(client *Client)
 	Disconnect(Client);
 	CloseFiles((sys_cmsghdr *) Client->OutFilesData);
 
-	Platform_DestroyMutex(&Client->RequestLock);
 	Platform_DestroyMutex(&Client->OutLock);
+	Platform_DestroyMutex(&Client->InLock);
 	Platform_DestroyMutex(&Client->IdLock);
 
 	// TODO: Heap size helper
@@ -396,14 +401,12 @@ DoFlush(client *Client, void *Data, s32 Timeout)
 {
 	Assert(Client);
 	while (true) {
-		Platform_LockMutex(&Client->OutLock);
 		sys_errno Result = WriteToSocket(
 			AtomicLoad(&Client->Socket),
 			Data,
 			&Client->OutDataSize,
 			(sys_cmsghdr *) Client->OutFilesData
 		);
-		Platform_UnlockMutex(&Client->OutLock);
 		if (Result == 0) return 0;
 
 		if (Result == -SYS_EAGAIN)
@@ -427,7 +430,9 @@ void
 Flush(client *Client, s32 Timeout)
 {
 	Assert(Client);
+	Platform_LockMutex(&Client->OutLock);
 	sys_errno Result = DoFlush(Client, Client->OutData, Timeout);
+	Platform_UnlockMutex(&Client->OutLock);
 
 	if (Result == -SYS_ETIMEDOUT)
 		ConnectionWarning(

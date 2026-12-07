@@ -32,8 +32,14 @@ typedef struct client {
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
+	mutex_handle InLock;
+	u16			 InWordCount;
+	u16			 InFileCount;
+	wl_uint		 InWords[1024];
+	wl_file		 InFiles[SYS_SCM_MAX_FD];
+	void		*DirectIn;
+
 	mutex_handle OutLock;
-	mutex_handle RequestLock;
 	u16			 OutDataSize;
 	u08			 OutData[4096];
 	u08			 OutFilesData[ALIGN_UP(
@@ -71,4 +77,6 @@ client *CreateConnection(void);
 void	DestroyConnection(client *Client);
 
 void Flush(client *Client, s32 Timeout);
+
+/// \pre Must be holding \ref client.OutLock.
 bool FlushInternal(client *Client, void *Data);

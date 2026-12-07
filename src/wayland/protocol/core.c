@@ -34,3 +34,11 @@ WL_DEFINE_SOURCE(WL_REGION)
 WL_DEFINE_SOURCE(WL_SUBCOMPOSITOR)
 WL_DEFINE_SOURCE(WL_SUBSURFACE)
 WL_DEFINE_SOURCE(WL_FIXES)
+
+wl_display *
+WlDisplay(void)
+{
+	client *Client = CreateConnection();
+	if (!Client) return nullptr;
+	return (wl_display *) &Client->Display->Object.Wl;
+}

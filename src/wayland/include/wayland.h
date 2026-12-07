@@ -75,9 +75,8 @@ typedef struct wl_interface {
 	void (* const * const VTable)(void);
 } wl_interface;
 
-typedef struct wl_event wl_event;
-
 typedef struct wl_queue {
+	bool (* const NextEvent)(struct wl_queue *This, s32 Timeout);
 	void (* const Destroy)(struct wl_queue *This);
 } wl_queue;
 

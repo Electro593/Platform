@@ -7,7 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "../event.h"
 #include "protocol.h"
 
 #include <shared.h>

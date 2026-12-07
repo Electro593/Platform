@@ -750,7 +750,6 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					*New = &NewObject->Wl;
 					WriteWord(&Request, NewObject->Wl.Id);
 				} else {
-					// TODO: Is there any way to avoid returning a nullptr here?
 					*New = nullptr;
 				}
 				break;

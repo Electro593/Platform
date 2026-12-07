@@ -15,6 +15,7 @@
 typedef struct client client;
 
 typedef struct event {
+	wl_uint *Words;
 } event;
 
 typedef struct queue {
@@ -27,13 +28,9 @@ typedef struct queue {
 
 queue *ToQueue(wl_queue *WlQueue);
 
+bool NextEvent(queue *Queue, s32 Timeout);
+
 queue *CreateQueue(client *Client);
-
-/// \warning Must not be called after \p Queue is destroyed.
-void AcquireQueue(queue *Queue);
-
-/// \warning Must not be called after \p Queue is destroyed.
-void ReleaseQueue(queue *Queue);
-
-/// \warning Must not be called after \p Queue is destroyed.
-void DestroyQueue(queue *Queue);
+void   AcquireQueue(queue *Queue);
+void   ReleaseQueue(queue *Queue);
+void   DestroyQueue(queue *Queue);

@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "../client.h"	// IWYU pragma: export
 #include "../event.h"	// IWYU pragma: export
 #include "../macro.h"	// IWYU pragma: export
 #include "../object.h"	// IWYU pragma: export

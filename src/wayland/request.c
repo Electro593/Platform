@@ -43,16 +43,12 @@ MaybeCompact(request *Request, usize WithCount)
 	u08 *ConnectionWordsEnd = Client->OutData + sizeof(Client->OutData);
 	if (RequestWordsEnd <= ConnectionWordsEnd) return true;
 
-	Platform_LockMutex(&Client->OutLock);
-
 	if (Client->OutDataSize) {
 		sys_cmsghdr *Files		  = (sys_cmsghdr *) Client->OutFilesData;
 		u16			 OldFilesSize = Files->Length;
 		u16			 OldDataSize  = Client->OutDataSize;
 
-		Platform_UnlockMutex(&Client->OutLock);
 		if (!FlushInternal(Client, Client->OutData)) return false;
-		Platform_LockMutex(&Client->OutLock);
 
 		if (OldFilesSize != Files->Length) {
 			Assert(!Files->Length);
@@ -85,7 +81,6 @@ MaybeCompact(request *Request, usize WithCount)
 		Mem_Cpy(Request->Words, OldWords, Request->WordCount * sizeof(wl_uint));
 	}
 
-	Platform_UnlockMutex(&Client->OutLock);
 	return true;
 }
 
@@ -149,17 +144,15 @@ BeginRequest(const object *Object, u16 Opcode)
 	Assert(Object);
 	client *Client = ObjectConnection(Object);
 
-	Platform_LockMutex(&Client->RequestLock);
+	Platform_LockMutex(&Client->OutLock);
 	request Request = {};
 
-	Platform_LockMutex(&Client->OutLock);
 	if (IsConnected(Client)) {
 		Request.IsInitialized = true;
 		Request.Words = (wl_uint *) (Client->OutData + Client->OutDataSize);
 		Request.Files =
 			(wl_file *) ((sys_cmsghdr *) Client->OutFilesData)->Data;
 	}
-	Platform_UnlockMutex(&Client->OutLock);
 
 	WriteWord(&Request, Object->Wl.Id);
 	WriteWord(&Request, Opcode);
@@ -176,17 +169,15 @@ EndRequest(request *Request)
 	if (Request->IsInitialized) {
 		Request->Words[1] |= (Request->WordCount * sizeof(wl_uint)) << 16;
 
-		Platform_LockMutex(&Client->OutLock);
 		sys_cmsghdr *Files = (sys_cmsghdr *) Client->OutFilesData;
 		Assert(Client->OutData + Client->OutDataSize == (u08 *) Request->Words);
 		Assert(Client->OutFilesData + Files->Length == (u08 *) Request->Files);
 		Client->OutDataSize += Request->WordCount * sizeof(wl_uint);
 		Files->Length		+= Request->FileCount * sizeof(wl_file);
-		Platform_UnlockMutex(&Client->OutLock);
 
 		if (Request->IsDirect) FlushInternal(Client, Request->Words);
 		DestroyRequest(Request);
 	}
 
-	Platform_UnlockMutex(&Client->RequestLock);
+	Platform_UnlockMutex(&Client->OutLock);
 }

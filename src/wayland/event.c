@@ -11,6 +11,7 @@
 
 #include "client.h"
 
+#include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
@@ -24,17 +25,30 @@ ToQueue(wl_queue *WlQueue)
 	return (queue *) ((u08 *) WlQueue - OFFSET_OF(queue, Wl));
 }
 
+static bool
+WlQueueNextEvent(wl_queue *This, s32 Timeout)
+{ return This && NextEvent(ToQueue(This), Timeout); }
+
 static void
 WlQueueDestroy(wl_queue *This)
 {
 	if (This) DestroyQueue(ToQueue(This));
 }
 
+bool NextEvent(queue *Queue, s32 Timeout) {
+	Platform_LockMutex(&Queue->Client->InLock);
+	// If an event is ready, send it.
+	// Otherwise, poll the socket.
+	// If data is found, enqueue it.
+	// If data is ready, send it.
+	Platform_UnlockMutex(&Queue->Client->InLock);
+}
+
 queue *
 CreateEventQueue(client *Client)
 {
 	Assert(Client);
-	queue  QueueDefn = {{WlQueueDestroy}, Client, 1};
+	queue  QueueDefn = {{WlQueueNextEvent, WlQueueDestroy}, Client, 1};
 	queue *Queue	 = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
 	return Queue;
