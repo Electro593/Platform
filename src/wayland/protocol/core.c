@@ -9,7 +9,23 @@
 
 #include "protocol.h"
 
+#include <shared.h>
 #include <wayland/core.h>
+
+void
+DisplaySyncDone(wl_callback *This, u32 Data)
+{
+	(void) Data;
+	*(bool *) This->UserData = true;
+}
+
+wl_display *
+WlDisplay(void)
+{
+	client *Client = CreateClient();
+	if (!Client) return nullptr;
+	return (wl_display *) &Client->Display->Object.Wl;
+}
 
 WL_DEFINE_SOURCE(WL_DISPLAY)
 WL_DEFINE_SOURCE(WL_REGISTRY)
@@ -34,11 +50,3 @@ WL_DEFINE_SOURCE(WL_REGION)
 WL_DEFINE_SOURCE(WL_SUBCOMPOSITOR)
 WL_DEFINE_SOURCE(WL_SUBSURFACE)
 WL_DEFINE_SOURCE(WL_FIXES)
-
-wl_display *
-WlDisplay(void)
-{
-	client *Client = CreateClient();
-	if (!Client) return nullptr;
-	return (wl_display *) &Client->Display->Object.Wl;
-}

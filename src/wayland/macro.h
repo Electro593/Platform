@@ -494,11 +494,11 @@
 		MAC_CAT2(_WL_DISPATCH_ARG((Meta, _WL_ARG_NAME_), Ctor), Out), \
 		__VA_ARGS__                                                   \
 	)
-#define _WL_DEFINE_MULTI_CTOR_REQUEST(Meta, ...)                          \
-	_WL_MULTI_CTOR_REQUEST_HEADER(Meta, __VA_ARGS__)                      \
-	{                                                                     \
-		if (This)                                                         \
-			_WL_HANDLE_REQUEST(Meta, MAC_HEAD(__VA_ARGS__), __VA_ARGS__); \
+#define _WL_DEFINE_MULTI_CTOR_REQUEST(Meta, ...)                      \
+	_WL_MULTI_CTOR_REQUEST_HEADER(Meta, __VA_ARGS__)                  \
+	{                                                                 \
+		if (!This) return;                                            \
+		_WL_HANDLE_REQUEST(Meta, MAC_HEAD(__VA_ARGS__), __VA_ARGS__); \
 	}
 #define _WL_DEFINE_REQUEST_(Meta, Ctors, ...)                  \
 	MAC_IF_SINGLE(Ctors)                                       \
@@ -547,28 +547,27 @@
 	typedef struct _WL_TYPE(Spec) _WL_TYPE(Spec);           \
 	exported extern const wl_interface _WL_INTERFACE(Spec);
 
-#define WL_DEFINE_HEADER(Spec)                                         \
-	struct _WL_TYPE(Spec) {                                            \
-		const wl_uint			   Id;                                 \
-		const wl_uint			   Version;                            \
-		const wl_interface * const Interface;                          \
-		wl_display * const		   Display;                            \
-		wl_queue *MAC_UNLESS (_WL_IS_BASE(Spec))(const) atomic Queue;  \
-		MAC_IF (_WL_IS_BASE(Spec))                                     \
-			(const void * const, void *) atomic UserData;              \
-		MAC_IF (_WL_NO_REQUESTS(Spec))                                 \
-			(void (* const * const Requests)(void),                    \
-			 struct {                                                  \
-				 _WL_FOREACH_REQUEST(Spec, _WL_DECLARE_STRUCT_REQUEST) \
-			 } * const Requests);                                      \
-		MAC_IF (_WL_NO_EVENTS(Spec))                                   \
-			(void (* const atomic * const Events)(void),               \
-			 struct {                                                  \
-				 _WL_FOREACH_EVENT(Spec, _WL_DECLARE_STRUCT_EVENT)     \
-			 } * const Events);                                        \
-		MAC_IF (_WL_IS_BASE(Spec))                                     \
-			(void (*Builtins[])(void);                                 \
-			 , _WL_FOREACH_BUILTIN(Spec, _WL_DECLARE_STRUCT_BUILTIN))  \
+#define WL_DEFINE_HEADER(Spec)                                            \
+	struct _WL_TYPE(Spec) {                                               \
+		const wl_uint			   Id;                                    \
+		const wl_uint			   Version;                               \
+		const wl_interface * const Interface;                             \
+		wl_display * const		   Display;                               \
+		wl_queue *MAC_UNLESS (_WL_IS_BASE(Spec))(const) atomic Queue;     \
+		MAC_IF (_WL_IS_BASE(Spec)) (const void * const, void *) UserData; \
+		MAC_IF (_WL_NO_REQUESTS(Spec))                                    \
+			(void (* const * const Requests)(void),                       \
+			 struct {                                                     \
+				 _WL_FOREACH_REQUEST(Spec, _WL_DECLARE_STRUCT_REQUEST)    \
+			 } * const Requests);                                         \
+		MAC_IF (_WL_NO_EVENTS(Spec))                                      \
+			(void (* const atomic * const Events)(void),                  \
+			 struct {                                                     \
+				 _WL_FOREACH_EVENT(Spec, _WL_DECLARE_STRUCT_EVENT)        \
+			 } * const Events);                                           \
+		MAC_IF (_WL_IS_BASE(Spec))                                        \
+			(void (*Builtins[])(void);                                    \
+			 , _WL_FOREACH_BUILTIN(Spec, _WL_DECLARE_STRUCT_BUILTIN))     \
 	};
 
 #define WL_DEFINE_SOURCE(Spec)                                      \

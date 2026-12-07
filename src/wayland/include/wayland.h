@@ -76,7 +76,7 @@ typedef struct wl_interface {
 } wl_interface;
 
 typedef struct wl_queue {
-	bool (* const NextEvent)(struct wl_queue *This, s32 Timeout);
+	bool (* const Next)(struct wl_queue *This, s32 Timeout);
 	void (* const Destroy)(struct wl_queue *This);
 } wl_queue;
 

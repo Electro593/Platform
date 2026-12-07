@@ -12,6 +12,7 @@
 #include "../../macro.h"
 
 #include <shared.h>
+#include <util/intrin.h>
 
 #undef WL_BUILTINS
 #define WL_BUILTINS(Btn, C)                                                  \
@@ -21,32 +22,44 @@
 		return (WL_TYPEC(C) *) &Shim->Wl;                                    \
 	})                                                                       \
 	Btn(D(C, LinkQueue), D(, WL_QUEUE, true), {                              \
-		if (This)                                                            \
-			LinkQueue(                                                       \
-				ToObjectMut((wl_object *) This),                             \
-				WlQueue ? ToQueue(WlQueue) : nullptr                         \
-			);                                                               \
+		if (!This) return;                                                   \
+		LinkQueue(                                                           \
+			ToObjectMut((wl_object *) This),                                 \
+			WlQueue ? ToQueue(WlQueue) : nullptr                             \
+		);                                                                   \
 	})                                                                       \
 	Btn(D(C, DestroyClient), {                                               \
-		if (This) DestroyObject(ToObjectMut((wl_object *) This));            \
+		if (!This) return;                                                   \
+		DestroyObject(ToObjectMut((wl_object *) This), false);               \
 	})
 
+// TODO: Sync timeout
 /// The error callback on client errors is not re-entrant!
-#define WL_DISPLAY(Def, Btn, Req, Evt, C)                                     \
-	Def(WlDisplay, wl_display)                                                \
-	Btn(O(C, Flush), I(Timeout), {                                            \
-		if (This)                                                             \
-			Flush(ObjectClient(ToObject((const wl_object *) This)), Timeout); \
-	})                                                                        \
-	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                     \
-		if (!This) return nullptr;                                            \
-		queue *Queue =                                                        \
-			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));    \
-		return &Queue->Wl;                                                    \
-	})                                                                        \
-	Req(O(C, Sync), N(WL_CALLBACK))                                           \
-	Req(O(C, GetRegistry), N(WL_REGISTRY))                                    \
-	Evt(O(C, Error), O(WL_OBJECT), U(Code), S(Message))                       \
+#define WL_DISPLAY(Def, Btn, Req, Evt, C)                                       \
+	Def(WlDisplay, wl_display)                                                  \
+	Btn(O(C, Sync), I(Timeout), {                                               \
+		if (!This) return;                                                      \
+		bool		 Done	= false;                                            \
+		client		*Client = ObjectClient(ToObject((const wl_object *) This)); \
+		wl_callback *WlCallback = This->Requests->Sync(This);                   \
+		WlCallback->UserData	= &Done;                                        \
+		AtomicStore(&WlCallback->Events->Done, DisplaySyncDone);                \
+		while (!Done && IsConnected(Client))                                    \
+			This->Queue->Next(This->Queue, -1);                                 \
+	})                                                                          \
+	Btn(O(C, Flush), I(Timeout), {                                              \
+		if (!This) return;                                                      \
+		Flush(ObjectClient(ToObject((const wl_object *) This)), Timeout);       \
+	})                                                                          \
+	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                       \
+		if (!This) return nullptr;                                              \
+		queue *Queue =                                                          \
+			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));      \
+		return &Queue->Wl;                                                      \
+	})                                                                          \
+	Req(O(C, Sync), N(WL_CALLBACK))                                             \
+	Req(O(C, GetRegistry), N(WL_REGISTRY))                                      \
+	Evt(O(C, Error), O(WL_OBJECT), U(Code), S(Message))                         \
 	Evt(O(C, DeleteId), U(Id))
 
 typedef enum wl_display_error : u32 {

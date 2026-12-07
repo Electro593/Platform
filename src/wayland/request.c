@@ -275,6 +275,21 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 	client *Client	= ObjectClient(Object);
 	request Request = BeginRequest(Object, Opcode);
 
+	if (Method->Since > Object->Wl.Version)
+		RequestError(
+			&Request,
+			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
+			"request does not exist until v%u",
+			Method->Since
+		);
+	if (Method->Until < Object->Wl.Version)
+		RequestError(
+			&Request,
+			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
+			"request does not exist after v%u",
+			Method->Until
+		);
+
 	for (usize I = 1, CI = 0, AI = 0; I < Method->Format.Length; I++, AI++) {
 		char C = Method->Format.Text[I];
 		bool Nullable =
@@ -382,7 +397,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 							&Request,
 							AI,
 							WL_CLIENT_ERROR_INVALID_ARGUMENT,
-							"array is null with a non-zero size of %zu",
+							"array is null with a non-zero size of %u",
 							Array.Size
 						);
 					WriteWord(&Request, 0);
@@ -479,7 +494,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					);
 				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
 				if (Destroyed && !CrossDisplay)
-					DestroyObject(ToObjectMut(Destroyed)->Base);
+					DestroyObject(ToObjectMut(Destroyed), true);
 				break;
 
 			default: Assert(false);
@@ -512,6 +527,6 @@ HandleDestroy(object *Object, u16 Opcode, ...)
 	va_list List;
 	VA_Start(List, Opcode);
 	HandleRequestV(Object, Opcode, List);
-	DestroyObject(Object->Base);
+	DestroyObject(Object, true);
 	VA_End(List);
 }

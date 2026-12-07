@@ -14,7 +14,6 @@
 #include <shared.h>
 #include <wayland.h>
 #include <wayland/core.h>
-#include <wayland/event.h>
 
 #define MIN_CLIENT_OBJECT_ID 1
 #define MIN_SERVER_OBJECT_ID 0xFF000000
@@ -28,6 +27,7 @@
 #define SERVER_CHUNK_COUNT			(24 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
 
 typedef struct client client;
+typedef struct queue  queue;
 
 typedef usize object_ref;
 
@@ -40,7 +40,7 @@ typedef struct object_id_range {
 WL_DEFINE_HEADER(WL_OBJECT)
 
 typedef struct object {
-	struct object * const Base;
+	bool IsShim;
 
 	wl_object Wl;
 } object;
@@ -64,6 +64,8 @@ void FreeObjectId(client *Client, u32 Id);
 
 void InitObjects(client *Client);
 
+// TODO: Display roundtrip
+
 object *CreateObject(
 	client			   *Client,
 	u32					Id,
@@ -78,6 +80,10 @@ object *CreateChildObject(
 	u32					Id
 );
 object *CreateShimObject(const object *Object);
+
+/// \pre The calling thread must have already acquired the object.
+object *GetObject(const client *Client, u32 Id);
+
 object *AcquireObject(const client *Client, u32 Id);
-void	ReleaseObject(object *Object);
-void	DestroyObject(object *Object);
+void	ReleaseObject(client *Client, u32 Id, bool Destroy);
+void	DestroyObject(object *Object, bool FollowShim);

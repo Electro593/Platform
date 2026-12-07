@@ -348,17 +348,19 @@ InitObjects(client *Client)
 		Client->Display,
 		&(display_object){
 			Client,
-			{&Client->Display->Object,
-			 {
-				 MIN_CLIENT_OBJECT_ID,
-				 1,
-				 &WlDisplayInterface,
-				 (wl_display *) &Client->Display->Object.Wl,
-				 &Queue->Wl,
-				 nullptr,
-				 WlDisplayInterface.VTable + WlDisplayInterface.BuiltinCount,
-				 Events,
-			 }}
+			{
+				false,
+				{
+					MIN_CLIENT_OBJECT_ID,
+					1,
+					&WlDisplayInterface,
+					(wl_display *) &Client->Display->Object.Wl,
+					&Queue->Wl,
+					nullptr,
+					WlDisplayInterface.VTable + WlDisplayInterface.BuiltinCount,
+					Events,
+				},
+			},
 		},
 		sizeof(display_object)
 	);
@@ -380,12 +382,10 @@ InitializeObject(
 	const wl_interface *Interface,
 	wl_queue		   *WlQueue,
 	void (* const atomic * const Events)(void),
-	object *ShimBase,
-	bool	IsShim
+	bool IsShim
 )
 {
 	AcquireQueue(ToQueue(WlQueue));
-	Assert(Id != MIN_CLIENT_OBJECT_ID || IsShim);
 
 	usize BuiltinsSize = Interface->BuiltinCount * sizeof(Interface->VTable[0]);
 	object *Object =
@@ -394,7 +394,7 @@ InitializeObject(
 	Mem_Cpy(
 		Object,
 		&(object){
-			Id && IsShim ? ShimBase : Object,
+			IsShim,
 			{
 				Id,
 				Version ? Version : 1,
@@ -451,7 +451,6 @@ CreateObject(
 		Interface,
 		WlQueue,
 		Events,
-		nullptr,
 		false
 	);
 
@@ -504,14 +503,30 @@ CreateShimObject(const object *Object)
 
 	return InitializeObject(
 		Client,
-		Object->Wl.Id,
+		Base ? Object->Wl.Id : 0,
 		Object->Wl.Version,
 		Object->Wl.Interface,
 		WlQueue,
 		nullptr,
-		Base,
-		true
+		Base
 	);
+}
+
+object *GetObject(const client *Client, u32 Id) {
+	Assert(Client);
+
+	usize ChunkId	  = ObjectRefChunkId(Id);
+	usize ChunkOffset = ObjectRefChunkOffset(Id);
+
+	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
+	if (!Chunk) return nullptr;
+
+	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	Assert(Ref);
+
+	unpacked_ref Unpacked = UnpackRef(Ref);
+	if (Unpacked.Destroyed) return nullptr;
+	return GetUnpackedObject(Client, Unpacked);
 }
 
 object *
@@ -554,12 +569,8 @@ AcquireObject(const client *Client, u32 Id)
 }
 
 void
-ReleaseObject(object *Object)
+ReleaseObject(client *Client, u32 Id, bool Destroy)
 {
-	Assert(Object);
-	client *Client = ObjectClient(Object);
-
-	usize Id		  = Object->Wl.Id;
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
@@ -568,73 +579,65 @@ ReleaseObject(object *Object)
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
+		if (Destroy && !Ref) return;
 		Assert(Ref);
 
 		unpacked_ref Unpacked = UnpackRef(Ref);
 		Assert(Unpacked.RefCount);
+		if (Destroy && Unpacked.Destroyed) return;
+		Unpacked.Destroyed |= Destroy;
 		Unpacked.RefCount--;
 
-		if (Unpacked.RefCount) {
-			bool Success = AtomicCompareExchange(
+		object *Object = GetUnpackedObject(Client, Unpacked);
+
+		bool Success;
+		if (Unpacked.RefCount)
+			Success = AtomicCompareExchange(
 				&Chunk[ChunkOffset],
 				&Ref,
 				PackRef(Unpacked),
 				ATOMIC_FENCE_STORE
 			);
-			if (Success) return;
-		} else {
-			Assert(Unpacked.Destroyed);
-			if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0)) {
+		else Success = AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0);
+
+		if (Success) {
+			if (Destroy)
+				ReleaseQueue(
+					ToQueue(AtomicExchange(&Object->Wl.Queue, nullptr))
+				);
+
+			if (!Unpacked.RefCount) {
+				Assert(Unpacked.Destroyed);
+
 				if (Id == 1) {
 					DestroyClient(Client);
 				} else {
 					if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);
 					DestroyRawObject(Object);
 				}
-				return;
 			}
+			return;
 		}
 	}
 }
 
 void
-DestroyObject(object *Object)
+DestroyObject(object *Object, bool FollowShim)
 {
 	Assert(Object);
 	client *Client = ObjectClient(Object);
 
-	if (!Object->Wl.Id) {
+	usize Id = Object->Wl.Id;
+	if (!Id) {
 		DestroyRawObject(Object);
 		return;
 	}
 
-	if (Object->Base != Object) {
-		object *Base = Object->Base;
+	if (Object->IsShim && !FollowShim) {
 		DestroyRawObject(Object);
-		if (Base) ReleaseObject(Base);
+		ReleaseObject(Client, Id, false);
 		return;
 	}
 
-	usize Id		  = Object->Wl.Id;
-	usize ChunkId	  = ObjectRefChunkId(Id);
-	usize ChunkOffset = ObjectRefChunkOffset(Id);
-
-	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
-	Assert(Chunk);
-
-	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
-	while (true) {
-		if (!Ref) return;
-
-		unpacked_ref Unpacked = UnpackRef(Ref);
-		if (Unpacked.Destroyed) return;
-		Unpacked.Destroyed = true;
-
-		object_ref Packed = PackRef(Unpacked);
-		if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, Packed)) {
-			ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, nullptr)));
-			ReleaseObject(Object);
-			return;
-		}
-	}
+	ReleaseObject(Client, Id, true);
 }

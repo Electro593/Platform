@@ -119,15 +119,19 @@ ConnectToSocket(void)
 	string XdgRuntimeDir  = Platform_GetEnvParam(CStringL("XDG_RUNTIME_DIR"));
 	string WaylandDisplay = Platform_GetEnvParam(CStringL("WAYLAND_DISPLAY"));
 	if (WaylandDisplay.Length) {
-		Stack_Push();
-		if (WaylandDisplay.Text[0] == '/')
+		if (WaylandDisplay.Text[0] == '/') {
+			Stack_Push();
 			Socket = ConnectToSocketByName(WaylandDisplay);
-		else if (XdgRuntimeDir.Length)
+			Stack_Pop();
+			if (Socket >= 0) return Socket;
+		} else if (XdgRuntimeDir.Length) {
+			Stack_Push();
 			Socket = ConnectToSocketByName(
 				FStringL("%s/%s", XdgRuntimeDir, WaylandDisplay)
 			);
-		Stack_Pop();
-		if (Socket >= 0) return Socket;
+			Stack_Pop();
+			if (Socket >= 0) return Socket;
+		}
 	}
 
 	if (XdgRuntimeDir.Length) {
@@ -232,7 +236,7 @@ bool
 IsConnected(const client *Client)
 {
 	Assert(Client);
-	return IsSocketConnected(AtomicLoad(&Client->Socket));
+	return AtomicLoad(&Client->Socket) >= 0;
 }
 
 bool
