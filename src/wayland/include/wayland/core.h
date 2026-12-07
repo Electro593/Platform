@@ -33,6 +33,13 @@
 
 #define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
 	Def(WlDisplay, wl_display)                                                 \
+	Btn(O(C, Flush), I(Timeout), {                                             \
+		if (This)                                                              \
+			Flush(                                                             \
+				ObjectConnection(ToObject((const wl_object *) This)),          \
+				Timeout                                                        \
+			);                                                                 \
+	})                                                                         \
 	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                      \
 		if (!This) return nullptr;                                             \
 		queue *Queue =                                                         \

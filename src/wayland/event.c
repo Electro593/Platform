@@ -9,7 +9,7 @@
 
 #include "event.h"
 
-#include "connection.h"
+#include "client.h"
 
 #include <shared.h>
 #include <util/intrin.h>
@@ -31,11 +31,11 @@ WlQueueDestroy(wl_queue *This)
 }
 
 queue *
-CreateEventQueue(connection *Connection)
+CreateEventQueue(client *Client)
 {
-	Assert(Connection);
-	queue  QueueDefn = {{WlQueueDestroy}, Connection, 1};
-	queue *Queue	 = Heap_AllocateA(Connection->Heap, sizeof(QueueDefn));
+	Assert(Client);
+	queue  QueueDefn = {{WlQueueDestroy}, Client, 1};
+	queue *Queue	 = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
 	return Queue;
 }
@@ -51,8 +51,8 @@ AcquireQueue(queue *Queue)
 
 		if (RefCount == U32_MAX) {
 			ConnectionError(
-				Queue->Connection,
-				WL_CLIENT_ERROR_TOO_MANY_QUEUE_LIKS,
+				Queue->Client,
+				WL_CLIENT_ERROR_TOO_MANY_REFS,
 				"the queue at %p cannot have more than %u linked objects",
 				&Queue->Wl,
 				U32_MAX
@@ -98,8 +98,8 @@ DestroyQueue(queue *Queue)
 	}
 
 	ConnectionError(
-		Queue->Connection,
-		WL_CLIENT_ERROR_DESTROYED_ACTIVE_QUEUE,
+		Queue->Client,
+		WL_CLIENT_ERROR_ACTIVE_QUEUE,
 		"attempted to destroy the queue at %p while %u objects are still "
 		"linked to it",
 		&Queue->Wl,

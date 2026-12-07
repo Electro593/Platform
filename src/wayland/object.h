@@ -27,7 +27,7 @@
 #define CLIENT_CHUNK_COUNT			(32 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
 #define SERVER_CHUNK_COUNT			(24 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
 
-typedef struct connection connection;
+typedef struct client client;
 
 typedef usize object_ref;
 
@@ -46,26 +46,26 @@ typedef struct object {
 } object;
 
 typedef struct display_object {
-	connection * const Connection;
+	client * const Client;
 
 	object Object;
 } display_object;
 
 const object *ToObject(const wl_object *WlObject);
 object		 *ToObjectMut(wl_object *WlObject);
-connection	 *ObjectConnection(const object *Object);
+client		 *ObjectConnection(const object *Object);
 
-wl_display *ConnectionDisplay(connection *Connection);
+wl_display *ConnectionDisplay(client *Client);
 
 void LinkQueue(object *Object, queue *Queue);
 
-display_object *InitObjects(connection *Connection);
+display_object *InitObjects(client *Client);
 
-u32	 AllocateObjectId(connection *Connection);
-void FreeObjectId(connection *Connection, u32 Id);
+u32	 AllocateObjectId(client *Client);
+void FreeObjectId(client *Client, u32 Id);
 
 object *CreateObject(
-	connection		   *Connection,
+	client			   *Client,
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
@@ -78,7 +78,7 @@ object *CreateChildObject(
 	u32					Id
 );
 object *CreateShimObject(const object *Object);
-object *AcquireObject(const connection *Connection, u32 Id);
+object *AcquireObject(const client *Client, u32 Id);
 void	ReleaseObject(object *Object);
 void	DestroyObject(object *Object);
 

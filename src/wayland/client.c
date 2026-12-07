@@ -7,8 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "connection.h"
-
+#include "client.h"
 #include "event.h"
 #include "object.h"
 
@@ -41,28 +40,26 @@ IsSocketConnected(sys_fd Socket)
 }
 
 static sys_errno
-PollSocketForWrite(sys_fd Socket, usize Timeout, usize MaxTimeout)
+PollSocketForWrite(sys_fd Socket, s32 Timeout)
 {
 	if (Socket < 0) return 0;
 
-	usize TotalTimeout = 0;
-	while (TotalTimeout < MaxTimeout) {
+	while (true) {
 		sys_pollfd Poll = {
 			.FileDescriptor	 = Socket,
 			.RequestedEvents = SYS_POLLOUT
 		};
-		sys_errno Result  = Sys_Poll(&Poll, 1, Timeout);
-		TotalTimeout	 += MaxTimeout;
-
+		sys_errno Result = Sys_Poll(&Poll, 1, Timeout);
 		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
+
 		if (Result < 0) return Result;
 
 		if (Poll.ReturnedEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL))
 			return -SYS_ECONNRESET;
-		if (Poll.ReturnedEvents & SYS_POLLOUT) return 0;
-	}
 
-	return -SYS_ETIMEDOUT;
+		if (Poll.ReturnedEvents & SYS_POLLOUT) return 0;
+		return -SYS_ETIMEDOUT;
+	}
 }
 
 internal sys_fd
@@ -85,8 +82,7 @@ ConnectToSocketByName(string Name)
 	sys_errno Result =
 		Sys_Connect(Socket, (sys_sockaddr *) &Address, sizeof(Address));
 	if (Result == 0) return Socket;
-	if (Result == -SYS_EAGAIN && !PollSocketForWrite(Socket, 50, 500))
-		return true;
+	if (Result == -SYS_EAGAIN && !PollSocketForWrite(Socket, 100)) return true;
 
 	Sys_Close(Socket);
 	return -SYS_EINVAL;
@@ -157,6 +153,11 @@ WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 		Message.ControlSize = ALIGN_UP(Files->Length, sizeof(Files->Data[0]));
 	};
 
+	if (!*DataSize) {
+		Assert(!FilesSize);
+		return 0;
+	}
+
 	while (true) {
 		ssize Result =
 			Sys_SendMsg(Socket, &Message, SYS_MSG_DONTWAIT | SYS_MSG_NOSIGNAL);
@@ -199,17 +200,17 @@ WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 }
 
 bool
-IsConnected(const connection *Connection)
+IsConnected(const client *Client)
 {
-	Assert(Connection);
-	return IsSocketConnected(AtomicLoad(&Connection->Socket));
+	Assert(Client);
+	return IsSocketConnected(AtomicLoad(&Client->Socket));
 }
 
 bool
-Disconnect(connection *Connection)
+Disconnect(client *Client)
 {
-	Assert(Connection);
-	sys_fd Socket = AtomicExchange(&Connection->Socket, -SYS_ENOENT);
+	Assert(Client);
+	sys_fd Socket = AtomicExchange(&Client->Socket, -SYS_ENOENT);
 	if (Socket < 0) return false;
 	Sys_Close(Socket);
 	return true;
@@ -217,7 +218,7 @@ Disconnect(connection *Connection)
 
 static void
 ConnectionErrorV(
-	connection	 *Connection,
+	client		 *Client,
 	const object *Object,
 	u32			  Code,
 	bool		  IsError,
@@ -225,12 +226,12 @@ ConnectionErrorV(
 	va_list		  Args
 )
 {
-	Assert(Connection);
+	Assert(Client);
 	Assert(Format);
 
-	if (IsError) Disconnect(Connection);
+	if (IsError) Disconnect(Client);
 
-	wl_display *Display = ConnectionDisplay(Connection);
+	wl_display *Display = ConnectionDisplay(Client);
 	if (!Display->Events->Error) return;
 
 	Display->Events->Error(
@@ -242,11 +243,20 @@ ConnectionErrorV(
 }
 
 void
-ConnectionError(connection *Connection, wl_client_error Code, char *Format, ...)
+ConnectionError(client *Client, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ConnectionErrorV(Connection, nullptr, Code, false, Format, Args);
+	ConnectionErrorV(Client, nullptr, Code, true, Format, Args);
+	VA_End(Args);
+}
+
+void
+ConnectionWarning(client *Client, wl_client_warning Code, char *Format, ...)
+{
+	va_list Args;
+	VA_Start(Args, Format);
+	ConnectionErrorV(Client, nullptr, Code, false, Format, Args);
 	VA_End(Args);
 }
 
@@ -259,7 +269,7 @@ ObjectError(const object *Object, wl_client_error Code, char *Format, ...)
 		ObjectConnection(Object),
 		Object,
 		Code,
-		false,
+		true,
 		Format,
 		Args
 	);
@@ -333,7 +343,7 @@ RequestArgError(
 	VA_End(Args);
 }
 
-connection *
+client *
 CreateConnection(void)
 {
 	sys_fd Socket = ConnectToSocket();
@@ -344,78 +354,103 @@ CreateConnection(void)
 	if (!Data) return nullptr;
 
 	// TODO: Auto-sizing heap
-	heap	   *Heap	   = Heap_Init(Data, HeapSize);
-	connection *Connection = Heap_AllocateA(Heap, sizeof(connection));
-	Connection->HeapSize   = HeapSize;
-	Connection->Heap	   = Heap;
+	heap   *Heap	 = Heap_Init(Data, HeapSize);
+	client *Client	 = Heap_AllocateA(Heap, sizeof(client));
+	Client->HeapSize = HeapSize;
+	Client->Heap	 = Heap;
 
-	AtomicStore(&Connection->Socket, Socket);
+	AtomicStore(&Client->Socket, Socket);
 
-	Connection->Queue = CreateQueue(Connection);
+	Client->Queue = CreateQueue(Client);
 
-	Platform_CreateMutex(&Connection->IdLock);
-	Connection->Display = InitObjects(Connection);
+	Platform_CreateMutex(&Client->IdLock);
+	Client->Display = InitObjects(Client);
 
-	Platform_CreateMutex(&Connection->OutLock);
-	Platform_CreateMutex(&Connection->RequestLock);
-	Connection->OutDataSize = 0;
-	sys_cmsghdr *Files		= (sys_cmsghdr *) Connection->OutFilesData;
-	Files->Length			= sizeof(sys_cmsghdr);
-	Files->Level			= SYS_SOL_SOCKET;
-	Files->Type				= SYS_SCM_RIGHTS;
+	Platform_CreateMutex(&Client->OutLock);
+	Platform_CreateMutex(&Client->RequestLock);
+	Client->OutDataSize = 0;
+	sys_cmsghdr *Files	= (sys_cmsghdr *) Client->OutFilesData;
+	Files->Length		= sizeof(sys_cmsghdr);
+	Files->Level		= SYS_SOL_SOCKET;
+	Files->Type			= SYS_SCM_RIGHTS;
 
-	return Connection;
+	return Client;
 }
 
 void
-DestroyConnection(connection *Connection)
+DestroyConnection(client *Client)
 {
-	Disconnect(Connection);
-	CloseFiles((sys_cmsghdr *) Connection->OutFilesData);
+	Disconnect(Client);
+	CloseFiles((sys_cmsghdr *) Client->OutFilesData);
 
-	Platform_DestroyMutex(&Connection->RequestLock);
-	Platform_DestroyMutex(&Connection->OutLock);
-	Platform_DestroyMutex(&Connection->IdLock);
+	Platform_DestroyMutex(&Client->RequestLock);
+	Platform_DestroyMutex(&Client->OutLock);
+	Platform_DestroyMutex(&Client->IdLock);
 
 	// TODO: Heap size helper
-	Platform_FreeMemory(Connection, Connection->HeapSize);
+	Platform_FreeMemory(Client, Client->HeapSize);
+}
+
+static sys_errno
+DoFlush(client *Client, void *Data, s32 Timeout)
+{
+	Assert(Client);
+	while (true) {
+		Platform_LockMutex(&Client->OutLock);
+		sys_errno Result = WriteToSocket(
+			AtomicLoad(&Client->Socket),
+			Data,
+			&Client->OutDataSize,
+			(sys_cmsghdr *) Client->OutFilesData
+		);
+		Platform_UnlockMutex(&Client->OutLock);
+		if (Result == 0) return 0;
+
+		if (Result == -SYS_EAGAIN)
+			Result = PollSocketForWrite(AtomicLoad(&Client->Socket), Timeout);
+
+		if (Result == -SYS_ETIMEDOUT) return -SYS_ETIMEDOUT;
+
+		if (Result != 0) {
+			if (Disconnect(Client))
+				ConnectionError(
+					Client,
+					WL_CLIENT_ERROR_DISCONNECTED,
+					"lost client to the wayland server"
+				);
+			return -SYS_ECONNRESET;
+		}
+	}
+}
+
+void
+Flush(client *Client, s32 Timeout)
+{
+	Assert(Client);
+	sys_errno Result = DoFlush(Client, Client->OutData, Timeout);
+
+	if (Result == -SYS_ETIMEDOUT)
+		ConnectionWarning(
+			Client,
+			WL_CLIENT_WARNING_WRITE_TIMEOUT,
+			"request buffer was not fully flushed"
+		);
 }
 
 bool
-FlushInternal(connection *Connection, void *Data)
+FlushInternal(client *Client, void *Data)
 {
-	Assert(Connection);
-	while (true) {
-		sys_errno Result = WriteToSocket(
-			AtomicLoad(&Connection->Socket),
-			Data,
-			&Connection->OutDataSize,
-			(sys_cmsghdr *) Connection->OutFilesData
+	Assert(Client);
+	sys_errno Result = DoFlush(Client, Data, 50);
+
+	if (Result == -SYS_ETIMEDOUT) {
+		ConnectionError(
+			Client,
+			WL_CLIENT_ERROR_WRITE_TIMEOUT,
+			"request buffer could not be flushed"
 		);
-		if (Result == 0) return true;
-
-		if (Result == -SYS_EAGAIN)
-			Result = PollSocketForWrite(AtomicLoad(&Connection->Socket), 5, 50);
-
-		if (Result == -SYS_ETIMEDOUT) {
-			ConnectionError(
-				Connection,
-				WL_CLIENT_ERROR_STALLED_OUT,
-				"request buffer could not be flushed"
-			);
-			return false;
-		}
-
-		if (Result == -SYS_ECONNRESET) {
-			if (Disconnect(Connection))
-				ConnectionError(
-					Connection,
-					WL_CLIENT_ERROR_DISCONNECTED,
-					"lost connection to the wayland server"
-				);
-			return false;
-		}
-
-		Assert(Result == 0);
+		return false;
 	}
+
+	return Result == 0;
 }

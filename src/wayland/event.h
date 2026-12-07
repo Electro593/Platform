@@ -12,19 +12,22 @@
 #include <shared.h>
 #include <wayland.h>
 
-typedef struct connection connection;
+typedef struct client client;
+
+typedef struct event {
+} event;
 
 typedef struct queue {
 	wl_queue Wl;
 
-	connection * const Connection;
+	client * const Client;
 
 	atomic u32 RefCount;
 } queue;
 
 queue *ToQueue(wl_queue *WlQueue);
 
-queue *CreateQueue(connection *Connection);
+queue *CreateQueue(client *Client);
 
 /// \warning Must not be called after \p Queue is destroyed.
 void AcquireQueue(queue *Queue);

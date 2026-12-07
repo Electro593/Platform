@@ -19,7 +19,7 @@
 #define MAX_REQUEST_FILES SYS_SCM_MAX_FD
 
 typedef struct request {
-	connection *Connection;
+	client *Client;
 
 	bool IsInitialized;
 	bool IsDirect;

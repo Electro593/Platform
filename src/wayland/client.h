@@ -18,7 +18,7 @@
 #include <util/memory.h>
 #include <wayland.h>
 
-typedef struct connection {
+typedef struct client {
 	usize HeapSize;
 	heap *Heap;
 
@@ -40,19 +40,14 @@ typedef struct connection {
 		sizeof(sys_cmsghdr) + SYS_SCM_MAX_FD * sizeof(sys_fd),
 		sizeof(usize)
 	)];
-} connection;
+} client;
 
-bool IsConnected(const connection *Connection);
-bool Disconnect(connection *Connection);
+bool IsConnected(const client *Client);
+bool Disconnect(client *Client);
 
 // TODO: Make these const char * restrict
 // TODO: Custom format attribute plugin to handle %s
-void ConnectionError(
-	connection	   *Connection,
-	wl_client_error Error,
-	char		   *Format,
-	...
-);
+void ConnectionError(client *Client, wl_client_error Error, char *Format, ...);
 void ObjectError(const object *Object, wl_client_error Code, char *Format, ...);
 void
 ObjectWarning(const object *Object, wl_client_warning Code, char *Format, ...);
@@ -72,7 +67,8 @@ void RequestArgError(
 	...
 );
 
-connection *CreateConnection(void);
-void		DestroyConnection(connection *Connection);
+client *CreateConnection(void);
+void	DestroyConnection(client *Client);
 
-bool FlushInternal(connection *Connection, void *Data);
+void Flush(client *Client, s32 Timeout);
+bool FlushInternal(client *Client, void *Data);

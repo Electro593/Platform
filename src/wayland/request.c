@@ -9,7 +9,7 @@
 
 #include "request.h"
 
-#include "connection.h"
+#include "client.h"
 #include "object.h"
 
 #include <platform/linux/linux.h>
@@ -36,23 +36,23 @@ MaybeCompact(request *Request, usize WithCount)
 	Assert(Request);
 	if (Request->IsDirect) return true;
 
-	connection *Connection = Request->Connection;
+	client *Client = Request->Client;
 
 	u08 *RequestWordsEnd =
 		(u08 *) (Request->Words + Request->WordCount + WithCount);
-	u08 *ConnectionWordsEnd = Connection->OutData + sizeof(Connection->OutData);
+	u08 *ConnectionWordsEnd = Client->OutData + sizeof(Client->OutData);
 	if (RequestWordsEnd <= ConnectionWordsEnd) return true;
 
-	Platform_LockMutex(&Connection->OutLock);
+	Platform_LockMutex(&Client->OutLock);
 
-	if (Connection->OutDataSize) {
-		sys_cmsghdr *Files		  = (sys_cmsghdr *) Connection->OutFilesData;
+	if (Client->OutDataSize) {
+		sys_cmsghdr *Files		  = (sys_cmsghdr *) Client->OutFilesData;
 		u16			 OldFilesSize = Files->Length;
-		u16			 OldDataSize  = Connection->OutDataSize;
+		u16			 OldDataSize  = Client->OutDataSize;
 
-		Platform_UnlockMutex(&Connection->OutLock);
-		if (!FlushInternal(Connection, Connection->OutData)) return false;
-		Platform_LockMutex(&Connection->OutLock);
+		Platform_UnlockMutex(&Client->OutLock);
+		if (!FlushInternal(Client, Client->OutData)) return false;
+		Platform_LockMutex(&Client->OutLock);
 
 		if (OldFilesSize != Files->Length) {
 			Assert(!Files->Length);
@@ -64,9 +64,9 @@ MaybeCompact(request *Request, usize WithCount)
 			Request->Files = (wl_file *) Files->Data;
 		}
 
-		if (OldDataSize != Connection->OutDataSize) {
+		if (OldDataSize != Client->OutDataSize) {
 			wl_uint *OutWords =
-				(wl_uint *) &Connection->OutData[Connection->OutDataSize];
+				(wl_uint *) &Client->OutData[Client->OutDataSize];
 			Mem_Cpy(
 				OutWords,
 				Request->Words,
@@ -81,11 +81,11 @@ MaybeCompact(request *Request, usize WithCount)
 	if (RequestWordsEnd <= ConnectionWordsEnd) {
 		Request->IsDirect = true;
 		wl_uint *OldWords = Request->Words;
-		Request->Words	  = Heap_AllocateA(Connection->Heap, MAX_REQUEST_SIZE);
+		Request->Words	  = Heap_AllocateA(Client->Heap, MAX_REQUEST_SIZE);
 		Mem_Cpy(Request->Words, OldWords, Request->WordCount * sizeof(wl_uint));
 	}
 
-	Platform_UnlockMutex(&Connection->OutLock);
+	Platform_UnlockMutex(&Client->OutLock);
 	return true;
 }
 
@@ -104,7 +104,7 @@ WriteWords(request *Request, usize Size, void *Data)
 	if (!Count) return true;
 
 	if ((usize) Request->WordCount + Count > MAX_REQUEST_WORDS) {
-		Disconnect(Request->Connection);
+		Disconnect(Request->Client);
 		DestroyRequest(Request);
 		Request->IsTooLarge = true;
 		return false;
@@ -129,7 +129,7 @@ WriteFile(request *Request, wl_file File)
 
 	sys_fd Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
 	if (Result < 0) {
-		Disconnect(Request->Connection);
+		Disconnect(Request->Client);
 		DestroyRequest(Request);
 		return false;
 	}
@@ -147,20 +147,19 @@ request
 BeginRequest(const object *Object, u16 Opcode)
 {
 	Assert(Object);
-	connection *Connection = ObjectConnection(Object);
+	client *Client = ObjectConnection(Object);
 
-	Platform_LockMutex(&Connection->RequestLock);
+	Platform_LockMutex(&Client->RequestLock);
 	request Request = {};
 
-	Platform_LockMutex(&Connection->OutLock);
-	if (IsConnected(Connection)) {
+	Platform_LockMutex(&Client->OutLock);
+	if (IsConnected(Client)) {
 		Request.IsInitialized = true;
-		Request.Words =
-			(wl_uint *) (Connection->OutData + Connection->OutDataSize);
+		Request.Words = (wl_uint *) (Client->OutData + Client->OutDataSize);
 		Request.Files =
-			(wl_file *) ((sys_cmsghdr *) Connection->OutFilesData)->Data;
+			(wl_file *) ((sys_cmsghdr *) Client->OutFilesData)->Data;
 	}
-	Platform_UnlockMutex(&Connection->OutLock);
+	Platform_UnlockMutex(&Client->OutLock);
 
 	WriteWord(&Request, Object->Wl.Id);
 	WriteWord(&Request, Opcode);
@@ -172,27 +171,22 @@ void
 EndRequest(request *Request)
 {
 	Assert(Request);
-	connection *Connection = Request->Connection;
+	client *Client = Request->Client;
 
 	if (Request->IsInitialized) {
 		Request->Words[1] |= (Request->WordCount * sizeof(wl_uint)) << 16;
 
-		Platform_LockMutex(&Connection->OutLock);
-		sys_cmsghdr *Files = (sys_cmsghdr *) Connection->OutFilesData;
-		Assert(
-			Connection->OutData + Connection->OutDataSize
-			== (u08 *) Request->Words
-		);
-		Assert(
-			Connection->OutFilesData + Files->Length == (u08 *) Request->Files
-		);
-		Connection->OutDataSize += Request->WordCount * sizeof(wl_uint);
-		Files->Length			+= Request->FileCount * sizeof(wl_file);
-		Platform_UnlockMutex(&Connection->OutLock);
+		Platform_LockMutex(&Client->OutLock);
+		sys_cmsghdr *Files = (sys_cmsghdr *) Client->OutFilesData;
+		Assert(Client->OutData + Client->OutDataSize == (u08 *) Request->Words);
+		Assert(Client->OutFilesData + Files->Length == (u08 *) Request->Files);
+		Client->OutDataSize += Request->WordCount * sizeof(wl_uint);
+		Files->Length		+= Request->FileCount * sizeof(wl_file);
+		Platform_UnlockMutex(&Client->OutLock);
 
-		if (Request->IsDirect) FlushInternal(Connection, Request->Words);
+		if (Request->IsDirect) FlushInternal(Client, Request->Words);
 		DestroyRequest(Request);
 	}
 
-	Platform_UnlockMutex(&Connection->RequestLock);
+	Platform_UnlockMutex(&Client->RequestLock);
 }

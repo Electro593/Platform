@@ -9,7 +9,7 @@
 
 #include "object.h"
 
-#include "connection.h"
+#include "client.h"
 #include "event.h"
 #include "request.h"
 
@@ -47,27 +47,27 @@ ToObjectMut(wl_object *WlObject)
 	return (object *) ((u08 *) WlObject - OFFSET_OF(object, Wl));
 }
 
-connection *
+client *
 ObjectConnection(const object *Object)
 {
 	Assert(Object);
 	display_object *DisplayObject =
 		(display_object *) ToObject((wl_object *) Object->Wl.Display);
-	return DisplayObject->Connection;
+	return DisplayObject->Client;
 }
 
 wl_display *
-GetConnectionDisplay(connection *Connection)
+GetConnectionDisplay(client *Client)
 {
-	Assert(Connection);
-	return (wl_display *) &Connection->Display->Object.Wl;
+	Assert(Client);
+	return (wl_display *) &Client->Display->Object.Wl;
 }
 
 void
 LinkQueue(object *Object, queue *Queue)
 {
 	Assert(Object);
-	if (Queue && ObjectConnection(Object) != Queue->Connection) {
+	if (Queue && ObjectConnection(Object) != Queue->Client) {
 		ObjectError(
 			Object,
 			WL_CLIENT_ERROR_CROSSED_DISPLAYS,
@@ -117,8 +117,8 @@ ObjectRefChunkOffset(u32 Id)
 { return Id & MASK(ObjectRefChunkExp(Id)); }
 
 static atomic object_ref *
-ObjectRefChunk(const connection *Connection, usize ChunkId)
-{ return AtomicLoad(&Connection->ObjectRefChunks[ChunkId]); }
+ObjectRefChunk(const client *Client, usize ChunkId)
+{ return AtomicLoad(&Client->ObjectRefChunks[ChunkId]); }
 
 static object_ref
 PackRef(unpacked_ref Unpacked)
@@ -146,59 +146,58 @@ UnpackRef(object_ref Ref)
 }
 
 static object_ref
-NewObjectRef(const connection *Connection, const object *Object)
+NewObjectRef(const client *Client, const object *Object)
 {
-	Assert(Connection);
+	Assert(Client);
 	Assert(Object);
-	return PackRef((
-		unpacked_ref
-	){(usize) Object - (usize) Connection->Heap, false, false, 1});
+	return PackRef(
+		(unpacked_ref){(usize) Object - (usize) Client->Heap, false, false, 1}
+	);
 }
 
 static object *
-GetUnpackedObject(const connection *Connection, unpacked_ref Unpacked)
+GetUnpackedObject(const client *Client, unpacked_ref Unpacked)
 {
-	Assert(Connection);
-	return (object *) ((u08 *) Connection->Heap + Unpacked.Offset);
+	Assert(Client);
+	return (object *) ((u08 *) Client->Heap + Unpacked.Offset);
 }
 
 display_object *
-InitObjects(connection *Connection)
+InitObjects(client *Client)
 {
-	Assert(Connection);
-	Platform_LockMutex(&Connection->IdLock);
+	Assert(Client);
+	Platform_LockMutex(&Client->IdLock);
 
-	Assert(!Connection->FreeIds);
-	Connection->FreeIds =
-		Heap_AllocateA(Connection->Heap, sizeof(object_id_range));
+	Assert(!Client->FreeIds);
+	Client->FreeIds = Heap_AllocateA(Client->Heap, sizeof(object_id_range));
 
-	*Connection->FreeIds = (object_id_range){
+	*Client->FreeIds = (object_id_range){
 		nullptr,
 		MIN_CLIENT_OBJECT_ID + 1,
 		MIN_SERVER_OBJECT_ID - 1
 	};
 
-	Platform_UnlockMutex(&Connection->IdLock);
+	Platform_UnlockMutex(&Client->IdLock);
 
 	return (display_object *) CreateObject(
-		Connection,
+		Client,
 		MIN_CLIENT_OBJECT_ID,
 		0,
 		WlDisplayInterface,
-		&Connection->Queue->Wl
+		&Client->Queue->Wl
 	);
 }
 
 u32
-AllocateObjectId(connection *Connection)
+AllocateObjectId(client *Client)
 {
-	Platform_LockMutex(&Connection->IdLock);
+	Platform_LockMutex(&Client->IdLock);
 
-	object_id_range *Range = Connection->FreeIds;
+	object_id_range *Range = Client->FreeIds;
 	if (!Range) {
-		Platform_UnlockMutex(&Connection->IdLock);
+		Platform_UnlockMutex(&Client->IdLock);
 		ConnectionError(
-			Connection,
+			Client,
 			WL_CLIENT_ERROR_TOO_MANY_OBJECTS,
 			"already allocated all %u client ids",
 			MIN_SERVER_OBJECT_ID - MIN_CLIENT_OBJECT_ID
@@ -209,27 +208,27 @@ AllocateObjectId(connection *Connection)
 	u32 Id = Range->Start;
 	if (Range->Start >= Range->End) {
 		Assert(Range->Start == Range->End);
-		Connection->FreeIds = Range->Next;
+		Client->FreeIds = Range->Next;
 		Heap_FreeA(Range);
 	} else {
 		Range->Start++;
 	}
 
-	Platform_UnlockMutex(&Connection->IdLock);
+	Platform_UnlockMutex(&Client->IdLock);
 	return Id;
 }
 
 static void
-FreeObjectIdImmediately(connection *Connection, u32 Id)
+FreeObjectIdImmediately(client *Client, u32 Id)
 {
-	Platform_LockMutex(&Connection->IdLock);
+	Platform_LockMutex(&Client->IdLock);
 
-	object_id_range **Range = &Connection->FreeIds;
+	object_id_range **Range = &Client->FreeIds;
 	while (*Range && (*Range)->End + 1 < Id) Range = &(*Range)->Next;
 
 	if (!*Range || Id < (*Range)->Start - 1) {
 		object_id_range *NewRange =
-			Heap_AllocateA(Connection->Heap, sizeof(*NewRange));
+			Heap_AllocateA(Client->Heap, sizeof(*NewRange));
 
 		*NewRange = (object_id_range){*Range, Id, Id};
 		*Range	  = NewRange;
@@ -247,27 +246,27 @@ FreeObjectIdImmediately(connection *Connection, u32 Id)
 		(*Range)->Start--;
 	}
 
-	Platform_UnlockMutex(&Connection->IdLock);
+	Platform_UnlockMutex(&Client->IdLock);
 }
 
 void
-FreeObjectId(connection *Connection, u32 Id)
+FreeObjectId(client *Client, u32 Id)
 {
-	Assert(Connection);
+	Assert(Client);
 	Assert(Id > MIN_CLIENT_OBJECT_ID);
 	Assert(Id < MIN_SERVER_OBJECT_ID);
 
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	Assert(Chunk);
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
 		if (!Ref) {
 			AtomicFence(ATOMIC_FENCE_LOAD);
-			FreeObjectIdImmediately(Connection, Id);
+			FreeObjectIdImmediately(Client, Id);
 			return;
 		}
 
@@ -286,9 +285,9 @@ FreeObjectId(connection *Connection, u32 Id)
 }
 
 static void
-RegisterObject(connection *Connection, const object *Object)
+RegisterObject(client *Client, const object *Object)
 {
-	Assert(Connection);
+	Assert(Client);
 	Assert(Object);
 
 	usize Id		  = Object->Wl.Id;
@@ -296,30 +295,30 @@ RegisterObject(connection *Connection, const object *Object)
 	usize ChunkSize	  = ObjectRefChunkSize(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	if (!Chunk) {
-		Platform_LockMutex(&Connection->IdLock);
-		Chunk = ObjectRefChunk(Connection, ChunkId);
+		Platform_LockMutex(&Client->IdLock);
+		Chunk = ObjectRefChunk(Client, ChunkId);
 		if (!Chunk) {
 			// TODO: Allow large allocs
 			usize Size = ChunkSize * sizeof(Chunk[0]);
-			Chunk	   = Heap_AllocateA(Connection->Heap, Size);
+			Chunk	   = Heap_AllocateA(Client->Heap, Size);
 			Mem_Set(Chunk, 0, Size);
 			atomic object_ref *OldChunk =
-				AtomicExchange(&Connection->ObjectRefChunks[ChunkId], Chunk);
+				AtomicExchange(&Client->ObjectRefChunks[ChunkId], Chunk);
 			Assert(!OldChunk);
 		}
-		Platform_UnlockMutex(&Connection->IdLock);
+		Platform_UnlockMutex(&Client->IdLock);
 	}
 
-	object_ref Ref = NewObjectRef(Connection, Object);
+	object_ref Ref = NewObjectRef(Client, Object);
 	object_ref Old = AtomicExchange(&Chunk[ChunkOffset], Ref);
 	Assert(!Old);
 }
 
 static object *
 InitializeObject(
-	connection		   *Connection,
+	client			   *Client,
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
@@ -335,12 +334,12 @@ InitializeObject(
 	usize BuiltinsSize = Interface->BuiltinCount * sizeof(Interface->VTable[0]);
 	usize ObjectSize =
 		(IsDisplay ? sizeof(display_object) : sizeof(object)) + BuiltinsSize;
-	object *Object = Heap_AllocateA(Connection->Heap, ObjectSize);
+	object *Object = Heap_AllocateA(Client->Heap, ObjectSize);
 
 	if (!Version) Version = 1;
 
 	display_object *DisplayObject =
-		IsDisplay ? (display_object *) Object : Connection->Display;
+		IsDisplay ? (display_object *) Object : Client->Display;
 	wl_display *Display = (wl_display *) &DisplayObject->Object.Wl;
 	object	   *Base	= ShimBase ? ShimBase : Object;
 
@@ -359,7 +358,7 @@ InitializeObject(
 	};
 
 	if (IsDisplay)
-		Mem_Cpy(Object, &(display_object){Connection, ObjectDefn}, ObjectSize);
+		Mem_Cpy(Object, &(display_object){Client, ObjectDefn}, ObjectSize);
 	else Mem_Cpy(Object, &ObjectDefn, ObjectSize);
 
 	Mem_Cpy(Object->Wl.Builtins, Interface->VTable, BuiltinsSize);
@@ -379,7 +378,7 @@ DestroyRawObject(object *Object)
 
 object *
 CreateObject(
-	connection		   *Connection,
+	client			   *Client,
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
@@ -393,12 +392,12 @@ CreateObject(
 	usize EventsSize = sizeof(Object->Wl.Events[0]) * Interface->EventCount;
 	void *Events	 = nullptr;
 	if (EventsSize) {
-		Events = Heap_AllocateA(Connection->Heap, EventsSize);
+		Events = Heap_AllocateA(Client->Heap, EventsSize);
 		Mem_Set(Events, 0, EventsSize);
 	}
 
 	Object = InitializeObject(
-		Connection,
+		Client,
 		Id,
 		Version,
 		Interface,
@@ -407,7 +406,7 @@ CreateObject(
 		nullptr
 	);
 
-	RegisterObject(Connection, Object);
+	RegisterObject(Client, Object);
 
 	if (Interface->MaxVersion && Version > Interface->MaxVersion)
 		ObjectError(
@@ -436,27 +435,27 @@ CreateChildObject(
 )
 {
 	Assert(Parent);
-	connection *Connection = ObjectConnection(Parent);
-	wl_queue   *WlQueue	   = AtomicLoad(&Parent->Wl.Queue);
+	client	 *Client  = ObjectConnection(Parent);
+	wl_queue *WlQueue = AtomicLoad(&Parent->Wl.Queue);
 
-	if (!Id) Id = AllocateObjectId(Connection);
+	if (!Id) Id = AllocateObjectId(Client);
 	if (!Version) Version = Parent->Wl.Version;
 
-	return CreateObject(Connection, Id, Version, Interface, WlQueue);
+	return CreateObject(Client, Id, Version, Interface, WlQueue);
 }
 
 object *
 CreateShimObject(const object *Object)
 {
 	Assert(Object);
-	connection *Connection = ObjectConnection(Object);
+	client *Client = ObjectConnection(Object);
 
 	wl_queue *WlQueue = AtomicLoad(&Object->Wl.Queue);
 
-	AcquireObject(Connection, Object->Wl.Id);
+	AcquireObject(Client, Object->Wl.Id);
 
 	return InitializeObject(
-		Connection,
+		Client,
 		Object->Wl.Id,
 		Object->Wl.Version,
 		Object->Wl.Interface,
@@ -467,14 +466,14 @@ CreateShimObject(const object *Object)
 }
 
 object *
-AcquireObject(const connection *Connection, u32 Id)
+AcquireObject(const client *Client, u32 Id)
 {
-	Assert(Connection);
+	Assert(Client);
 
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	if (!Chunk) return nullptr;
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
@@ -485,8 +484,8 @@ AcquireObject(const connection *Connection, u32 Id)
 		if (Unpacked.Destroyed) return nullptr;
 		if (Unpacked.RefCount == MASK(REFCOUNT_BITS)) {
 			ObjectError(
-				GetUnpackedObject(Connection, Unpacked),
-				WL_CLIENT_ERROR_TOO_MANY_OBJECT_REFS,
+				GetUnpackedObject(Client, Unpacked),
+				WL_CLIENT_ERROR_TOO_MANY_REFS,
 				"objects cannot have more than %zu concurrent shims and event "
 				"references",
 				MASK(REFCOUNT_BITS)
@@ -501,7 +500,7 @@ AcquireObject(const connection *Connection, u32 Id)
 			PackRef(Unpacked),
 			ATOMIC_FENCE_LOAD
 		);
-		if (Success) return GetUnpackedObject(Connection, Unpacked);
+		if (Success) return GetUnpackedObject(Client, Unpacked);
 	}
 }
 
@@ -509,13 +508,13 @@ void
 ReleaseObject(object *Object)
 {
 	Assert(Object);
-	connection *Connection = ObjectConnection(Object);
+	client *Client = ObjectConnection(Object);
 
 	usize Id		  = Object->Wl.Id;
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	Assert(Chunk);
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
@@ -538,10 +537,9 @@ ReleaseObject(object *Object)
 			Assert(Unpacked.Destroyed);
 			if (AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0)) {
 				if (Id == 1) {
-					DestroyConnection(Connection);
+					DestroyConnection(Client);
 				} else {
-					if (Unpacked.Released)
-						FreeObjectIdImmediately(Connection, Id);
+					if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);
 					DestroyRawObject(Object);
 				}
 				return;
@@ -554,7 +552,7 @@ void
 DestroyObject(object *Object)
 {
 	Assert(Object);
-	connection *Connection = ObjectConnection(Object);
+	client *Client = ObjectConnection(Object);
 
 	if (Object->Base != Object) {
 		ReleaseObject(Object->Base);
@@ -566,7 +564,7 @@ DestroyObject(object *Object)
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
-	atomic object_ref *Chunk = ObjectRefChunk(Connection, ChunkId);
+	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	Assert(Chunk);
 
 	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
@@ -596,8 +594,8 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 	const wl_interface_method *Method = &Object->Wl.Interface->Requests[Opcode];
 
-	connection *Connection = ObjectConnection(Object);
-	request		Request	   = BeginRequest(Object, Opcode);
+	client *Client	= ObjectConnection(Object);
+	request Request = BeginRequest(Object, Opcode);
 
 	WriteWord(&Request, Object->Wl.Id);
 	WriteWord(&Request, Opcode);
@@ -768,8 +766,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
 						"object cannot be null"
 					);
-				if (WlObject
-					&& ObjectConnection(ToObject(WlObject)) != Connection)
+				if (WlObject && ObjectConnection(ToObject(WlObject)) != Client)
 					RequestArgError(
 						Object,
 						Method,
@@ -792,7 +789,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 						"destructed object cannot be null"
 					);
 				if (Destroyed
-					&& ObjectConnection(ToObject(Destroyed)) != Connection)
+					&& ObjectConnection(ToObject(Destroyed)) != Client)
 					RequestArgError(
 						Object,
 						Method,
