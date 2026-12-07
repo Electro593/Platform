@@ -52,20 +52,19 @@ MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
 		return true;
 
 	if (Client->OutDataSize) {
-		sys_cmsghdr *Files		  = (sys_cmsghdr *) Client->OutFilesData;
-		u16			 OldFilesSize = Files->Length;
+		u16			 OldFilesSize = Client->OutFiles.Length;
 		u16			 OldDataSize  = Client->OutDataSize;
 
 		if (!FlushInternal(Client, Client->OutData)) return false;
 
-		if (OldFilesSize != Files->Length) {
-			Assert(Files->Length == sizeof(sys_cmsghdr));
+		if (OldFilesSize != Client->OutFiles.Length) {
+			Assert(Client->OutFiles.Length == sizeof(sys_cmsghdr));
 			Mem_Cpy(
-				Files->Data,
+				Client->OutFiles.Data,
 				Request->Files,
 				Request->FileCount * sizeof(wl_file)
 			);
-			Request->Files = (wl_file *) Files->Data;
+			Request->Files = (wl_file *) Client->OutFiles.Data;
 			RequestFilesEnd =
 				(u08 *) (Request->Files + Request->FileCount + FileCount);
 		}
@@ -146,6 +145,7 @@ WriteFile(request *Request, wl_file File)
 	}
 
 	if (!MaybeCompact(Request, 0, 1)) {
+		Sys_Close(Result);
 		DestroyRequest(Request);
 		return true;
 	}
@@ -167,9 +167,8 @@ BeginRequest(const object *Object, u16 Opcode)
 	if (IsConnected(Client)) {
 		Request.IsInitialized = true;
 		Request.Words = (wl_uint *) (Client->OutData + Client->OutDataSize);
-
-		sys_cmsghdr *Files = (sys_cmsghdr *) Client->OutFilesData;
-		Request.Files	   = (wl_file *) (Client->OutFilesData + Files->Length);
+		Request.Files =
+			(wl_file *) (Client->OutFilesData + Client->OutFiles.Length);
 	}
 
 	WriteWord(&Request, Object->Wl.Id);
@@ -187,14 +186,16 @@ EndRequest(request *Request)
 	if (Request->IsInitialized) {
 		Request->Words[1] |= (Request->WordCount * sizeof(wl_uint)) << 16;
 
-		sys_cmsghdr *Files = (sys_cmsghdr *) Client->OutFilesData;
 		Assert(
 			Request->IsDirect
 			|| Client->OutData + Client->OutDataSize == (u08 *) Request->Words
 		);
-		Assert(Client->OutFilesData + Files->Length == (u08 *) Request->Files);
-		Client->OutDataSize += Request->WordCount * sizeof(wl_uint);
-		Files->Length		+= Request->FileCount * sizeof(wl_file);
+		Assert(
+			Client->OutFilesData + Client->OutFiles.Length
+			== (u08 *) Request->Files
+		);
+		Client->OutDataSize		+= Request->WordCount * sizeof(wl_uint);
+		Client->OutFiles.Length += Request->FileCount * sizeof(wl_file);
 
 		if (Request->IsDirect) {
 			FlushInternal(Client, Request->Words);

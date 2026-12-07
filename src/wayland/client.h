@@ -44,10 +44,13 @@ typedef struct client {
 	mutex_handle OutLock;
 	u16			 OutDataSize;
 	u08			 OutData[4096];
-	u08			 OutFilesData[ALIGN_UP(
-		sizeof(sys_cmsghdr) + SYS_SCM_MAX_FD * sizeof(sys_fd),
-		sizeof(usize)
-	)];
+	union {
+		sys_cmsghdr OutFiles;
+		u08			OutFilesData[ALIGN_UP(
+			sizeof(sys_cmsghdr) + SYS_SCM_MAX_FD * sizeof(sys_fd),
+			sizeof(usize)
+		)];
+	};
 } client;
 
 bool IsConnected(const client *Client);

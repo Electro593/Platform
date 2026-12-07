@@ -31,6 +31,7 @@
 		if (This) DestroyObject(ToObjectMut((wl_object *) This));            \
 	})
 
+/// The error callback on client errors is not re-entrant!
 #define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
 	Def(WlDisplay, wl_display)                                                 \
 	Btn(O(C, Flush), I(Timeout), {                                             \

@@ -31,7 +31,7 @@ IsSocketConnected(sys_fd Socket)
 
 	while (true) {
 		sys_pollfd Poll	  = {.FileDescriptor = Socket};
-		sys_errno  Result = Sys_Poll(&Poll, 1, 0);
+		s32		   Result = Sys_Poll(&Poll, 1, 0);
 		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
 		Assert(Result >= 0);
 		return !(
@@ -40,7 +40,7 @@ IsSocketConnected(sys_fd Socket)
 	}
 }
 
-static sys_errno
+static s32
 PollSocketForWrite(sys_fd Socket, s32 Timeout)
 {
 	if (Socket < 0) return 0;
@@ -50,7 +50,7 @@ PollSocketForWrite(sys_fd Socket, s32 Timeout)
 			.FileDescriptor	 = Socket,
 			.RequestedEvents = SYS_POLLOUT
 		};
-		sys_errno Result = Sys_Poll(&Poll, 1, Timeout);
+		s32 Result = Sys_Poll(&Poll, 1, Timeout);
 		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
 
 		if (Result < 0) return Result;
@@ -80,7 +80,7 @@ ConnectToSocketByName(string Name)
 	Mem_Cpy(Address.Data, Name.Text, Name.Length);
 	Address.Data[Name.Length] = 0;
 
-	sys_errno Result =
+	s32 Result =
 		Sys_Connect(Socket, (sys_sockaddr *) &Address, sizeof(Address));
 	if (Result == 0) return Socket;
 	if (Result == -SYS_EAGAIN && !PollSocketForWrite(Socket, 100))
@@ -133,16 +133,17 @@ CloseFiles(sys_cmsghdr *Files)
 	for (usize I = 0; I < Size / sizeof(sys_fd); I++) Sys_Close(Fds[I]);
 }
 
-static sys_errno
+static s32
 WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 {
+	if (Socket < 0) return -SYS_EBADF;
+
 	Assert(Data);
 	Assert(DataSize);
 	Assert(*DataSize);
 	Assert(Files);
 	Assert(Files->Length >= sizeof(sys_cmsghdr));
 
-	Assert(*DataSize % sizeof(wl_uint) == 0);
 	sys_msghdr Message = {
 		.IOVectors	   = &(sys_iovec){Data, *DataSize},
 		.IOVectorCount = 1
@@ -160,7 +161,7 @@ WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 		return 0;
 	}
 
-	sys_errno Errno = -SYS_ECONNRESET;
+	s32 Errno = -SYS_ECONNRESET;
 
 	while (true) {
 		ssize Result =
@@ -239,16 +240,21 @@ ConnectionErrorV(
 	Assert(Format);
 
 	if (IsError) Disconnect(Client);
-
 	wl_display *Display = ConnectionDisplay(Client);
-	if (!Display->Events->Error) return;
 
-	Display->Events->Error(
-		Display,
-		Object ? &Object->Wl : (const wl_object *) Display,
-		Code,
-		FVString(CString(Format), Args)
-	);
+	void (*Error)(wl_display *, const wl_object *, u32, string) =
+		AtomicLoad(&Display->Events->Error);
+
+	if (Error) {
+		Stack_Push();
+		Error(
+			Display,
+			Object ? &Object->Wl : (const wl_object *) Display,
+			Code,
+			FVString(CString(Format), Args)
+		);
+		Stack_Pop();
+	}
 }
 
 void
@@ -310,6 +316,7 @@ RequestError(
 	...
 )
 {
+	Stack_Push();
 	va_list Args;
 	VA_Start(Args, Format);
 	ConnectionErrorV(
@@ -321,6 +328,7 @@ RequestError(
 		Args
 	);
 	VA_End(Args);
+	Stack_Pop();
 }
 
 void
@@ -333,6 +341,7 @@ RequestArgError(
 	...
 )
 {
+	Stack_Push();
 	va_list Args;
 	VA_Start(Args, Format);
 	ConnectionErrorV(
@@ -350,6 +359,7 @@ RequestArgError(
 		Args
 	);
 	VA_End(Args);
+	Stack_Pop();
 }
 
 client *
@@ -381,11 +391,10 @@ CreateConnection(void)
 	Client->DirectIn	= nullptr;
 
 	Platform_CreateMutex(&Client->OutLock);
-	Client->OutDataSize = 0;
-	sys_cmsghdr *Files	= (sys_cmsghdr *) Client->OutFilesData;
-	Files->Length		= sizeof(sys_cmsghdr);
-	Files->Level		= SYS_SOL_SOCKET;
-	Files->Type			= SYS_SCM_RIGHTS;
+	Client->OutDataSize		= 0;
+	Client->OutFiles.Length = sizeof(sys_cmsghdr);
+	Client->OutFiles.Level	= SYS_SOL_SOCKET;
+	Client->OutFiles.Type	= SYS_SCM_RIGHTS;
 
 	return Client;
 }
@@ -394,7 +403,7 @@ void
 DestroyConnection(client *Client)
 {
 	Disconnect(Client);
-	CloseFiles((sys_cmsghdr *) Client->OutFilesData);
+	CloseFiles(&Client->OutFiles);
 
 	Platform_DestroyMutex(&Client->OutLock);
 	Platform_DestroyMutex(&Client->InLock);
@@ -404,16 +413,16 @@ DestroyConnection(client *Client)
 	Platform_FreeMemory(Client->Heap, Client->HeapSize);
 }
 
-static sys_errno
+static s32
 DoFlush(client *Client, void *Data, s32 Timeout)
 {
 	Assert(Client);
 	while (true) {
-		sys_errno Result = WriteToSocket(
+		s32 Result = WriteToSocket(
 			AtomicLoad(&Client->Socket),
 			Data,
 			&Client->OutDataSize,
-			(sys_cmsghdr *) Client->OutFilesData
+			&Client->OutFiles
 		);
 		if (Result == 0) return 0;
 
@@ -439,7 +448,8 @@ Flush(client *Client, s32 Timeout)
 {
 	Assert(Client);
 	Platform_LockMutex(&Client->OutLock);
-	sys_errno Result = DoFlush(Client, Client->OutData, Timeout);
+	s32 Result = 0;
+	if (Client->OutDataSize) Result = DoFlush(Client, Client->OutData, Timeout);
 	Platform_UnlockMutex(&Client->OutLock);
 
 	if (Result == -SYS_ETIMEDOUT)
@@ -454,7 +464,7 @@ bool
 FlushInternal(client *Client, void *Data)
 {
 	Assert(Client);
-	sys_errno Result = DoFlush(Client, Data, 50);
+	s32 Result = DoFlush(Client, Data, 50);
 
 	if (Result == -SYS_ETIMEDOUT) {
 		ConnectionError(

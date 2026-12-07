@@ -173,9 +173,7 @@ InitObjects(client *Client)
 	Assert(Client);
 	Platform_LockMutex(&Client->IdLock);
 
-	Assert(!Client->FreeIds);
-	Client->FreeIds = Heap_AllocateA(Client->Heap, sizeof(object_id_range));
-
+	Client->FreeIds	 = Heap_AllocateA(Client->Heap, sizeof(object_id_range));
 	*Client->FreeIds = (object_id_range){
 		nullptr,
 		MIN_CLIENT_OBJECT_ID + 1,
@@ -416,7 +414,7 @@ CreateObject(
 		nullptr
 	);
 
-	RegisterObject(Client, Object);
+	if (Id) RegisterObject(Client, Object);
 
 	if (Interface->MaxVersion && Version > Interface->MaxVersion)
 		ObjectError(
@@ -564,9 +562,15 @@ DestroyObject(object *Object)
 	Assert(Object);
 	client *Client = ObjectConnection(Object);
 
-	if (Object->Base != Object) {
-		ReleaseObject(Object->Base);
+	if (!Object->Wl.Id) {
 		DestroyRawObject(Object);
+		return;
+	}
+
+	if (Object->Base != Object) {
+		object *Base = Object->Base;
+		DestroyRawObject(Object);
+		ReleaseObject(Base);
 		return;
 	}
 

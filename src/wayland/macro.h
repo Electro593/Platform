@@ -491,9 +491,12 @@
 		MAC_CAT2(_WL_DISPATCH_ARG((Meta, _WL_ARG_NAME_), Ctor), Out), \
 		__VA_ARGS__                                                   \
 	)
-#define _WL_DEFINE_MULTI_CTOR_REQUEST(Meta, ...)                      \
-	_WL_MULTI_CTOR_REQUEST_HEADER(Meta, __VA_ARGS__)                  \
-	{ _WL_HANDLE_REQUEST(Meta, MAC_HEAD(__VA_ARGS__), __VA_ARGS__); }
+#define _WL_DEFINE_MULTI_CTOR_REQUEST(Meta, ...)                          \
+	_WL_MULTI_CTOR_REQUEST_HEADER(Meta, __VA_ARGS__)                      \
+	{                                                                     \
+		if (This)                                                         \
+			_WL_HANDLE_REQUEST(Meta, MAC_HEAD(__VA_ARGS__), __VA_ARGS__); \
+	}
 #define _WL_DEFINE_REQUEST_(Meta, Ctors, ...)                  \
 	MAC_IF_SINGLE(Ctors)                                       \
 	(_WL_DEFINE_SINGLE_CTOR_REQUEST(Meta, Ctors, __VA_ARGS__), \

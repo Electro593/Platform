@@ -47,7 +47,7 @@ bool NextEvent(queue *Queue, s32 Timeout) {
 }
 
 queue *
-CreateEventQueue(client *Client)
+CreateQueue(client *Client)
 {
 	Assert(Client);
 	queue  QueueDefn = {{WlQueueNextEvent, WlQueueDestroy}, Client, 1};
