@@ -17,6 +17,7 @@
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
 
@@ -102,7 +103,7 @@ LinkQueue(object *Object, queue *Queue)
 		);
 		Queue = nullptr;
 	}
-	if (!Queue) Queue = ObjectClient(Object)->Queue;
+	if (!Queue) Queue = ToQueue(AtomicLoad(&Object->Wl.Display->Queue));
 	AcquireQueue(Queue);
 	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl)));
 }
@@ -335,7 +336,8 @@ InitObjects(client *Client)
 	void *Events	 = Heap_AllocateA(Client->Heap, EventsSize);
 	Mem_Set(Events, 0, EventsSize);
 
-	AcquireQueue(Client->Queue);
+	queue *Queue = CreateQueue(Client);
+	AcquireQueue(Queue);
 
 	usize BuiltinsSize =
 		WlDisplayInterface.BuiltinCount * sizeof(WlDisplayInterface.VTable[0]);
@@ -349,10 +351,10 @@ InitObjects(client *Client)
 			{&Client->Display->Object,
 			 {
 				 MIN_CLIENT_OBJECT_ID,
-				 WlDisplayInterface.MaxVersion,
+				 1,
 				 &WlDisplayInterface,
 				 (wl_display *) &Client->Display->Object.Wl,
-				 &Client->Queue->Wl,
+				 &Queue->Wl,
 				 nullptr,
 				 WlDisplayInterface.VTable + WlDisplayInterface.BuiltinCount,
 				 Events,
@@ -392,7 +394,7 @@ InitializeObject(
 	Mem_Cpy(
 		Object,
 		&(object){
-			IsShim ? ShimBase : Object,
+			Id && IsShim ? ShimBase : Object,
 			{
 				Id,
 				Version ? Version : 1,

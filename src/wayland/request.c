@@ -376,36 +376,38 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 			case 'a':
 				wl_array Array = VA_Next(Args, wl_array);
-				WriteWord(&Request, Array.Size);
-				WriteWords(&Request, Array.Size, Array.Data);
+				if (!Array.Data) {
+					if (Array.Size)
+						RequestArgError(
+							&Request,
+							AI,
+							WL_CLIENT_ERROR_INVALID_ARGUMENT,
+							"array is null with a non-zero size of %zu",
+							Array.Size
+						);
+					WriteWord(&Request, 0);
+				} else {
+					WriteWord(&Request, Array.Size);
+					WriteWords(&Request, Array.Size, Array.Data);
+				}
 				break;
 
 			case 'n':
 				Assert(Method->Constructors);
-				const wl_interface *Interface = Method->Constructors[CI++];
+				const wl_interface *Ctor	  = Method->Constructors[CI++];
+				const wl_interface *Interface = Ctor;
 				u32					Version	  = 0;
-				if (!Interface) {
+				if (!Ctor) {
 					Interface = VA_Next(Args, const wl_interface *);
-					if (!Interface) {
+					if (!Interface)
 						RequestArgError(
 							&Request,
 							AI,
 							WL_CLIENT_ERROR_INVALID_ARGUMENT,
 							"interface cannot be null"
 						);
-					} else {
-						WriteWord(&Request, Interface->Name.Length + 1);
-						WriteWords(
-							&Request,
-							Interface->Name.Length,
-							Interface->Name.Text
-						);
-						if (Interface->Name.Length % 4 == 0)
-							WriteWord(&Request, 0);
-					}
-					Version = VA_Next(Args, wl_uint);
-					WriteWord(&Request, Version);
-					AI += 2;
+					Version	 = VA_Next(Args, wl_uint);
+					AI		+= 2;
 				}
 				wl_object **New = VA_Next(Args, wl_object **);
 				if (!New) {
@@ -419,7 +421,18 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 					object *NewObject =
 						CreateChildObject(Object, Interface, Version, 0);
 					*New = &NewObject->Wl;
-					WriteWord(&Request, NewObject->Wl.Id);
+					if (!Ctor) {
+						WriteWord(&Request, (*New)->Interface->Name.Length + 1);
+						WriteWords(
+							&Request,
+							(*New)->Interface->Name.Length,
+							(*New)->Interface->Name.Text
+						);
+						if ((*New)->Interface->Name.Length % 4 == 0)
+							WriteWord(&Request, 0);
+						WriteWord(&Request, (*New)->Version);
+					}
+					WriteWord(&Request, (*New)->Id);
 				} else {
 					*New = nullptr;
 				}

@@ -116,19 +116,26 @@ ConnectToSocket(void)
 	if (String_TryParseS32(WaylandSocket, &Socket) && IsSocketConnected(Socket))
 		return Socket;
 
-	string XdgRuntimeDir = Platform_GetEnvParam(CStringL("XDG_RUNTIME_DIR"));
-	if (!XdgRuntimeDir.Length) return -SYS_ENOENT;
-
+	string XdgRuntimeDir  = Platform_GetEnvParam(CStringL("XDG_RUNTIME_DIR"));
 	string WaylandDisplay = Platform_GetEnvParam(CStringL("WAYLAND_DISPLAY"));
 	if (WaylandDisplay.Length) {
-		Socket = ConnectToSocketByName(
-			FStringL("%s/%s", XdgRuntimeDir, WaylandDisplay)
-		);
+		Stack_Push();
+		if (WaylandDisplay.Text[0] == '/')
+			Socket = ConnectToSocketByName(WaylandDisplay);
+		else if (XdgRuntimeDir.Length)
+			Socket = ConnectToSocketByName(
+				FStringL("%s/%s", XdgRuntimeDir, WaylandDisplay)
+			);
+		Stack_Pop();
 		if (Socket >= 0) return Socket;
 	}
 
-	Socket = ConnectToSocketByName(FStringL("%s/wayland-0", XdgRuntimeDir));
-	if (Socket >= 0) return Socket;
+	if (XdgRuntimeDir.Length) {
+		Stack_Push();
+		Socket = ConnectToSocketByName(FStringL("%s/wayland-0", XdgRuntimeDir));
+		Stack_Pop();
+		if (Socket >= 0) return Socket;
+	}
 
 	return -SYS_ENOENT;
 }
@@ -251,16 +258,16 @@ ClientErrorV(
 	client *Client = ObjectClient(Object);
 
 	if (IsError) Disconnect(Client);
-	wl_display *Display = ClientDisplay(Client);
+	wl_display *WlDisplay = ClientDisplay(Client);
 
 	void (*Error)(wl_display *, const wl_object *, u32, string) =
-		AtomicLoad(&Display->Events->Error);
+		AtomicLoad(&WlDisplay->Events->Error);
 
 	if (Error) {
 		Stack_Push();
 		Error(
-			Display,
-			Object ? &Object->Wl : (const wl_object *) Display,
+			WlDisplay,
+			Object ? &Object->Wl : (const wl_object *) WlDisplay,
 			Code,
 			FVString(Format, Args)
 		);
@@ -273,13 +280,7 @@ ClientError(client *Client, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ClientErrorV(
-		ToObject((wl_object *) Client->Display),
-		Code,
-		true,
-		CString(Format),
-		Args
-	);
+	ClientErrorV(&Client->Display->Object, Code, true, CString(Format), Args);
 	VA_End(Args);
 }
 
@@ -288,13 +289,7 @@ ClientWarning(client *Client, wl_client_warning Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ClientErrorV(
-		ToObject((wl_object *) Client->Display),
-		Code,
-		false,
-		CString(Format),
-		Args
-	);
+	ClientErrorV(&Client->Display->Object, Code, false, CString(Format), Args);
 	VA_End(Args);
 }
 
@@ -319,14 +314,14 @@ CreateClient(void)
 
 	AtomicStore(&Client->Socket, Socket);
 
-	Client->Queue = CreateQueue(Client);
-
 	Platform_CreateMutex(&Client->IdLock);
 	for (usize I = 0; I < ARRAY_COUNT(Client->ObjectRefChunks); I++)
 		AtomicStore(&Client->ObjectRefChunks[I], nullptr, ATOMIC_FENCE_NONE);
 	InitObjects(Client);
 
 	Platform_CreateMutex(&Client->InLock);
+	Client->InWordStart = 0;
+	Client->InFileStart = 0;
 	Client->InWordCount = 0;
 	Client->InFileCount = 0;
 	Client->DirectIn	= nullptr;

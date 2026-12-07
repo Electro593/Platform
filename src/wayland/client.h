@@ -26,8 +26,6 @@ typedef struct client {
 
 	atomic sys_fd Socket;
 
-	queue *Queue;
-
 	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;
 	display_object		   *Display;
