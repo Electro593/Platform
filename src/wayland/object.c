@@ -96,7 +96,7 @@ LinkQueue(object *Object, queue *Queue)
 	}
 	if (!Queue) Queue = ToQueue(AtomicLoad(&Object->Wl.Display->Queue));
 	AcquireQueue(Queue);
-	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl)));
+	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl)), false);
 }
 
 static usize
@@ -410,7 +410,7 @@ DestroyRawObject(object *Object)
 {
 	Assert(Object);
 	wl_queue *WlQueue = AtomicExchange(&Object->Wl.Queue, nullptr);
-	if (WlQueue) ReleaseQueue(ToQueue(WlQueue));
+	if (WlQueue) ReleaseQueue(ToQueue(WlQueue), false);
 	if (Object->Wl.Events) Heap_FreeA((void *) Object->Wl.Events);
 	Heap_FreeA(Object);
 }
@@ -500,6 +500,7 @@ object *
 GetObject(const client *Client, u32 Id)
 {
 	Assert(Client);
+	if (!Id) return nullptr;
 
 	usize ChunkId	  = ObjectRefChunkId(Id);
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
@@ -533,6 +534,7 @@ AcquireObject(const client *Client, u32 Id)
 		unpacked_ref Unpacked = UnpackRef(Ref);
 		if (Unpacked.Destroyed) return nullptr;
 		if (Unpacked.RefCount == MASK(REFCOUNT_BITS)) {
+			AtomicFence(ATOMIC_FENCE_LOAD);
 			ObjectError(
 				GetUnpackedObject(Client, Unpacked),
 				WL_CLIENT_ERROR_TOO_MANY_REFS,
@@ -584,14 +586,15 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 				PackRef(Unpacked),
 				ATOMIC_FENCE_STORE
 			);
-		else Success = AtomicCompareExchange(&Chunk[ChunkOffset], &Ref, 0);
+		else
+			Success = AtomicCompareExchange(
+				&Chunk[ChunkOffset],
+				&Ref,
+				0,
+				ATOMIC_FENCE_LOAD
+			);
 
 		if (Success) {
-			if (Destroy)
-				ReleaseQueue(
-					ToQueue(AtomicExchange(&Object->Wl.Queue, nullptr))
-				);
-
 			if (!Unpacked.RefCount) {
 				Assert(Unpacked.Destroyed);
 

@@ -33,7 +33,7 @@ typedef struct event {
 typedef struct queue {
 	client * const Client;
 
-	atomic u32 RefCount;
+	atomic u32 Ref;
 
 	mutex_handle EventLock;
 	event		*Next;
@@ -46,7 +46,6 @@ queue *ToQueue(wl_queue *WlQueue);
 
 queue *CreateQueue(client *Client);
 void   AcquireQueue(queue *Queue);
-void   ReleaseQueue(queue *Queue);
-void   DestroyQueue(queue *Queue);
+void   ReleaseQueue(queue *Queue, bool Destroy);
 
 bool NextEvent(queue *Queue, s32 Timeout);

@@ -35,102 +35,8 @@ WlQueueNext(wl_queue *This, s32 Timeout)
 static void
 WlQueueDestroy(wl_queue *This)
 {
-	if (This) DestroyQueue(ToQueue(This));
-}
-
-queue *
-CreateQueue(client *Client)
-{
-	Assert(Client);
-	queue QueueDefn =
-		{.Client = Client, .RefCount = 1, .Wl = {WlQueueNext, WlQueueDestroy}};
-
-	queue *Queue = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));
-	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
-
-	Platform_CreateMutex(&Queue->EventLock);
-	return Queue;
-}
-
-static void
-QueueError(queue *Queue, wl_client_error Code, char *Format, ...)
-{
-	Assert(Queue);
-	va_list Args;
-	VA_Start(Args, Format);
-	Stack_Push();
-	ClientErrorV(
-		&Queue->Client->Display->Object,
-		Code,
-		FStringL("in queue at %p: %s", &Queue->Wl, CString(Format)),
-		Args
-	);
-	Stack_Pop();
-	VA_End(Args);
-}
-
-void
-AcquireQueue(queue *Queue)
-{
-	Assert(Queue);
-
-	u32 RefCount = AtomicLoad(&Queue->RefCount, ATOMIC_FENCE_NONE);
-	while (true) {
-		Assert(RefCount);
-
-		if (RefCount == U32_MAX) {
-			QueueError(
-				Queue,
-				WL_CLIENT_ERROR_TOO_MANY_REFS,
-				"queue cannot have more than %u linked objects",
-				U32_MAX
-			);
-			return;
-		}
-
-		bool Success = AtomicCompareExchange(
-			&Queue->RefCount,
-			&RefCount,
-			RefCount + 1,
-			ATOMIC_FENCE_NONE
-		);
-		if (Success) return;
-	}
-}
-
-void
-ReleaseQueue(queue *Queue)
-{
-	Assert(Queue);
-
-	u32 RefCount = AtomicSubFetch(&Queue->RefCount, 1, ATOMIC_FENCE_STORE);
-	Assert(RefCount);
-}
-
-void
-DestroyQueue(queue *Queue)
-{
-	Assert(Queue);
-
-	u32	 RefCount = 1;
-	bool Success  = AtomicCompareExchangeStrong(
-		&Queue->RefCount,
-		&RefCount,
-		0,
-		ATOMIC_FENCE_LOAD
-	);
-
-	if (Success) {
-		Heap_FreeA(Queue);
-		return;
-	}
-
-	QueueError(
-		Queue,
-		WL_CLIENT_ERROR_ACTIVE_QUEUE,
-		"queue cannot be destroyed while it still has %u objects linked to it",
-		RefCount - 1
-	);
+	if (!This) return;
+	ReleaseQueue(ToQueue(This), true);
 }
 
 static usize
@@ -222,6 +128,186 @@ GetArgData(
 			}
 			break;
 		default: Assert(false);
+	}
+}
+
+static void
+DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
+{
+	const wl_interface_method *Method =
+		&Event->Object->Wl.Interface->Events[Event->Opcode];
+
+	for (usize I = 0, CI = 0, WI = 0, FI = 0; I < Method->Format.Length; I++) {
+		char C = Method->Format.Text[I];
+		if (I < Method->Format.Length - 1 && Method->Format.Text[I + 1] == '?')
+			I++;
+
+		switch (C) {
+			case 'i': WI++; break;
+			case 'u': WI++; break;
+			case 'r': WI++; break;
+			case 'f':
+				if (!Handled) Sys_Close(Event->Files[FI++]);
+				break;
+			case 's':
+				usize StringLength = Event->Words[WI++];
+				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
+				break;
+			case 'a':
+				usize ArraySize = Event->Words[WI++];
+				WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
+				break;
+			case 'n':
+				const wl_interface *Interface = Method->Constructors[CI++];
+				if (!Interface) {
+					usize NameLength = Event->Words[WI++];
+					WI +=
+						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
+					WI++;
+				}
+				u32 NewId = Event->Words[WI++];
+				if (!Handled) ReleaseObject(Client, NewId, true);
+				ReleaseObject(Client, NewId, false);
+				break;
+			case 'o':
+				u32 ObjectId = Event->Words[WI++];
+				if (ObjectId) ReleaseObject(Client, ObjectId, false);
+				break;
+			case 'd':
+				u32 DestroyedId = Event->Words[WI++];
+				if (DestroyedId) {
+					if (Dispatched) ReleaseObject(Client, DestroyedId, true);
+					ReleaseObject(Client, DestroyedId, false);
+				}
+				break;
+			default: Assert(false);
+		}
+
+		if (WI == 1) WI++;
+	}
+
+	Heap_FreeA(Event->Words);
+	Heap_FreeA(Event->Files);
+	Heap_FreeA(Event);
+}
+
+queue *
+CreateQueue(client *Client)
+{
+	Assert(Client);
+	queue QueueDefn = {
+		.Client = Client,
+		.Ref	= 1 << 1 | 1,
+		.Wl		= {WlQueueNext, WlQueueDestroy}
+	};
+
+	queue *Queue = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));
+	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
+
+	Platform_CreateMutex(&Queue->EventLock);
+	return Queue;
+}
+
+static void
+QueueError(queue *Queue, wl_client_error Code, char *Format, ...)
+{
+	Assert(Queue);
+	va_list Args;
+	VA_Start(Args, Format);
+	Stack_Push();
+	ClientErrorV(
+		&Queue->Client->Display->Object,
+		Code,
+		FStringL("in queue at %p: %s", &Queue->Wl, CString(Format)),
+		Args
+	);
+	Stack_Pop();
+	VA_End(Args);
+}
+
+void
+AcquireQueue(queue *Queue)
+{
+	Assert(Queue);
+
+	u32 Ref = AtomicLoad(&Queue->Ref, ATOMIC_FENCE_NONE);
+	while (true) {
+		u32	 RefCount  = Ref >> 1;
+		bool Destroyed = Ref & 1;
+		Assert(RefCount);
+
+		if (RefCount == (U32_MAX >> 1)) {
+			QueueError(
+				Queue,
+				WL_CLIENT_ERROR_TOO_MANY_REFS,
+				"queue cannot have more than %u linked objects",
+				U32_MAX >> 1
+			);
+			return;
+		}
+		RefCount++;
+
+		bool Success = AtomicCompareExchange(
+			&Queue->Ref,
+			&Ref,
+			RefCount << 1 | Destroyed,
+			ATOMIC_FENCE_NONE
+		);
+		if (Success) return;
+	}
+}
+
+void
+ReleaseQueue(queue *Queue, bool Destroy)
+{
+	Assert(Queue);
+
+	u32 Ref = AtomicLoad(&Queue->Ref, ATOMIC_FENCE_NONE);
+	while (true) {
+		u32	 RefCount  = Ref >> 1;
+		bool Destroyed = Ref & 1;
+		Assert(RefCount);
+
+		if (Destroy) {
+			if (Destroyed) return;
+			Destroyed = true;
+		} else {
+			RefCount--;
+		}
+
+		bool Success;
+		if (RefCount) {
+			Success = AtomicCompareExchange(
+				&Queue->Ref,
+				&Ref,
+				RefCount << 1 | Destroyed,
+				ATOMIC_FENCE_NONE
+			);
+		} else {
+			Success =
+				AtomicCompareExchange(&Queue->Ref, &Ref, 0, ATOMIC_FENCE_LOAD);
+		}
+
+		if (Success) {
+			if (Destroy) {
+				Platform_LockMutex(&Queue->EventLock);
+				while (Queue->Next) {
+					event *Event = Queue->Next;
+					Queue->Next	 = Event->Next;
+					DestroyEvent(Queue->Client, Event, false, false);
+				}
+				Platform_UnlockMutex(&Queue->EventLock);
+				Destroy = false;
+				continue;
+			}
+
+			if (!RefCount) {
+				Assert(Destroyed);
+				Platform_DestroyMutex(&Queue->EventLock);
+				Heap_FreeA(Queue);
+			}
+			return;
+		}
 	}
 }
 
@@ -317,55 +403,7 @@ DispatchEvent(client *Client, event *Event)
 	bool IsDestroyed = !GetObject(Client, Event->Object->Wl.Id);
 	if (!IsDestroyed && Handler) CallHandler(Client, Event, Method, Handler);
 
-	for (usize I = 1, CI = 0, WI = 0, FI = 0; I < Method->Format.Length; I++) {
-		char C = Method->Format.Text[I];
-		if (I < Method->Format.Length - 1 && Method->Format.Text[I + 1] == '?')
-			I++;
-		switch (C) {
-			case 'i': WI++; break;
-			case 'u': WI++; break;
-			case 'r': WI++; break;
-			case 'f': Sys_Close(Event->Files[FI++]); break;
-			case 's':
-				usize StringLength = Event->Words[WI++];
-				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
-				break;
-			case 'a':
-				usize ArraySize = Event->Words[WI++];
-				WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
-				break;
-			case 'n':
-				const wl_interface *Interface = Method->Constructors[CI++];
-				if (!Interface) {
-					usize NameLength = Event->Words[WI++];
-					WI +=
-						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
-					WI++;
-				}
-				u32 NewId = Event->Words[WI++];
-				ReleaseObject(Client, NewId, false);
-				break;
-			case 'o':
-				u32 ObjectId = Event->Words[WI++];
-				if (ObjectId) ReleaseObject(Client, ObjectId, false);
-				break;
-			case 'd':
-				u32 DestroyedId = Event->Words[WI++];
-				if (DestroyedId) {
-					ReleaseObject(Client, DestroyedId, true);
-					ReleaseObject(Client, DestroyedId, false);
-				}
-				break;
-			default: Assert(false);
-		}
-	}
-
-	if (Method->Format.Text[0] == 'd')
-		ReleaseObject(Client, Event->Object->Wl.Id, true);
-	ReleaseObject(Client, Event->Object->Wl.Id, false);
-
-	Heap_FreeA(Event->Words);
-	Heap_FreeA(Event->Files);
+	DestroyEvent(Client, Event, true, Handler);
 }
 
 bool
