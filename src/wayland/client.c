@@ -344,6 +344,11 @@ DestroyClient(client *Client)
 	Disconnect(Client);
 	CloseFiles(&Client->OutFiles);
 
+	ReleaseQueue(
+		ToQueue(AtomicExchange(&Client->Display->Object.Wl.Queue, nullptr)),
+		false
+	);
+
 	u32 QueueCount = AtomicFetch(&Client->QueueCount, ATOMIC_FENCE_FETCH);
 	if (QueueCount) {
 		ClientError(

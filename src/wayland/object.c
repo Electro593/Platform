@@ -307,64 +307,6 @@ RegisterObject(client *Client, const object *Object)
 	Assert(!Old);
 }
 
-void
-InitObjects(client *Client)
-{
-	Assert(Client);
-	Platform_LockMutex(&Client->IdLock);
-
-	Client->FreeIds	 = Heap_AllocateA(Client->Heap, sizeof(object_id_range));
-	*Client->FreeIds = (object_id_range){
-		nullptr,
-		MIN_CLIENT_OBJECT_ID + 1,
-		MIN_SERVER_OBJECT_ID - 1
-	};
-
-	Platform_UnlockMutex(&Client->IdLock);
-
-	usize EventsSize = sizeof(Client->Display->Object.Wl.Events[0])
-					 * WlDisplayInterface.EventCount;
-	void *Events	 = Heap_AllocateA(Client->Heap, EventsSize);
-	Mem_Set(Events, 0, EventsSize);
-
-	queue *Queue = CreateQueue(Client);
-	AcquireQueue(Queue);
-
-	usize BuiltinsSize =
-		WlDisplayInterface.BuiltinCount * sizeof(WlDisplayInterface.VTable[0]);
-	Client->Display =
-		Heap_AllocateA(Client->Heap, sizeof(display_object) + BuiltinsSize);
-
-	Mem_Cpy(
-		Client->Display,
-		&(display_object){
-			Client,
-			{
-				false,
-				{
-					MIN_CLIENT_OBJECT_ID,
-					1,
-					&WlDisplayInterface,
-					(wl_display *) &Client->Display->Object.Wl,
-					&Queue->Wl,
-					nullptr,
-					WlDisplayInterface.VTable + WlDisplayInterface.BuiltinCount,
-					Events,
-				},
-			},
-		},
-		sizeof(display_object)
-	);
-
-	Mem_Cpy(
-		Client->Display->Object.Wl.Builtins,
-		WlDisplayInterface.VTable,
-		BuiltinsSize
-	);
-
-	RegisterObject(Client, &Client->Display->Object);
-}
-
 static object *
 InitializeObject(
 	client			   *Client,
@@ -372,36 +314,45 @@ InitializeObject(
 	u32					Version,
 	const wl_interface *Interface,
 	wl_queue		   *WlQueue,
-	void (* const atomic * const Events)(void),
-	bool IsShim
+	bool				IsShim
 )
 {
+	bool IsDisplay = Id == MIN_CLIENT_OBJECT_ID;
 	AcquireQueue(ToQueue(WlQueue));
 
+	usize ObjectSize   = IsDisplay ? sizeof(display_object) : sizeof(object);
 	usize BuiltinsSize = Interface->BuiltinCount * sizeof(Interface->VTable[0]);
-	object *Object =
-		Heap_AllocateA(Client->Heap, sizeof(object) + BuiltinsSize);
+	usize EventsSize   = Interface->EventCount * sizeof(Interface->VTable[0]);
+
+	void *Data =
+		Heap_AllocateA(Client->Heap, ObjectSize + BuiltinsSize + EventsSize);
+	object *Object	 = IsDisplay ? &((display_object *) Data)->Object : Data;
+	void   *Builtins = Object->Wl.Builtins;
+	void   *Events	 = (u08 *) Builtins + BuiltinsSize;
+
+	object Defn = {
+		IsShim,
+		{
+			Id,
+			Version ? Version : 1,
+			Interface,
+			Client->Display->Object.Wl.Display,
+			WlQueue,
+			nullptr,
+			Interface->VTable + Interface->BuiltinCount,
+			Events,
+		}
+	};
 
 	Mem_Cpy(
-		Object,
-		&(object){
-			IsShim,
-			{
-				Id,
-				Version ? Version : 1,
-				Interface,
-				Client->Display->Object.Wl.Display,
-				WlQueue,
-				nullptr,
-				Interface->VTable + Interface->BuiltinCount,
-				Events,
-			}
-		},
-		sizeof(object)
+		Data,
+		IsDisplay ? (void *) &(display_object){Client, Defn} : &Defn,
+		ObjectSize
 	);
+	Mem_Cpy(Builtins, Interface->VTable, BuiltinsSize);
+	Mem_Set(Events, 0, EventsSize);
 
-	Mem_Cpy(Object->Wl.Builtins, Interface->VTable, BuiltinsSize);
-
+	if (IsDisplay) Client->Display = Data;
 	return Object;
 }
 
@@ -409,9 +360,8 @@ static void
 DestroyRawObject(object *Object)
 {
 	Assert(Object);
-	wl_queue *WlQueue = AtomicExchange(&Object->Wl.Queue, nullptr);
-	if (WlQueue) ReleaseQueue(ToQueue(WlQueue), false);
-	if (Object->Wl.Events) Heap_FreeA((void *) Object->Wl.Events);
+	Assert(Object->Wl.Id != MIN_CLIENT_OBJECT_ID);
+	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, nullptr)), false);
 	Heap_FreeA(Object);
 }
 
@@ -426,24 +376,8 @@ CreateObject(
 {
 	Assert(Interface);
 
-	object *Object;
-
-	usize EventsSize = sizeof(Object->Wl.Events[0]) * Interface->EventCount;
-	void *Events	 = nullptr;
-	if (EventsSize) {
-		Events = Heap_AllocateA(Client->Heap, EventsSize);
-		Mem_Set(Events, 0, EventsSize);
-	}
-
-	Object = InitializeObject(
-		Client,
-		Id,
-		Version,
-		Interface,
-		WlQueue,
-		Events,
-		false
-	);
+	object *Object =
+		InitializeObject(Client, Id, Version, Interface, WlQueue, false);
 
 	if (Id) RegisterObject(Client, Object);
 
@@ -491,8 +425,34 @@ CreateShimObject(const object *Object)
 		Object->Wl.Version,
 		Object->Wl.Interface,
 		WlQueue,
-		nullptr,
 		Base
+	);
+}
+
+void
+InitObjects(client *Client)
+{
+	Assert(Client);
+	Platform_LockMutex(&Client->IdLock);
+
+	Client->FreeIds	 = Heap_AllocateA(Client->Heap, sizeof(object_id_range));
+	*Client->FreeIds = (object_id_range){
+		nullptr,
+		MIN_CLIENT_OBJECT_ID + 1,
+		MIN_SERVER_OBJECT_ID - 1
+	};
+
+	Platform_UnlockMutex(&Client->IdLock);
+
+	queue *Queue = CreateQueue(Client);
+
+	// TODO: Is there really no way to avoid this address-of-interface?
+	CreateObject(
+		Client,
+		MIN_CLIENT_OBJECT_ID,
+		0,
+		&WlDisplayInterface,
+		&Queue->Wl
 	);
 }
 
@@ -572,12 +532,9 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 
 		unpacked_ref Unpacked = UnpackRef(Ref);
 		Assert(Unpacked.RefCount);
-		if (Destroy) {
-			if (Unpacked.Destroyed) return;
-			Unpacked.Destroyed = true;
-		} else {
-			Unpacked.RefCount--;
-		}
+		if (Destroy && Unpacked.Destroyed) return;
+		Unpacked.Destroyed |= Destroy;
+		Unpacked.RefCount--;
 
 		object *Object = GetUnpackedObject(Client, Unpacked);
 
@@ -598,17 +555,11 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 			);
 
 		if (Success) {
-			if (Destroy) {
-				if (Id == 1)
-					ReleaseQueue(ToQueue(AtomicFetch(&Object->Wl.Queue)), true);
-				Destroy = false;
-				continue;
-			}
-
 			if (!Unpacked.RefCount) {
 				Assert(Unpacked.Destroyed);
 
-				if (Id == 1) {
+				if (Id == MIN_CLIENT_OBJECT_ID) {
+					ReleaseQueue(ToQueue(AtomicFetch(&Object->Wl.Queue)), true);
 					DestroyClient(Client);
 				} else {
 					if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);

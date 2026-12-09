@@ -204,7 +204,7 @@ CreateQueue(client *Client)
 	Assert(Client);
 	queue QueueDefn = {
 		.Client = Client,
-		.Ref	= 1 << 1 | 1,
+		.Ref	= 1 << 1 | 0,
 		.Wl		= {WlQueueNext, WlQueueDestroy}
 	};
 
@@ -307,7 +307,6 @@ ReleaseQueue(queue *Queue, bool Destroy)
 				}
 				Platform_UnlockMutex(&Queue->EventLock);
 				WakeReaders(Client);
-				AtomicSubFetch(&Client->QueueCount, 1, ATOMIC_FENCE_STORE);
 				Destroy = false;
 				continue;
 			}
@@ -316,6 +315,7 @@ ReleaseQueue(queue *Queue, bool Destroy)
 				Assert(Destroyed);
 				Platform_DestroyMutex(&Queue->EventLock);
 				Heap_FreeA(Queue);
+				AtomicSubFetch(&Client->QueueCount, 1, ATOMIC_FENCE_STORE);
 			}
 			return;
 		}
