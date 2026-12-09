@@ -129,6 +129,8 @@ GetArgData(
 			break;
 		default: Assert(false);
 	}
+
+	if (*WI == 1) (*WI)++;
 }
 
 static void
@@ -313,18 +315,11 @@ ReleaseQueue(queue *Queue, bool Destroy)
 
 #if defined(_X64)
 
-static void
-CallHandler(
-	client					  *Client,
-	event					  *Event,
-	const wl_interface_method *Method,
-	const void				  *Handler
-)
+static usize
+GetCallHandlerStackSize(const wl_interface_method *Method)
 {
-	Stack_Push();
-
-	usize StackSize = 0;
-	usize Registers[6];
+	usize RegsSize	= 6 * sizeof(usize);
+	usize StackSize = RegsSize;
 
 	for (usize I = 0, RO = 0; I < Method->Format.Length; I++) {
 		char C = Method->Format.Text[I];
@@ -332,16 +327,26 @@ CallHandler(
 			I++;
 
 		usize ArgSize = ALIGN_UP(GetArgSize(C), sizeof(usize));
-		if (ArgSize <= sizeof(Registers) - RO) RO += ArgSize;
+		if (ArgSize <= 2 * sizeof(usize) && ArgSize + RO <= RegsSize)
+			RO += ArgSize;
 		else StackSize += ArgSize;
 	}
 
-	if (StackSize % (2 * sizeof(usize)) == 0) StackSize += sizeof(usize);
+	return ALIGN_UP(StackSize, sizeof(usize)) | sizeof(usize);
+}
 
-	usize *Stack = Stack_Allocate(StackSize);
+used bool
+FillCallHandlerStack(
+	client					  *Client,
+	event					  *Event,
+	const wl_interface_method *Method,
+	void					  *Stack
+)
+{
+	usize RegsSize = 6 * sizeof(usize);
 
 	for (
-		usize I = 1, CI = 0, WI = 0, FI = 0, RO = 0, SO = 0;
+		usize I = 0, CI = 0, WI = 0, FI = 0, RO = 0, SO = 0;
 		I < Method->Format.Length;
 		I++
 	)
@@ -352,8 +357,8 @@ CallHandler(
 
 		usize  ArgSize = ALIGN_UP(GetArgSize(C), sizeof(usize));
 		usize *Data;
-		if (ArgSize <= sizeof(Registers) - RO) {
-			Data  = (usize *) ((u08 *) Registers + RO);
+		if (ArgSize <= 2 * sizeof(usize) && ArgSize + RO <= RegsSize) {
+			Data  = (usize *) ((u08 *) Stack + RO);
 			RO	 += ArgSize;
 		} else {
 			Data  = (usize *) ((u08 *) Stack + SO);
@@ -361,66 +366,90 @@ CallHandler(
 		}
 
 		GetArgData(Client, Event, Method, &CI, &WI, &FI, C, Data);
+		if (WI == 2 && !*(wl_object **) Data) return false;
 	}
 
-	// TODO: Is it worth removing the alloc and movsq?
-	__asm__ volatile(
-		"push %%rbx				\n"
-		"mov %%rcx, %%rbx		\n"
-		"sub %%rcx, %%rsp		\n"
-		"shr $3, %%rcx			\n"
-		"mov %%rsp, %%rdi		\n"
-		"rep movsq				\n"
-		"mov 0(%%rdx), %%rdi	\n"
-		"mov 8(%%rdx), %%rsi	\n"
-		"mov 24(%%rdx), %%rcx	\n"
-		"mov 32(%%rdx), %%r8	\n"
-		"mov 40(%%rdx), %%r9	\n"
-		"mov 16(%%rdx), %%rdx	\n"
-		"call *%%rax			\n"
-		"add %%rbx, %%rsp		\n"
-		"pop %%rbx				\n"
-		:
-		: "a"(Handler), "c"(StackSize), "d"(Registers), "S"(Stack)
-	);
-
-	Stack_Pop();
+	return true;
 }
+
+extern bool CallHandler(
+	client					  *Client,
+	event					  *Event,
+	const wl_interface_method *Method,
+	const void				  *Handler,
+	usize					   StackSize
+);
+
+__asm__(
+	".pushsection text					\n"
+	".global CallHandler				\n"
+	".hidden CallHandler				\n"
+	".type CallHandler, @function		\n"
+	"CallHandler:						\n"
+	"	push rbp						\n"
+	"	mov  rbp, rsp					\n"
+	"	push rcx						\n"
+	"	sub  rsp, r8					\n"
+	"	mov  rcx, rsp					\n"
+	"	call FillCallHandlerStack		\n"
+	"	test al, al						\n"
+	"	jz   .return					\n"
+	"	pop  rdi						\n"
+	"	pop  rsi						\n"
+	"	pop  rdx						\n"
+	"	pop  rcx						\n"
+	"	pop  r8							\n"
+	"	pop  r9							\n"
+	"	call [rbp - 8]					\n"
+	"	mov  eax, 1						\n"
+	".return:							\n"
+	"	leave							\n"
+	"	ret								\n"
+	".size CallHandler, . - CallHandler	\n"
+	".popsection text					\n"
+);
+
 #endif
-
-static void
-DispatchEvent(client *Client, event *Event)
-{
-	Assert(Client);
-	Assert(Event);
-
-	const void *Handler =
-		AtomicLoad(&Event->Object->Wl.Events[Event->Opcode], ATOMIC_FENCE_NONE);
-
-	const wl_interface_method *Method =
-		&Event->Object->Wl.Interface->Events[Event->Opcode];
-
-	bool IsDestroyed = !GetObject(Client, Event->Object->Wl.Id);
-	if (!IsDestroyed && Handler) CallHandler(Client, Event, Method, Handler);
-
-	DestroyEvent(Client, Event, true, Handler);
-}
 
 bool
 NextEvent(queue *Queue, s32 Timeout)
 {
+	client *Client = Queue->Client;
+
 	Platform_LockMutex(&Queue->EventLock);
+	u32 Ref = AtomicLoad(&Queue->Ref, ATOMIC_FENCE_LOAD);
+	if (Ref & 1) {
+		Platform_UnlockMutex(&Queue->EventLock);
+		return false;
+	}
+
 	event *Event = Queue->Next;
 	if (Queue->Next) {
 		Queue->Next = Event->Next;
 		if (Event == Queue->Last) Queue->Last = nullptr;
-	} else {
-		// TODO
 	}
 	Platform_UnlockMutex(&Queue->EventLock);
 
-	if (!Event) return true;
+	if (!Event) {
+		// TODO
+	}
 
-	DispatchEvent(Queue->Client, Event);
-	return true;
+	if (Event) {
+		const void *Handler = AtomicLoad(
+			&Event->Object->Wl.Events[Event->Opcode],
+			ATOMIC_FENCE_NONE
+		);
+
+		const wl_interface_method *Method =
+			&Event->Object->Wl.Interface->Events[Event->Opcode];
+
+		usize StackSize = GetCallHandlerStackSize(Method);
+		bool  Handled =
+			Handler && CallHandler(Client, Event, Method, Handler, StackSize);
+
+		DestroyEvent(Client, Event, true, Handled);
+		return true;
+	}
+
+	return false;
 }

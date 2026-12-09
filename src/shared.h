@@ -19,44 +19,43 @@
 #if defined(__GNUC__) || defined(__clang__)
 #define POP_WARNINGS() pragma("GCC diagnostic pop")
 #define PUSH_WARNINGS() pragma("GCC diagnostic push")
-#define CLEAR_DEPRECATION_WARNING() pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
+#define CLEAR_DEPRECATION_WARNING()                                            \
+  pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
 #define exported [[gnu::visibility("default")]]
-#define used [[gnu::used]]
 #if defined(__clang__)
-#define external
+#define used [[gnu::used]]
 #else
-#define external [[gnu::externally_visible]]
+#define used [[gnu::used, gnu::externally_visible]]
 #endif
 #elif defined(_MSC_VER)
 #define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
 #define POP_WARNINGS() pragma("warning(pop)")
 #define PUSH_WARNINGS() pragma("warning(push)")
 #define exported __declspec(dllexport)
-#define external
 #define used
 #endif
 
-typedef signed char	  s08;
+typedef signed char s08;
 typedef unsigned char u08;
 static_assert(sizeof(s08) == 1, "s08 must be 8-bit!");
 static_assert(sizeof(u08) == 1, "u08 must be 8-bit!");
 
-typedef signed short   s16;
+typedef signed short s16;
 typedef unsigned short u16;
 static_assert(sizeof(s16) == 2, "s16 must be 16-bit!");
 static_assert(sizeof(u16) == 2, "u16 must be 16-bit!");
 
-typedef signed int	 s32;
+typedef signed int s32;
 typedef unsigned int u32;
 static_assert(sizeof(s32) == 4, "s32 must be 32-bit!");
 static_assert(sizeof(u32) == 4, "u32 must be 32-bit!");
 
 #if _WORD_SIZE == 64
 #if defined(_MSC_VER)
-typedef signed long long   s64;
+typedef signed long long s64;
 typedef unsigned long long u64;
 #else
-typedef signed long   s64;
+typedef signed long s64;
 typedef unsigned long u64;
 #endif
 static_assert(sizeof(s64) == 8, "s64 must be 64-bit!");
@@ -77,7 +76,7 @@ typedef s16 shalf;
 typedef u16 uhalf;
 #endif
 
-typedef float  r32;
+typedef float r32;
 typedef double r64;
 static_assert(sizeof(r32) == 4, "r32 must be 4 bytes!");
 static_assert(sizeof(r64) == 8, "r64 must be 8 bytes!");
@@ -91,66 +90,81 @@ typedef s32 b32;
 typedef s64 b64;
 
 typedef char c08;
-typedef u16	 c16;
-typedef u32	 c32;
+typedef u16 c16;
+typedef u32 c32;
 
-#define global   static
-#define persist  static
+#define global static
+#define persist static
 #define internal static
-#define intrin   static inline
+#define intrin static inline
 
 #define RETURNS(...)
 
-#define FORCE_CAST(OldType, Constant, NewType) (((union { OldType A; NewType B; }){ .A = (Constant) }).B)
+#define FORCE_CAST(OldType, Constant, NewType)                                 \
+  (((union {                                                                   \
+     OldType A;                                                                \
+     NewType B;                                                                \
+   }){.A = (Constant)})                                                        \
+       .B)
 #define INDEX_2D(X, Y, MaxX) ((X) + ((Y) * (MaxX)))
-#define INDEX_3D(X, Y, Z, MaxX, MaxY) ((X) + ((Y) * (MaxX)) + ((Z) * (MaxX) * (MaxY)))
-#define SWAP(A, B, Type) do { Type _A = A; A = B; B = _A; } while(0)
+#define INDEX_3D(X, Y, Z, MaxX, MaxY)                                          \
+  ((X) + ((Y) * (MaxX)) + ((Z) * (MaxX) * (MaxY)))
+#define SWAP(A, B, Type)                                                       \
+  do {                                                                         \
+    Type _A = A;                                                               \
+    A = B;                                                                     \
+    B = _A;                                                                    \
+  } while (0)
 #define MIN(A, B) ((A) < (B) ? (A) : (B))
 #define MAX(A, B) ((A) > (B) ? (A) : (B))
 #define FLAG_SET(Value, Flag) (((Value) & (Flag)) == (Flag))
 #define ALIGN_UP(Value, Size) (((Value) + ((Size) - 1)) & ~((Size) - 1))
 
-#define MASK(Bits) (((usize) 1 << (Bits)) - 1)
+#define MASK(Bits) (((usize)1 << (Bits)) - 1)
 
 #define ARRAY_COUNT(Array) (sizeof(Array) / sizeof((Array)[0]))
 
-#define _FOREACH(Name, Count, ...) MAC_CAT2(_FOREACH_, MAC_LEN(MAC_SKIP(Count, _, _, __VA_ARGS__)) (Name, __VA_ARGS__))
-#define _FOREACH_(Name, ...) MAC_EVAL(MAC_EVAL(Name) (__VA_ARGS__))
+#define _FOREACH(Name, Count, ...)                                             \
+  MAC_CAT2(_FOREACH_,                                                          \
+           MAC_LEN(MAC_SKIP(Count, _, _, __VA_ARGS__))(Name, __VA_ARGS__))
+#define _FOREACH_(Name, ...) MAC_EVAL(MAC_EVAL(Name)(__VA_ARGS__))
 #define _FOREACH_0(Name, ...) _FOREACH_(Name, __VA_ARGS__, It, Index)
 #define _FOREACH_1(Name, ...) _FOREACH_(Name, __VA_ARGS__, Index)
 #define _FOREACH_2(Name, ...) _FOREACH_(Name, __VA_ARGS__)
 
 #define ARRAY_FOREACH(...) _FOREACH(_ARRAY_FOREACH, 3, __VA_ARGS__)
-#define _ARRAY_FOREACH(Array, Value, I) \
-	for (usize I = 0; I < ARRAY_COUNT(Array); I = ARRAY_COUNT(Array)) \
-		for (typeof(Array[0]) Value; I < ARRAY_COUNT(Array) && (Value = (Array)[I], TRUE); I++)
+#define _ARRAY_FOREACH(Array, Value, I)                                        \
+  for (usize I = 0; I < ARRAY_COUNT(Array); I = ARRAY_COUNT(Array))            \
+    for (typeof(Array[0]) Value;                                               \
+         I < ARRAY_COUNT(Array) && (Value = (Array)[I], TRUE); I++)
 
 #define ARRAY_FOREACH_PTR(...) _FOREACH(_ARRAY_FOREACH_PTR, 3, __VA_ARGS__)
-#define _ARRAY_FOREACH_PTR(Array, Value, I) \
-	for (usize I = 0; I < ARRAY_COUNT(Array); I = ARRAY_COUNT(Array)) \
-		for (typeof(Array[0]) *Value; I < ARRAY_COUNT(Array) && (Value = &(Array)[I], TRUE); I++)
+#define _ARRAY_FOREACH_PTR(Array, Value, I)                                    \
+  for (usize I = 0; I < ARRAY_COUNT(Array); I = ARRAY_COUNT(Array))            \
+    for (typeof(Array[0]) *Value;                                              \
+         I < ARRAY_COUNT(Array) && (Value = &(Array)[I], TRUE); I++)
 
 #include <macro.h>
 
-#define ERROR(Message) do {                                                   \
-	Platform_Assert(__FILE__, __LINE__, "", Message);                         \
-	STOP;                                                                     \
-} while(0)
+#define ERROR(Message)                                                         \
+  do {                                                                         \
+    Platform_Assert(__FILE__, __LINE__, "", Message);                          \
+    STOP;                                                                      \
+  } while (0)
 
-#define Printf(Format, ...) do {                                              \
-	Stack_Push();                                                             \
-	string Fmt = CString(Format);                                             \
-	Platform_WriteConsole(FString(Fmt __VA_OPT__(,) __VA_ARGS__));            \
-	Stack_Pop();                                                              \
-} while(0)
+#define Printf(Format, ...)                                                    \
+  do {                                                                         \
+    Stack_Push();                                                              \
+    string Fmt = CString(Format);                                              \
+    Platform_WriteConsole(FString(Fmt __VA_OPT__(, ) __VA_ARGS__));            \
+    Stack_Pop();                                                               \
+  } while (0)
 
 #ifdef _DEBUG
-#define Assert(Expression, ...)                                               \
-    (void)((Expression) || (                                                  \
-		Platform_Assert(__FILE__, __LINE__, #Expression, "" __VA_ARGS__),     \
-		STOP,                                                                 \
-		0                                                                     \
-	))
+#define Assert(Expression, ...)                                                \
+  (void)((Expression) ||                                                       \
+         (Platform_Assert(__FILE__, __LINE__, #Expression, "" __VA_ARGS__),    \
+          STOP, 0))
 #define STOP Intrin_DebugBreak()
 #define NOP Intrin_Nop()
 #define Debug_FillAllocated(Buffer, Size) _Mem_Set(Buffer, 0xDA, Size)
@@ -167,63 +181,58 @@ typedef u32	 c32;
 
 #define NULL ((vptr)0)
 #define FALSE 0
-#define TRUE  1
-#define LESS  (-1)
-#define EQUAL   0
+#define TRUE 1
+#define LESS (-1)
+#define EQUAL 0
 #define GREATER 1
 
-#define TYPES \
-    ENUM(S08,  s08) \
-    ENUM(S16,  s16) \
-    ENUM(S32,  s32) \
-    ENUM(S64,  s64) \
-    \
-    ENUM(U08,  u08) \
-    ENUM(U16,  u16) \
-    ENUM(U32,  u32) \
-    ENUM(U64,  u64) \
-    \
-    ENUM(R32,  r32) \
-    ENUM(R64,  r64) \
-    \
-    ENUM(C08,  c08) \
-    ENUM(STR,  c08*) \
-    \
-    ENUM(VPTR, vptr)
+#define TYPES                                                                  \
+  ENUM(S08, s08)                                                               \
+  ENUM(S16, s16)                                                               \
+  ENUM(S32, s32)                                                               \
+  ENUM(S64, s64)                                                               \
+                                                                               \
+  ENUM(U08, u08)                                                               \
+  ENUM(U16, u16)                                                               \
+  ENUM(U32, u32)                                                               \
+  ENUM(U64, u64)                                                               \
+                                                                               \
+  ENUM(R32, r32)                                                               \
+  ENUM(R64, r64)                                                               \
+                                                                               \
+  ENUM(C08, c08)                                                               \
+  ENUM(STR, c08 *)                                                             \
+                                                                               \
+  ENUM(VPTR, vptr)
 
 typedef enum type_id {
-	TYPEID_NONE,
+  TYPEID_NONE,
 
-#define ENUM(Name, Type) \
-        TYPEID_##Name,
-	TYPES
+#define ENUM(Name, Type) TYPEID_##Name,
+  TYPES
 #undef ENUM
 
-		TYPEID_EXTRA_EXP = 8,
-	TYPEID_MOD_EXP		 = 4,
+      TYPEID_EXTRA_EXP = 8,
+  TYPEID_MOD_EXP = 4,
 
-	TYPEID_TYPE_MASK  = (1 << TYPEID_EXTRA_EXP) - 1,
-	TYPEID_MOD_MASK	  = ~((1 << (32 - TYPEID_MOD_EXP)) - 1),
-	TYPEID_EXTRA_MASK = ~(TYPEID_TYPE_MASK | TYPEID_MOD_MASK),
+  TYPEID_TYPE_MASK = (1 << TYPEID_EXTRA_EXP) - 1,
+  TYPEID_MOD_MASK = ~((1 << (32 - TYPEID_MOD_EXP)) - 1),
+  TYPEID_EXTRA_MASK = ~(TYPEID_TYPE_MASK | TYPEID_MOD_MASK),
 
-	TYPEID_MEMBER = 0x10000000,
+  TYPEID_MEMBER = 0x10000000,
 } type_id;
 
 typedef struct type {
-	type_id ID;
-	u16		Size;
+  type_id ID;
+  u16 Size;
 } type;
 
 // TODO fix this whole mess up
-inline internal type
-MakeMemberType(type_id TypeID, u32 Offset, u16 Size)
-{
-	return (type){
-		TYPEID_MEMBER
-			| ((Offset << TYPEID_EXTRA_EXP) & TYPEID_MOD_MASK)
-			| TypeID,
-		Size,
-	};
+inline internal type MakeMemberType(type_id TypeID, u32 Offset, u16 Size) {
+  return (type){
+      TYPEID_MEMBER | ((Offset << TYPEID_EXTRA_EXP) & TYPEID_MOD_MASK) | TypeID,
+      Size,
+  };
 }
 
 typedef s08 (*cmp_func)(vptr A, vptr B, vptr Param);
@@ -235,9 +244,7 @@ s32 _fltused;
 #endif
 
 #ifdef __MINGW32__
-s32
-DllMainCRTStartup()
-{ return TRUE; }
+s32 DllMainCRTStartup() { return TRUE; }
 #endif
 
 #endif
