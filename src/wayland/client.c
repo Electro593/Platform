@@ -17,6 +17,7 @@
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/scalar.h>
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
@@ -232,17 +233,27 @@ shift:
 	return Errno;
 }
 
+void
+WakeReaders(client *Client)
+{
+	AtomicAddFetch(&Client->InRef, 1 << 1, ATOMIC_FENCE_NONE);
+	s32 Result =
+		Sys_Futex(&Client->InRef, SYS_FUTEX_WAKE, S32_MAX, nullptr, nullptr, 0);
+	Assert(Result >= 0);
+}
+
 bool
 IsConnected(const client *Client)
 {
 	Assert(Client);
-	return AtomicLoad(&Client->Socket) >= 0;
+	return AtomicFetch(&Client->Socket) >= 0;
 }
 
 bool
 Disconnect(client *Client)
 {
 	Assert(Client);
+	WakeReaders(Client);
 	sys_fd Socket = AtomicExchange(&Client->Socket, -SYS_ENOENT);
 	if (Socket < 0) return false;
 	Sys_Close(Socket);
@@ -259,7 +270,7 @@ ClientErrorV(const object *Object, u32 Code, string Format, va_list Args)
 	wl_display *WlDisplay = ClientDisplay(Client);
 
 	void (*Error)(wl_display *, const wl_object *, u32, string) =
-		AtomicLoad(&WlDisplay->Events->Error);
+		AtomicFetch(&WlDisplay->Events->Error);
 
 	if (Error) {
 		Stack_Push();
@@ -301,14 +312,16 @@ CreateClient(void)
 	Client->HeapSize = HeapSize;
 	Client->Heap	 = Heap;
 
-	AtomicStore(&Client->Socket, Socket);
+	AtomicStore(&Client->Socket, Socket, ATOMIC_FENCE_NONE);
+	AtomicStore(&Client->QueueCount, 0, ATOMIC_FENCE_NONE);
 
 	Platform_CreateMutex(&Client->IdLock);
 	for (usize I = 0; I < ARRAY_COUNT(Client->ObjectRefChunks); I++)
 		AtomicStore(&Client->ObjectRefChunks[I], nullptr, ATOMIC_FENCE_NONE);
 	InitObjects(Client);
 
-	Platform_CreateMutex(&Client->InLock);
+	AtomicStore(&Client->QueueCount, 1, ATOMIC_FENCE_NONE);
+	AtomicStore(&Client->InRef, 0, ATOMIC_FENCE_NONE);
 	Client->InWordStart = 0;
 	Client->InFileStart = 0;
 	Client->InWordCount = 0;
@@ -321,6 +334,7 @@ CreateClient(void)
 	Client->OutFiles.Level	= SYS_SOL_SOCKET;
 	Client->OutFiles.Type	= SYS_SCM_RIGHTS;
 
+	AtomicFence(ATOMIC_FENCE_STORE);
 	return Client;
 }
 
@@ -330,8 +344,19 @@ DestroyClient(client *Client)
 	Disconnect(Client);
 	CloseFiles(&Client->OutFiles);
 
+	u32 QueueCount = AtomicFetch(&Client->QueueCount, ATOMIC_FENCE_FETCH);
+	if (QueueCount) {
+		ClientError(
+			Client,
+			WL_CLIENT_ERROR_NOT_ALL_QUEUES_DESTROYED,
+			"cannot destroy the display until all %u other queues are "
+			"destroyed",
+			QueueCount
+		);
+		return;
+	}
+
 	Platform_DestroyMutex(&Client->OutLock);
-	Platform_DestroyMutex(&Client->InLock);
 	Platform_DestroyMutex(&Client->IdLock);
 
 	// TODO: Heap size helper
@@ -344,7 +369,7 @@ DoFlush(client *Client, void *Data, s32 Timeout)
 	Assert(Client);
 	while (true) {
 		s32 Result = WriteToSocket(
-			AtomicLoad(&Client->Socket),
+			AtomicFetch(&Client->Socket),
 			Data,
 			&Client->OutDataSize,
 			&Client->OutFiles
@@ -352,7 +377,7 @@ DoFlush(client *Client, void *Data, s32 Timeout)
 		if (Result == 0) return 0;
 
 		if (Result == -SYS_EAGAIN)
-			Result = PollSocketForWrite(AtomicLoad(&Client->Socket), Timeout);
+			Result = PollSocketForWrite(AtomicFetch(&Client->Socket), Timeout);
 
 		if (Result == -SYS_ETIMEDOUT) return -SYS_ETIMEDOUT;
 

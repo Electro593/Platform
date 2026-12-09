@@ -89,18 +89,23 @@ GetArgData(
 			usize StringLength = Event->Words[(*WI)++];
 			void *StringText   = &Event->Words[*WI];
 			*WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
-			if (DataOut)
-				*(wl_string *) DataOut = CLEString(
-					StringText,
-					StringLength - 1,
-					STRING_ENCODING_UTF8
-				);
+			if (DataOut) {
+				if (StringLength)
+					*(wl_string *) DataOut = CLEString(
+						StringText,
+						StringLength - 1,
+						STRING_ENCODING_UTF8
+					);
+				else *(wl_string *) DataOut = NString();
+			}
 			break;
 		case 'a':
 			usize ArraySize = Event->Words[(*WI)++];
 			void *ArrayData = &Event->Words[*WI];
 			*WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
-			if (DataOut) *(wl_array *) DataOut = WlArray(ArraySize, ArrayData);
+			if (DataOut)
+				*(wl_array *) DataOut =
+					WlArray(ArraySize, ArraySize ? ArrayData : nullptr);
 			break;
 		case 'n':
 			const wl_interface *Interface = Method->Constructors[(*CI)++];
@@ -207,6 +212,7 @@ CreateQueue(client *Client)
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
 
 	Platform_CreateMutex(&Queue->EventLock);
+	AtomicAddFetch(&Client->QueueCount, 1, ATOMIC_FENCE_NONE);
 	return Queue;
 }
 
@@ -232,7 +238,7 @@ AcquireQueue(queue *Queue)
 {
 	Assert(Queue);
 
-	u32 Ref = AtomicLoad(&Queue->Ref, ATOMIC_FENCE_NONE);
+	u32 Ref = AtomicFetch(&Queue->Ref, ATOMIC_FENCE_NONE);
 	while (true) {
 		u32	 RefCount  = Ref >> 1;
 		bool Destroyed = Ref & 1;
@@ -263,8 +269,9 @@ void
 ReleaseQueue(queue *Queue, bool Destroy)
 {
 	Assert(Queue);
+	client *Client = Queue->Client;
 
-	u32 Ref = AtomicLoad(&Queue->Ref, ATOMIC_FENCE_NONE);
+	u32 Ref = AtomicFetch(&Queue->Ref, ATOMIC_FENCE_NONE);
 	while (true) {
 		u32	 RefCount  = Ref >> 1;
 		bool Destroyed = Ref & 1;
@@ -287,7 +294,7 @@ ReleaseQueue(queue *Queue, bool Destroy)
 			);
 		} else {
 			Success =
-				AtomicCompareExchange(&Queue->Ref, &Ref, 0, ATOMIC_FENCE_LOAD);
+				AtomicCompareExchange(&Queue->Ref, &Ref, 0, ATOMIC_FENCE_FETCH);
 		}
 
 		if (Success) {
@@ -296,9 +303,11 @@ ReleaseQueue(queue *Queue, bool Destroy)
 				while (Queue->Next) {
 					event *Event = Queue->Next;
 					Queue->Next	 = Event->Next;
-					DestroyEvent(Queue->Client, Event, false, false);
+					DestroyEvent(Client, Event, false, false);
 				}
 				Platform_UnlockMutex(&Queue->EventLock);
+				WakeReaders(Client);
+				AtomicSubFetch(&Client->QueueCount, 1, ATOMIC_FENCE_STORE);
 				Destroy = false;
 				continue;
 			}
@@ -411,45 +420,115 @@ __asm__(
 
 #endif
 
+static event *
+PopEvent(queue *Queue)
+{
+	Platform_LockMutex(&Queue->EventLock);
+	event *Event = Queue->Next;
+	if (Event) {
+		Queue->Next = Event->Next;
+		if (Event == Queue->Last) Queue->Last = nullptr;
+	}
+	Platform_UnlockMutex(&Queue->EventLock);
+	return Event;
+}
+
+static void
+DispatchEvent(client *Client, event *Event)
+{
+	Assert(Client);
+	Assert(Event);
+
+	const void *Handler = AtomicFetch(
+		&Event->Object->Wl.Events[Event->Opcode],
+		ATOMIC_FENCE_NONE
+	);
+
+	const wl_interface_method *Method =
+		&Event->Object->Wl.Interface->Events[Event->Opcode];
+
+	usize StackSize = GetCallHandlerStackSize(Method);
+	bool  Handled =
+		Handler && CallHandler(Client, Event, Method, Handler, StackSize);
+
+	DestroyEvent(Client, Event, true, Handled);
+}
+
 bool
 NextEvent(queue *Queue, s32 Timeout)
 {
 	client *Client = Queue->Client;
 
-	Platform_LockMutex(&Queue->EventLock);
-	u32 Ref = AtomicLoad(&Queue->Ref, ATOMIC_FENCE_LOAD);
-	if (Ref & 1) {
-		Platform_UnlockMutex(&Queue->EventLock);
-		return false;
+	sys_timespec Start, Remaining;
+	u64			 StartNano, TimeoutNano;
+	if (Timeout >= 0) {
+		Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Start);
+		StartNano	= Start.Seconds * 1000000000ull + Start.Nano;
+		TimeoutNano = (u64) Timeout * 1000000ull;
 	}
 
-	event *Event = Queue->Next;
-	if (Queue->Next) {
-		Queue->Next = Event->Next;
-		if (Event == Queue->Last) Queue->Last = nullptr;
+	while (true) {
+		u32 InRef = AtomicFetch(&Client->InRef);
+
+		if (AtomicFetch(&Queue->Ref, ATOMIC_FENCE_FETCH) & 1) return false;
+
+		event *Event = PopEvent(Queue);
+		if (Event) {
+			DispatchEvent(Client, Event);
+			return true;
+		}
+
+		if (Timeout >= 0) {
+			sys_timespec Current;
+			Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Current);
+			u64 CurrentNano = Current.Seconds * 1000000000ull + Current.Nano;
+			u64 ElapsedNano = CurrentNano - StartNano;
+			if (ElapsedNano > TimeoutNano) return false;
+			u64 RemainingNano = TimeoutNano - ElapsedNano;
+
+			Remaining.Seconds = RemainingNano / 1000000000ull;
+			Remaining.Nano	  = RemainingNano % 1000000000ull;
+		}
+
+		if (InRef & 1) {
+			s32 Result = Sys_Futex(
+				&Queue->Client->InRef,
+				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
+				InRef,
+				Timeout >= 0 ? &Remaining : nullptr,
+				nullptr,
+				0
+			);
+
+			Assert(
+				Result == 0
+				|| Result == -SYS_ETIMEDOUT
+				|| Result == -SYS_EINTR
+				|| Result == -SYS_EAGAIN
+			);
+			continue;
+		}
+
+		while (true) {
+			bool Success =
+				AtomicCompareExchange(&Client->InRef, &InRef, InRef | 1);
+			if (!Success) {
+				if (InRef & 1) break;
+				continue;
+			}
+
+			event *Event = PopEvent(Queue);
+			if (!Event) {
+				// TODO
+			}
+
+			AtomicFetchAnd(&Client->InRef, ~1, ATOMIC_FENCE_NONE);
+			WakeReaders(Client);
+
+			if (Event) {
+				DispatchEvent(Client, Event);
+				return true;
+			}
+		}
 	}
-	Platform_UnlockMutex(&Queue->EventLock);
-
-	if (!Event) {
-		// TODO
-	}
-
-	if (Event) {
-		const void *Handler = AtomicLoad(
-			&Event->Object->Wl.Events[Event->Opcode],
-			ATOMIC_FENCE_NONE
-		);
-
-		const wl_interface_method *Method =
-			&Event->Object->Wl.Interface->Events[Event->Opcode];
-
-		usize StackSize = GetCallHandlerStackSize(Method);
-		bool  Handled =
-			Handler && CallHandler(Client, Event, Method, Handler, StackSize);
-
-		DestroyEvent(Client, Event, true, Handled);
-		return true;
-	}
-
-	return false;
 }

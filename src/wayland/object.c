@@ -94,7 +94,7 @@ LinkQueue(object *Object, queue *Queue)
 		);
 		Queue = nullptr;
 	}
-	if (!Queue) Queue = ToQueue(AtomicLoad(&Object->Wl.Display->Queue));
+	if (!Queue) Queue = ToQueue(AtomicFetch(&Object->Wl.Display->Queue));
 	AcquireQueue(Queue);
 	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl)), false);
 }
@@ -135,7 +135,7 @@ ObjectRefChunkOffset(u32 Id)
 
 static atomic object_ref *
 ObjectRefChunk(const client *Client, usize ChunkId)
-{ return AtomicLoad(&Client->ObjectRefChunks[ChunkId]); }
+{ return AtomicFetch(&Client->ObjectRefChunks[ChunkId]); }
 
 static object_ref
 PackRef(unpacked_ref Unpacked)
@@ -253,10 +253,10 @@ FreeObjectId(client *Client, u32 Id)
 	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	Assert(Chunk);
 
-	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
 		if (!Ref) {
-			AtomicFence(ATOMIC_FENCE_LOAD);
+			AtomicFence(ATOMIC_FENCE_FETCH);
 			FreeObjectIdImmediately(Client, Id);
 			return;
 		}
@@ -468,7 +468,7 @@ CreateChildObject(
 {
 	Assert(Parent);
 	client	 *Client  = ObjectClient(Parent);
-	wl_queue *WlQueue = AtomicLoad(&Parent->Wl.Queue);
+	wl_queue *WlQueue = AtomicFetch(&Parent->Wl.Queue);
 
 	if (!Id) Id = AllocateObjectId(Client);
 	if (!Version) Version = Parent->Wl.Version;
@@ -483,7 +483,7 @@ CreateShimObject(const object *Object)
 	client *Client = ObjectClient(Object);
 
 	object	 *Base	  = AcquireObject(Client, Object->Wl.Id);
-	wl_queue *WlQueue = AtomicLoad(&Object->Wl.Queue);
+	wl_queue *WlQueue = AtomicFetch(&Object->Wl.Queue);
 
 	return InitializeObject(
 		Client,
@@ -508,7 +508,7 @@ GetObject(const client *Client, u32 Id)
 	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	if (!Chunk) return nullptr;
 
-	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	Assert(Ref);
 
 	unpacked_ref Unpacked = UnpackRef(Ref);
@@ -527,14 +527,14 @@ AcquireObject(const client *Client, u32 Id)
 	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	if (!Chunk) return nullptr;
 
-	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
 		if (!Ref) return nullptr;
 
 		unpacked_ref Unpacked = UnpackRef(Ref);
 		if (Unpacked.Destroyed) return nullptr;
 		if (Unpacked.RefCount == MASK(REFCOUNT_BITS)) {
-			AtomicFence(ATOMIC_FENCE_LOAD);
+			AtomicFence(ATOMIC_FENCE_FETCH);
 			ObjectError(
 				GetUnpackedObject(Client, Unpacked),
 				WL_CLIENT_ERROR_TOO_MANY_REFS,
@@ -550,7 +550,7 @@ AcquireObject(const client *Client, u32 Id)
 			&Chunk[ChunkOffset],
 			&Ref,
 			PackRef(Unpacked),
-			ATOMIC_FENCE_LOAD
+			ATOMIC_FENCE_FETCH
 		);
 		if (Success) return GetUnpackedObject(Client, Unpacked);
 	}
@@ -565,16 +565,19 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	Assert(Chunk);
 
-	object_ref Ref = AtomicLoad(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
+	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
 		if (Destroy && !Ref) return;
 		Assert(Ref);
 
 		unpacked_ref Unpacked = UnpackRef(Ref);
 		Assert(Unpacked.RefCount);
-		if (Destroy && Unpacked.Destroyed) return;
-		Unpacked.Destroyed |= Destroy;
-		Unpacked.RefCount--;
+		if (Destroy) {
+			if (Unpacked.Destroyed) return;
+			Unpacked.Destroyed = true;
+		} else {
+			Unpacked.RefCount--;
+		}
 
 		object *Object = GetUnpackedObject(Client, Unpacked);
 
@@ -591,10 +594,17 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 				&Chunk[ChunkOffset],
 				&Ref,
 				0,
-				ATOMIC_FENCE_LOAD
+				ATOMIC_FENCE_FETCH
 			);
 
 		if (Success) {
+			if (Destroy) {
+				if (Id == 1)
+					ReleaseQueue(ToQueue(AtomicFetch(&Object->Wl.Queue)), true);
+				Destroy = false;
+				continue;
+			}
+
 			if (!Unpacked.RefCount) {
 				Assert(Unpacked.Destroyed);
 

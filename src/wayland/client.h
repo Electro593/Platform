@@ -26,20 +26,23 @@ typedef struct client {
 
 	atomic sys_fd Socket;
 
+	atomic u32 QueueCount;
+
 	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;
 	display_object		   *Display;
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
-	mutex_handle InLock;
-	u16			 InWordStart;
-	u16			 InFileStart;
-	u16			 InWordCount;
-	u16			 InFileCount;
-	wl_uint		 InWords[1024];
-	wl_file		 InFiles[SYS_SCM_MAX_FD];
-	void		*DirectIn;
+	// TODO: Make this a proper condition variable
+	atomic u32 InRef;
+	u16		   InWordStart;
+	u16		   InFileStart;
+	u16		   InWordCount;
+	u16		   InFileCount;
+	wl_uint	   InWords[1024];
+	wl_file	   InFiles[SYS_SCM_MAX_FD];
+	void	  *DirectIn;
 
 	mutex_handle OutLock;
 	u08			 OutData[4096];
@@ -52,6 +55,8 @@ typedef struct client {
 		)];
 	};
 } client;
+
+void WakeReaders(client *Client);
 
 bool IsConnected(const client *Client);
 bool Disconnect(client *Client);
