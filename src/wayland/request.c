@@ -42,7 +42,6 @@ RequestError(request *Request, wl_client_error Code, char *Format, ...)
 	ClientErrorV(
 		Request->Object,
 		Code,
-		true,
 		FStringL(
 			"in request %s: %s",
 			Request->Object->Wl.Interface->Requests[Request->Opcode].Name,
@@ -70,7 +69,6 @@ RequestArgError(
 	ClientErrorV(
 		Request->Object,
 		Code,
-		true,
 		FStringL(
 			"in request %s, argument %zu: %s",
 			Request->Object->Wl.Interface->Requests[Request->Opcode].Name,

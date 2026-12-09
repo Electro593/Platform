@@ -14,17 +14,8 @@
 #include <util/memory.h>
 #include <util/string.h>
 
-typedef enum wl_client_warning {
-	WL_CLIENT_WARNING_MIN = 0xFFFFFF00,
-	WL_CLIENT_WARNING_MAX = 0xFFFFFF7F,
-
-	WL_CLIENT_WARNING_WRITE_TIMEOUT = WL_CLIENT_WARNING_MIN,
-	WL_CLIENT_WARNING_OBJECT_DEPRECATED,
-} wl_client_warning;
-
 typedef enum wl_client_error {
-	WL_CLIENT_ERROR_MIN = 0xFFFFFF80,
-	WL_CLIENT_ERROR_MAX = 0xFFFFFFFF,
+	WL_CLIENT_ERROR_MIN = 0xFFFFFF00,
 
 	WL_CLIENT_ERROR_DISCONNECTED = WL_CLIENT_ERROR_MIN,
 	WL_CLIENT_ERROR_WRITE_TIMEOUT,
@@ -63,7 +54,6 @@ typedef struct wl_interface_method {
 typedef struct wl_interface {
 	const string Name;
 	const u32	 MaxVersion;
-	const bool	 Deprecated;
 
 	const u16 BuiltinCount;
 	const u16 RequestCount;

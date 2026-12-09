@@ -42,6 +42,13 @@ AllowShortLoopsOnASingleLine: true
 AlwaysBreakBeforeMultilineStrings: true
 AttributeMacros:
   - atomic
+  - deprecated
+  - exported
+  - external
+  - used
+  - global
+  - persist
+  - internal
 BinPackArguments: false
 BinPackLongBracedList: true
 BinPackParameters: OnePerLine
@@ -160,12 +167,6 @@ SpacesInParensOptions:
   InEmptyParentheses: false
   Other: false
 SpacesInSquareBrackets: false
-StatementAttributeLikeMacros:
-  - exported
-  - global
-  - persist
-  - internal
-  - external
 StatementMacros:
   - Def
   - Btn

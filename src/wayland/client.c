@@ -250,18 +250,12 @@ Disconnect(client *Client)
 }
 
 void
-ClientErrorV(
-	const object *Object,
-	u32			  Code,
-	bool		  IsError,
-	string		  Format,
-	va_list		  Args
-)
+ClientErrorV(const object *Object, u32 Code, string Format, va_list Args)
 {
 	Assert(Object);
 	client *Client = ObjectClient(Object);
 
-	if (IsError) Disconnect(Client);
+	Disconnect(Client);
 	wl_display *WlDisplay = ClientDisplay(Client);
 
 	void (*Error)(wl_display *, const wl_object *, u32, string) =
@@ -284,16 +278,7 @@ ClientError(client *Client, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ClientErrorV(&Client->Display->Object, Code, true, CString(Format), Args);
-	VA_End(Args);
-}
-
-static void
-ClientWarning(client *Client, wl_client_warning Code, char *Format, ...)
-{
-	va_list Args;
-	VA_Start(Args, Format);
-	ClientErrorV(&Client->Display->Object, Code, false, CString(Format), Args);
+	ClientErrorV(&Client->Display->Object, Code, CString(Format), Args);
 	VA_End(Args);
 }
 
@@ -383,7 +368,7 @@ DoFlush(client *Client, void *Data, s32 Timeout)
 	}
 }
 
-void
+bool
 Flush(client *Client, s32 Timeout)
 {
 	Assert(Client);
@@ -391,13 +376,7 @@ Flush(client *Client, s32 Timeout)
 	s32 Result = 0;
 	if (Client->OutDataSize) Result = DoFlush(Client, Client->OutData, Timeout);
 	Platform_UnlockMutex(&Client->OutLock);
-
-	if (Result == -SYS_ETIMEDOUT)
-		ClientWarning(
-			Client,
-			WL_CLIENT_WARNING_WRITE_TIMEOUT,
-			"request buffer was not fully flushed"
-		);
+	return Result == 0;
 }
 
 bool
@@ -406,14 +385,12 @@ FlushInternal(client *Client, void *Data)
 	Assert(Client);
 	s32 Result = DoFlush(Client, Data, 50);
 
-	if (Result == -SYS_ETIMEDOUT) {
+	if (Result == -SYS_ETIMEDOUT)
 		ClientError(
 			Client,
 			WL_CLIENT_ERROR_WRITE_TIMEOUT,
 			"request buffer could not be flushed"
 		);
-		return false;
-	}
 
 	return Result == 0;
 }

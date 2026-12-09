@@ -33,33 +33,62 @@
 		DestroyObject(ToObjectMut((wl_object *) This), false);               \
 	})
 
-// TODO: Sync timeout
 /// The error callback on client errors is not re-entrant!
-#define WL_DISPLAY(Def, Btn, Req, Evt, C)                                       \
-	Def(WlDisplay, wl_display)                                                  \
-	Btn(O(C, Sync), I(Timeout), {                                               \
-		if (!This) return;                                                      \
-		bool		 Done	= false;                                            \
-		client		*Client = ObjectClient(ToObject((const wl_object *) This)); \
-		wl_callback *WlCallback = This->Requests->Sync(This);                   \
-		WlCallback->UserData	= &Done;                                        \
-		AtomicStore(&WlCallback->Events->Done, DisplaySyncDone);                \
-		while (!Done && IsConnected(Client))                                    \
-			This->Queue->Next(This->Queue, -1);                                 \
-	})                                                                          \
-	Btn(O(C, Flush), I(Timeout), {                                              \
-		if (!This) return;                                                      \
-		Flush(ObjectClient(ToObject((const wl_object *) This)), Timeout);       \
-	})                                                                          \
-	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                       \
-		if (!This) return nullptr;                                              \
-		queue *Queue =                                                          \
-			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));      \
-		return &Queue->Wl;                                                      \
-	})                                                                          \
-	Req(O(C, Sync), N(WL_CALLBACK))                                             \
-	Req(O(C, GetRegistry), N(WL_REGISTRY))                                      \
-	Evt(O(C, Error), O(WL_OBJECT), U(Code), S(Message))                         \
+#define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
+	Def(WlDisplay, wl_display)                                                 \
+	Btn(O(C, Sync, bool), I(Timeout), {                                        \
+		if (!This) return false;                                               \
+		client	   *Client = ObjectClient(ToObject((const wl_object *) This)); \
+		wl_display *Shim   = This->CreateShim(This);                           \
+		wl_queue   *Queue  = Shim->CreateQueue(Shim);                          \
+		Shim->LinkQueue(Shim, Queue);                                          \
+                                                                               \
+		wl_callback *WlCallback = Shim->Requests->Sync(Shim);                  \
+		bool		 Done		= false;                                       \
+		WlCallback->UserData	= &Done;                                       \
+		AtomicStore(&WlCallback->Events->Done, DisplaySyncDone);               \
+                                                                               \
+		sys_timespec Start;                                                    \
+		Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Start);                         \
+		u64 StartNano = Start.Seconds * 1000000000ull + Start.Nano;            \
+                                                                               \
+		if (Shim->Flush(Shim, Timeout)) {                                      \
+			while (!Done && IsConnected(Client)) {                             \
+				s32 Remaining = -1;                                            \
+				if (Timeout >= 0) {                                            \
+					sys_timespec Current;                                      \
+					Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Current);           \
+					u64 CurrentNano =                                          \
+						Current.Seconds * 1000000000ull + Current.Nano;        \
+					u64 ElapsedMilli = (CurrentNano - StartNano) / 1000000;    \
+					if (ElapsedMilli > Timeout) break;                         \
+					Remaining = Timeout - ElapsedMilli;                        \
+				}                                                              \
+				if (!Queue->Next(Queue, Remaining)) break;                     \
+			}                                                                  \
+		}                                                                      \
+                                                                               \
+		if (!Done) WlCallback->DestroyClient(WlCallback);                      \
+		Shim->DestroyClient(Shim);                                             \
+		Queue->Destroy(Queue);                                                 \
+		return Done;                                                           \
+	})                                                                         \
+	Btn(O(C, Flush, bool), I(Timeout), {                                       \
+		if (!This) return false;                                               \
+		return Flush(                                                          \
+			ObjectClient(ToObject((const wl_object *) This)),                  \
+			Timeout                                                            \
+		);                                                                     \
+	})                                                                         \
+	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                      \
+		if (!This) return nullptr;                                             \
+		queue *Queue =                                                         \
+			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));     \
+		return &Queue->Wl;                                                     \
+	})                                                                         \
+	Req(O(C, Sync), N(WL_CALLBACK))                                            \
+	Req(O(C, GetRegistry), N(WL_REGISTRY))                                     \
+	Evt(O(C, Error), O(WL_OBJECT), U(Code), S(Message))                        \
 	Evt(O(C, DeleteId), U(Id))
 
 typedef enum wl_display_error : u32 {
@@ -349,47 +378,51 @@ typedef enum wl_data_device_manager_dnd_action : u32 {
 	WL_DATA_DEVICE_MANAGER_DND_ACTION_ASK  = 0x4,  // v3
 } wl_data_device_manager_dnd_action;
 
-#define WL_SHELL(Def, Btn, Req, Evt, C)                            \
-	Def(WlShell, wl_shell, WL_REGISTRY, , true)                    \
+#define WL_SHELL(Def, Btn, Req, Evt, C)                              \
+	Def(WlShell, wl_shell, WL_REGISTRY, , "use xdg_wm_base instead") \
 	Req(O(C, GetShellSurface), N(WL_SHELL_SURFACE), O(WL_SURFACE))
 
 typedef enum wl_shell_error : u32 {
 	WL_SHELL_ERROR_ROLE = 0,
 } wl_shell_error;
 
-#define WL_SHELL_SURFACE(Def, Btn, Req, Evt, C)             \
-	Def(WlShellSurface, wl_shell_surface, WL_SHELL, , true) \
-	Req(O(C, Pong), U(Serial))                              \
-	Req(O(C, Move), O(WL_SEAT), U(Serial))                  \
-	Req(O(C, Resize),                                       \
-		O(WL_SEAT),                                         \
-		U(Serial),                                          \
-		U(Edges, wl_shell_surface_resize))                  \
-	Req(O(C, SetToplevel))                                  \
-	Req(O(C, SetTransient),                                 \
-		O(Parent, WL_SURFACE),                              \
-		I(X),                                               \
-		I(Y),                                               \
-		U(Flags, wl_shell_surface_transient))               \
-	Req(O(C, SetFullscreen),                                \
-		U(Method, wl_shell_surface_fullscreen_method),      \
-		U(Framerate),                                       \
-		O(, WL_OUTPUT, true))                               \
-	Req(O(C, SetPopup),                                     \
-		O(WL_SEAT),                                         \
-		U(Serial),                                          \
-		O(Parent, WL_SURFACE),                              \
-		I(X),                                               \
-		I(Y),                                               \
-		U(Flags, wl_shell_surface_transient))               \
-	Req(O(C, SetMaximized), O(, WL_OUTPUT, true))           \
-	Req(O(C, SetTitle), S(Title))                           \
-	Req(O(C, SetClass), S(Class))                           \
-	Evt(O(C, Ping), U(Serial))                              \
-	Evt(O(C, Configure),                                    \
-		U(Edges, wl_shell_surface_resize),                  \
-		I(Width),                                           \
-		I(Height))                                          \
+#define WL_SHELL_SURFACE(Def, Btn, Req, Evt, C)        \
+	Def(WlShellSurface,                                \
+		wl_shell_surface,                              \
+		WL_SHELL,                                      \
+		,                                              \
+		"use xdg_surface instead")                     \
+	Req(O(C, Pong), U(Serial))                         \
+	Req(O(C, Move), O(WL_SEAT), U(Serial))             \
+	Req(O(C, Resize),                                  \
+		O(WL_SEAT),                                    \
+		U(Serial),                                     \
+		U(Edges, wl_shell_surface_resize))             \
+	Req(O(C, SetToplevel))                             \
+	Req(O(C, SetTransient),                            \
+		O(Parent, WL_SURFACE),                         \
+		I(X),                                          \
+		I(Y),                                          \
+		U(Flags, wl_shell_surface_transient))          \
+	Req(O(C, SetFullscreen),                           \
+		U(Method, wl_shell_surface_fullscreen_method), \
+		U(Framerate),                                  \
+		O(, WL_OUTPUT, true))                          \
+	Req(O(C, SetPopup),                                \
+		O(WL_SEAT),                                    \
+		U(Serial),                                     \
+		O(Parent, WL_SURFACE),                         \
+		I(X),                                          \
+		I(Y),                                          \
+		U(Flags, wl_shell_surface_transient))          \
+	Req(O(C, SetMaximized), O(, WL_OUTPUT, true))      \
+	Req(O(C, SetTitle), S(Title))                      \
+	Req(O(C, SetClass), S(Class))                      \
+	Evt(O(C, Ping), U(Serial))                         \
+	Evt(O(C, Configure),                               \
+		U(Edges, wl_shell_surface_resize),             \
+		I(Width),                                      \
+		I(Height))                                     \
 	Evt(O(C, PopupDone))
 
 typedef enum wl_shell_surface_resize : u32 {

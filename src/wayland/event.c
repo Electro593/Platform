@@ -62,7 +62,6 @@ QueueError(queue *Queue, wl_client_error Code, char *Format, ...)
 	ClientErrorV(
 		&Queue->Client->Display->Object,
 		Code,
-		true,
 		FStringL("in queue at %p: %s", &Queue->Wl, CString(Format)),
 		Args
 	);

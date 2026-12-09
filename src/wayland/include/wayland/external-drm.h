@@ -86,43 +86,43 @@ typedef enum wl_drm_capability {
 	WL_DRM_CAPABILITY_PRIME = 1,  // v2
 } wl_drm_capability;
 
-#define WL_DRM(Def, Btn, Req, Evt, C)                    \
-	Def(WlDrm, wl_drm, WL_REGISTRY, 2, true)             \
-	Req(O(C, Authenticate), U(Id))                       \
-	Req(O(C, CreateBuffer),                              \
-		N(WL_BUFFER),                                    \
-		U(Name),                                         \
-		I(Width),                                        \
-		I(Height),                                       \
-		U(Stride),                                       \
-		U(Format))                                       \
-	Req(O(C, CreatePlanarBuffer),                        \
-		N(WL_BUFFER),                                    \
-		U(Name),                                         \
-		I(Width),                                        \
-		I(Height),                                       \
-		U(Format),                                       \
-		I(Offset0),                                      \
-		I(Stride0),                                      \
-		I(Offset1),                                      \
-		I(Stride1),                                      \
-		I(Offset2),                                      \
-		I(Stride2))                                      \
-	Req(O(C, CreatePrimeBuffer, 2),                      \
-		N(WL_BUFFER),                                    \
-		F(Name),                                         \
-		I(Width),                                        \
-		I(Height),                                       \
-		U(Format),                                       \
-		I(Offset0),                                      \
-		I(Stride0),                                      \
-		I(Offset1),                                      \
-		I(Stride1),                                      \
-		I(Offset2),                                      \
-		I(Stride2))                                      \
-	Evt(O(C, Device), S(Name))                           \
-	Evt(O(C, Format), U(Format, wl_drm_format))          \
-	Evt(O(C, Authenticated))                             \
+#define WL_DRM(Def, Btn, Req, Evt, C)                                     \
+	Def(WlDrm, wl_drm, WL_REGISTRY, 2, "use zwp_linux_dmabuf_v1 instead") \
+	Req(O(C, Authenticate), U(Id))                                        \
+	Req(O(C, CreateBuffer),                                               \
+		N(WL_BUFFER),                                                     \
+		U(Name),                                                          \
+		I(Width),                                                         \
+		I(Height),                                                        \
+		U(Stride),                                                        \
+		U(Format))                                                        \
+	Req(O(C, CreatePlanarBuffer),                                         \
+		N(WL_BUFFER),                                                     \
+		U(Name),                                                          \
+		I(Width),                                                         \
+		I(Height),                                                        \
+		U(Format),                                                        \
+		I(Offset0),                                                       \
+		I(Stride0),                                                       \
+		I(Offset1),                                                       \
+		I(Stride1),                                                       \
+		I(Offset2),                                                       \
+		I(Stride2))                                                       \
+	Req(O(C, CreatePrimeBuffer, 2),                                       \
+		N(WL_BUFFER),                                                     \
+		F(Name),                                                          \
+		I(Width),                                                         \
+		I(Height),                                                        \
+		U(Format),                                                        \
+		I(Offset0),                                                       \
+		I(Stride0),                                                       \
+		I(Offset1),                                                       \
+		I(Stride1),                                                       \
+		I(Offset2),                                                       \
+		I(Stride2))                                                       \
+	Evt(O(C, Device), S(Name))                                            \
+	Evt(O(C, Format), U(Format, wl_drm_format))                           \
+	Evt(O(C, Authenticated))                                              \
 	Evt(O(C, Capabilities), U(Value, wl_drm_capability))
 
 WL_DECLARE_HEADER(WL_DRM)

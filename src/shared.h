@@ -11,15 +11,29 @@
 #define _SHARED_H
 
 #define atomic _Atomic
+#define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
+#define pragma(...) _Pragma(__VA_ARGS__)
+
+#define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
 
 #if defined(__GNUC__) || defined(__clang__)
+#define POP_WARNINGS() pragma("GCC diagnostic pop")
+#define PUSH_WARNINGS() pragma("GCC diagnostic push")
+#define CLEAR_DEPRECATION_WARNING() pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
 #define exported [[gnu::visibility("default")]]
-#define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
-#elif defined(_MSC_VER)
-#define exported __declspec(dllexport)
-#define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
+#define used [[gnu::used]]
+#if defined(__clang__)
+#define external
 #else
-#error Unsupported compiler
+#define external [[gnu::externally_visible]]
+#endif
+#elif defined(_MSC_VER)
+#define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
+#define POP_WARNINGS() pragma("warning(pop)")
+#define PUSH_WARNINGS() pragma("warning(push)")
+#define exported __declspec(dllexport)
+#define external
+#define used
 #endif
 
 typedef signed char	  s08;
@@ -84,7 +98,6 @@ typedef u32	 c32;
 #define persist  static
 #define internal static
 #define intrin   static inline
-#define external
 
 #define RETURNS(...)
 

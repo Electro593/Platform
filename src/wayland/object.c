@@ -76,16 +76,7 @@ ObjectError(const object *Object, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ClientErrorV(Object, Code, true, CString(Format), Args);
-	VA_End(Args);
-}
-
-static void
-ObjectWarning(const object *Object, wl_client_warning Code, char *Format, ...)
-{
-	va_list Args;
-	VA_Start(Args, Format);
-	ClientErrorV(Object, Code, false, CString(Format), Args);
+	ClientErrorV(Object, Code, CString(Format), Args);
 	VA_End(Args);
 }
 
@@ -464,13 +455,6 @@ CreateObject(
 			Interface->MaxVersion
 		);
 
-	if (Interface->Deprecated)
-		ObjectWarning(
-			Object,
-			WL_CLIENT_WARNING_OBJECT_DEPRECATED,
-			"avoid creating deprecated objects"
-		);
-
 	return Object;
 }
 
@@ -512,7 +496,9 @@ CreateShimObject(const object *Object)
 	);
 }
 
-object *GetObject(const client *Client, u32 Id) {
+object *
+GetObject(const client *Client, u32 Id)
+{
 	Assert(Client);
 
 	usize ChunkId	  = ObjectRefChunkId(Id);

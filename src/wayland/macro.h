@@ -32,10 +32,9 @@
 #define _WL_META_PARENT(Meta) _WL_META_PARENT_ Meta
 #define _WL_META_MAX_VERSION_(_0, _1, _2, _3, ...) \
 	MAC_IF_EMPTY (_3) (0, _3)
-#define _WL_META_MAX_VERSION(Meta) _WL_META_MAX_VERSION_ Meta
-#define _WL_META_DEPRECATED_(_0, _1, _2, _3, _4, ...) \
-	MAC_IF_EMPTY (_4) (false, _4)
-#define _WL_META_DEPRECATED(Meta) _WL_META_DEPRECATED_ Meta
+#define _WL_META_MAX_VERSION(Meta)					  _WL_META_MAX_VERSION_ Meta
+#define _WL_META_DEPRECATED_(_0, _1, _2, _3, _4, ...) _4
+#define _WL_META_DEPRECATED(Meta)					  _WL_META_DEPRECATED_ Meta
 
 #define _WL_NAME(Spec)			_WL_META_NAME(_WL_META(Spec))
 #define _WL_INTERFACE(Spec)		_WL_META_INTERFACE(_WL_META(Spec))
@@ -106,6 +105,10 @@
 	MAC_IF_EMPTY (_1) (1, _1)
 #define _WL_METHOD_SINCE(...)                                \
 	MAC_EVAL(_WL_METHOD_SINCE_ _WL_METHOD_HEAD(__VA_ARGS__))
+#define _WL_METHOD_BUILTIN_RETURN_(_0, _1, ...) \
+	MAC_IF_EMPTY (_1) (void, _1)
+#define _WL_METHOD_BUILTIN_RETURN(...)                                \
+	MAC_EVAL(_WL_METHOD_BUILTIN_RETURN_ _WL_METHOD_HEAD(__VA_ARGS__))
 #define _WL_METHOD_UNTIL_(_0, _1, _2, ...) \
 	MAC_IF_EMPTY (_2) (0, _2)
 #define _WL_METHOD_UNTIL(...)                                \
@@ -366,7 +369,7 @@
 	_WL_ANON_N_REQUEST_ARGS(__VA_ARGS__) \
 	_WL_ARG_NAME_N(__VA_ARGS__)
 
-#define _WL_DECLARE_SINGLE_CTOR_STRUCT_REQUEST(Meta, Ctor, ...)                       \
+#define _WL_DECLARE_SINGLE_CTOR_STRUCT_METHOD(Meta, Ctor, ...)                        \
 	_WL_DISPATCH_ARG((Meta, _WL_ARG_TYPE_), Ctor) (* const                            \
 													   _WL_METHOD_NAME(__VA_ARGS__))( \
 		MAC_REST(_WL_MAP_ARGS(                                                        \
@@ -376,27 +379,35 @@
 			_WL_METHOD_ARGS(__VA_ARGS__)                                              \
 		))                                                                            \
 	);
-#define _WL_DECLARE_MULTI_CTOR_STRUCT_REQUEST(Meta, ...)               \
-	void (* const _WL_METHOD_NAME(__VA_ARGS__))(MAC_REST(_WL_MAP_ARGS( \
-		Meta,                                                          \
-		_WL_MULTI_CTOR_REQUEST_PARAM_,                                 \
-		MAC_NONE,                                                      \
-		_WL_METHOD_ARGS(__VA_ARGS__)                                   \
+#define _WL_DECLARE_MULTI_CTOR_STRUCT_METHOD(Meta, Return, ...)          \
+	Return (* const _WL_METHOD_NAME(__VA_ARGS__))(MAC_REST(_WL_MAP_ARGS( \
+		Meta,                                                            \
+		_WL_MULTI_CTOR_REQUEST_PARAM_,                                   \
+		MAC_NONE,                                                        \
+		_WL_METHOD_ARGS(__VA_ARGS__)                                     \
 	)));
+#define _WL_DECLARE_STRUCT_METHOD(Meta, Return, Ctors, ...)           \
+	MAC_IF_SINGLE(Ctors)                                              \
+	(_WL_DECLARE_SINGLE_CTOR_STRUCT_METHOD(Meta, Ctors, __VA_ARGS__), \
+	 _WL_DECLARE_MULTI_CTOR_STRUCT_METHOD(Meta, Return, __VA_ARGS__))
 
-#define _WL_DECLARE_STRUCT_REQUEST_(Meta, Ctors, ...)                  \
-	MAC_IF_SINGLE(Ctors)                                               \
-	(_WL_DECLARE_SINGLE_CTOR_STRUCT_REQUEST(Meta, Ctors, __VA_ARGS__), \
-	 _WL_DECLARE_MULTI_CTOR_STRUCT_REQUEST(Meta, __VA_ARGS__))
 #define _WL_DECLARE_STRUCT_REQUEST(Meta, ...) \
-	_WL_DECLARE_STRUCT_REQUEST_(              \
+	_WL_DECLARE_STRUCT_METHOD(                \
 		Meta,                                 \
+		void,                                 \
 		_WL_METHOD_CTORS(Meta, __VA_ARGS__),  \
 		__VA_ARGS__                           \
 	)
 
-#define _WL_DECLARE_STRUCT_BUILTIN(Meta, ...)                     \
-	_WL_DECLARE_STRUCT_REQUEST(Meta, MAC_ALLBUTLAST(__VA_ARGS__))
+#define _WL_DECLARE_STRUCT_BUILTIN_(Meta, ...)  \
+	_WL_DECLARE_STRUCT_METHOD(                  \
+		Meta,                                   \
+		_WL_METHOD_BUILTIN_RETURN(__VA_ARGS__), \
+		_WL_METHOD_CTORS(Meta, __VA_ARGS__),    \
+		__VA_ARGS__                             \
+	)
+#define _WL_DECLARE_STRUCT_BUILTIN(Meta, ...)                      \
+	_WL_DECLARE_STRUCT_BUILTIN_(Meta, MAC_ALLBUTLAST(__VA_ARGS__))
 
 #define _WL_DECLARE_STRUCT_EVENT(Meta, ...)                    \
 	void (* atomic _WL_METHOD_NAME(__VA_ARGS__))(_WL_MAP_ARGS( \
@@ -429,22 +440,24 @@
 		__VA_ARGS__                                     \
 	)
 
-#define _WL_MULTI_CTOR_HEADER(Meta, Name, ...) \
-	static void Name(MAC_REST(_WL_MAP_ARGS(    \
-		Meta,                                  \
-		_WL_MULTI_CTOR_REQUEST_PARAM_,         \
-		MAC_NONE,                              \
-		_WL_METHOD_ARGS(__VA_ARGS__)           \
+#define _WL_MULTI_CTOR_HEADER(Meta, Return, Name, ...) \
+	static Return Name(MAC_REST(_WL_MAP_ARGS(          \
+		Meta,                                          \
+		_WL_MULTI_CTOR_REQUEST_PARAM_,                 \
+		MAC_NONE,                                      \
+		_WL_METHOD_ARGS(__VA_ARGS__)                   \
 	)))
 #define _WL_MULTI_CTOR_BUILTIN_HEADER(Meta, ...) \
 	_WL_MULTI_CTOR_HEADER(                       \
 		Meta,                                    \
+		_WL_METHOD_BUILTIN_RETURN(__VA_ARGS__),  \
 		_WL_BUILTIN_NAME(Meta, __VA_ARGS__),     \
 		MAC_ALLBUTLAST(__VA_ARGS__)              \
 	)
 #define _WL_MULTI_CTOR_REQUEST_HEADER(Meta, ...) \
 	_WL_MULTI_CTOR_HEADER(                       \
 		Meta,                                    \
+		void,                                    \
 		_WL_REQUEST_NAME(Meta, __VA_ARGS__),     \
 		__VA_ARGS__                              \
 	)
@@ -529,6 +542,11 @@
 
 #define _WL_IS_BASE(Spec) MAC_IS_EMPTY(_WL_INTERFACE(Spec))
 
+#define _WL_DEPRECATED_ATTRIBUTE_(Message)         \
+	MAC_IF_EMPTY (Message) (, deprecated(Message))
+#define _WL_DEPRECATED_ATTRIBUTE(Spec)              \
+	_WL_DEPRECATED_ATTRIBUTE_(_WL_DEPRECATED(Spec))
+
 // External Interface
 
 #define WL_THIS
@@ -544,11 +562,14 @@
 #define WL_BUILTINS(Btn, C)
 
 #define WL_DECLARE_HEADER(Spec)                             \
+	_WL_DEPRECATED_ATTRIBUTE(Spec)                          \
 	typedef struct _WL_TYPE(Spec) _WL_TYPE(Spec);           \
 	exported extern const wl_interface _WL_INTERFACE(Spec);
 
 #define WL_DEFINE_HEADER(Spec)                                            \
-	struct _WL_TYPE(Spec) {                                               \
+	PUSH_WARNINGS()                                                       \
+	CLEAR_DEPRECATION_WARNING()                                           \
+	struct _WL_DEPRECATED_ATTRIBUTE(Spec) _WL_TYPE(Spec) {                \
 		const wl_uint			   Id;                                    \
 		const wl_uint			   Version;                               \
 		const wl_interface * const Interface;                             \
@@ -568,9 +589,12 @@
 		MAC_IF (_WL_IS_BASE(Spec))                                        \
 			(void (*Builtins[])(void);                                    \
 			 , _WL_FOREACH_BUILTIN(Spec, _WL_DECLARE_STRUCT_BUILTIN))     \
-	};
+	};                                                                    \
+	POP_WARNINGS()
 
 #define WL_DEFINE_SOURCE(Spec)                                      \
+	PUSH_WARNINGS()                                                 \
+	CLEAR_DEPRECATION_WARNING()                                     \
 	enum : u16 {                                                    \
 		_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST_OPCODE)        \
 			_WL_REQUEST_COUNT(Spec),                                \
@@ -584,7 +608,6 @@
 	const wl_interface _WL_INTERFACE(Spec) = {                      \
 		CStringL(MAC_STR(_WL_TYPE(Spec))),                          \
 		_WL_MAX_VERSION(Spec),                                      \
-		_WL_DEPRECATED(Spec),                                       \
 		_WL_BUILTIN_COUNT(Spec),                                    \
 		_WL_REQUEST_COUNT(Spec),                                    \
 		_WL_EVENT_COUNT(Spec),                                      \
@@ -604,4 +627,5 @@
 			_WL_FOREACH_BUILTIN(Spec, _WL_BUILTIN_VTABLE_ENTRY)     \
 				_WL_FOREACH_REQUEST(Spec, _WL_REQUEST_VTABLE_ENTRY) \
 		}                                                           \
-	} MAC_SEMI()
+	};                                                              \
+	POP_WARNINGS()

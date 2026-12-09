@@ -56,18 +56,12 @@ typedef struct client {
 bool IsConnected(const client *Client);
 bool Disconnect(client *Client);
 
-void ClientErrorV(
-	const object *Object,
-	u32			  Code,
-	bool		  IsError,
-	string		  Format,
-	va_list		  Args
-);
+void ClientErrorV(const object *Object, u32 Code, string Format, va_list Args);
 
 client *CreateClient(void);
 void	DestroyClient(client *Client);
 
-void Flush(client *Client, s32 Timeout);
+bool Flush(client *Client, s32 Timeout);
 
 /// \pre Must be holding \ref client.OutLock.
 bool FlushInternal(client *Client, void *Data);
