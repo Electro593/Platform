@@ -22,9 +22,6 @@
 #include <wayland.h>
 #include <wayland/core.h>
 
-#define OUT_WORD_CAPACITY 1024
-#define OUT_FILE_CAPACITY (SYS_SCM_MAX_FD * sizeof(wl_file))
-
 static bool
 IsSocketConnected(sys_fd Socket)
 {
@@ -145,41 +142,49 @@ ConnectToSocket(void)
 	return -SYS_ENOENT;
 }
 
-static void
-CloseFiles(sys_cmsghdr *Files)
-{
-	Assert(Files);
-	sys_fd *Fds	  = (sys_fd *) Files->Data;
-	usize	Size  = Files->Length - sizeof(sys_cmsghdr);
-	Files->Length = sizeof(sys_cmsghdr);
-
-	Assert(Size % sizeof(sys_fd) == 0);
-	for (usize I = 0; I < Size / sizeof(sys_fd); I++) Sys_Close(Fds[I]);
-}
-
 static s32
-WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
+WriteToSocket(
+	sys_fd Socket,
+	void  *Words,
+	void  *Files,
+	u16	  *WordsSize,
+	u16	  *FilesSize
+)
 {
 	if (Socket < 0) return -SYS_EBADF;
 
-	Assert(Data);
-	Assert(DataSize);
-	Assert(*DataSize);
+	Assert(WordsSize);
+	Assert(*WordsSize);
+	Assert(FilesSize);
+	Assert(Words);
 	Assert(Files);
-	Assert(Files->Length >= sizeof(sys_cmsghdr));
+
+	sys_iovec IoVec = {Words, *WordsSize};
+
+	u16 FileCount = *FilesSize / sizeof(sys_fd);
+	if (FileCount > SYS_SCM_MAX_FD) {
+		FileCount	 = SYS_SCM_MAX_FD;
+		IoVec.Length = 1;
+	}
+
+	u16				CmsgFilesSize = FileCount * sizeof(sys_fd);
+	sys_cmsg_rights Rights		  = {
+		.Header = {
+			sizeof(sys_cmsghdr) + CmsgFilesSize,
+			SYS_SOL_SOCKET,
+			SYS_SCM_RIGHTS
+		}
+	};
+	Mem_Cpy(Rights.Data, Files, CmsgFilesSize);
 
 	sys_msghdr Message = {
-		.IOVectors	   = &(sys_iovec){Data, *DataSize},
-		.IOVectorCount = 1
+		.IOVectors	   = &IoVec,
+		.IOVectorCount = 1,
+		.Control	   = &Rights,
+		.ControlSize =
+			*FilesSize ? ALIGN_UP(Rights.Header.Length, sizeof(Rights.Data[0]))
+					   : 0
 	};
-
-	usize FilesSize = Files->Length - sizeof(sys_cmsghdr);
-	Assert(FilesSize % sizeof(sys_fd) == 0);
-	if (FilesSize) {
-		Message.Control		= Files;
-		Message.ControlSize = ALIGN_UP(Files->Length, sizeof(Files->Data[0]));
-	};
-
 	usize BytesWritten = 0;
 
 	while (true) {
@@ -193,16 +198,16 @@ WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 			default:
 				if (Result <= 0) return -SYS_ECONNRESET;
 
-				if (FilesSize) {
-					CloseFiles(Files);
-					FilesSize			= 0;
-					Message.Control		= nullptr;
+				if (Message.ControlSize) {
 					Message.ControlSize = 0;
+					for (usize I = 0; I < FileCount; I++)
+						Sys_Close(((wl_file *) Files)[I]);
+					*FilesSize = CmsgFilesSize;
 				}
 
 				BytesWritten += Result;
 				if (Result == Message.IOVectors[0].Length) {
-					*DataSize = BytesWritten;
+					*WordsSize = BytesWritten;
 					return 0;
 				}
 
@@ -246,7 +251,7 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 		Fd,
 		0
 	);
-	if ((usize) Buffer1 >= (usize) -SYS_MAX_ERRNO) goto cleanup;
+	if ((usize) Buffer2 >= (usize) -SYS_MAX_ERRNO) goto cleanup;
 
 	Sys_Close(Fd);
 	return Buffer1;
@@ -335,7 +340,7 @@ CreateClient(void)
 	usize PageSize = Platform_GetPageSize();
 
 	usize HeapSize = 16 * 1024 * 1024;
-	usize DataSize = HeapSize + 6 * PageSize;
+	usize DataSize = HeapSize + 8 * PageSize;
 	void *Data	   = Platform_AllocateMemory(DataSize);
 	if (!Data) {
 		Sys_Close(Socket);
@@ -367,12 +372,14 @@ CreateClient(void)
 		CreateRingBuffer((u08 *) Data + HeapSize + 2 * PageSize, PageSize, 1);
 
 	Platform_CreateMutex(&Client->OutLock);
+	Client->OutWordsBase = 0;
+	Client->OutFilesBase = 0;
 	Client->OutWordsSize = 0;
+	Client->OutFilesSize = 0;
 	Client->OutWords =
 		CreateRingBuffer((u08 *) Data + HeapSize * 4 + PageSize, PageSize, 1);
-	Client->OutFiles.Length = sizeof(sys_cmsghdr);
-	Client->OutFiles.Level	= SYS_SOL_SOCKET;
-	Client->OutFiles.Type	= SYS_SCM_RIGHTS;
+	Client->OutFiles =
+		CreateRingBuffer((u08 *) Data + HeapSize * 6 + PageSize, PageSize, 1);
 
 	AtomicFence(ATOMIC_FENCE_STORE);
 	return Client;
@@ -382,7 +389,8 @@ void
 DestroyClient(client *Client)
 {
 	Disconnect(Client);
-	CloseFiles(&Client->OutFiles);
+	for (usize I = 0; I < Client->OutFilesSize / sizeof(sys_fd); I++)
+		Sys_Close(((wl_file *) (Client->OutFiles + Client->OutFilesBase))[I]);
 
 	ReleaseQueue(
 		ToQueue(AtomicExchange(&Client->Display->Object.Wl.Queue, nullptr)),
@@ -410,23 +418,26 @@ DestroyClient(client *Client)
 	Platform_FreeMemory(Client->Heap, Client->DataSize);
 }
 
-static s32
-DoFlush(client *Client, void *Direct, s32 Timeout)
+s32
+FlushInternal(client *Client, s32 Timeout)
 {
 	Assert(Client);
 	while (true) {
-		void *Words =
-			Client->OutWords + Client->OutWordsBase + Client->OutWordsSize;
 		u16 WordsSize = Client->BufferSize - Client->OutWordsSize;
+		u16 FilesSize = Client->BufferSize - Client->OutFilesSize;
 		s32 Result	  = WriteToSocket(
 			AtomicFetch(&Client->Socket),
-			Direct ? Direct : Words,
+			Client->OutWords + Client->OutWordsBase,
+			Client->OutFiles + Client->OutFilesBase,
 			&WordsSize,
-			&Client->OutFiles
+			&FilesSize
 		);
 		Client->OutWordsSize -= WordsSize;
+		Client->OutFilesSize -= FilesSize;
 		Client->OutWordsBase += WordsSize;
+		Client->OutFilesBase += FilesSize;
 		Client->OutWordsBase &= Client->BufferSize - 1;
+		Client->OutFilesBase &= Client->BufferSize - 1;
 		if (Result == 0) return 0;
 
 		if (Result == -SYS_EAGAIN)
@@ -452,23 +463,7 @@ Flush(client *Client, s32 Timeout)
 	Assert(Client);
 	Platform_LockMutex(&Client->OutLock);
 	s32 Result = 0;
-	if (Client->OutWordsSize) Result = DoFlush(Client, nullptr, Timeout);
+	if (Client->OutWordsSize) Result = FlushInternal(Client, Timeout);
 	Platform_UnlockMutex(&Client->OutLock);
-	return Result == 0;
-}
-
-bool
-FlushInternal(client *Client, void *Direct)
-{
-	Assert(Client);
-	s32 Result = DoFlush(Client, Direct, 50);
-
-	if (Result == -SYS_ETIMEDOUT)
-		ClientError(
-			Client,
-			WL_CLIENT_ERROR_WRITE_TIMEOUT,
-			"request buffer could not be flushed"
-		);
-
 	return Result == 0;
 }

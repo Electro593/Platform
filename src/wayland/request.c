@@ -21,336 +21,383 @@
 #include <util/string.h>
 #include <wayland.h>
 
-static void
-DestroyRequest(request *Request)
-{
-	Assert(Request);
-	if (!Request->IsInitialized) return;
-	Request->IsInitialized = false;
-
-	if (Request->IsDirect) Heap_FreeA(Request->Words);
-	for (usize I = 0; I < Request->FileCount; I++) Sys_Close(Request->Files[I]);
-}
+#define FLUSH_TIMEOUT 50
 
 static void
 RequestError(request *Request, wl_client_error Code, char *Format, ...)
 {
-	DestroyRequest(Request);
-	Stack_Push();
 	va_list Args;
 	VA_Start(Args, Format);
+	Stack_Push();
 	ClientErrorV(
 		Request->Object,
 		Code,
-		FStringL(
-			"in request %s: %s",
-			Request->Object->Wl.Interface->Requests[Request->Opcode].Name,
-			CString(Format)
-		),
+		FStringL("in request %s: %s", Request->Method->Name, CString(Format)),
 		Args
 	);
-	VA_End(Args);
 	Stack_Pop();
+	VA_End(Args);
 }
 
 static void
-RequestArgError(
-	request		   *Request,
-	usize			ArgIndex,
-	wl_client_error Code,
-	char		   *Format,
-	...
-)
+RequestArgError(request *Request, wl_client_error Code, char *Format, ...)
 {
-	DestroyRequest(Request);
-	Stack_Push();
 	va_list Args;
 	VA_Start(Args, Format);
+	Stack_Push();
 	ClientErrorV(
 		Request->Object,
 		Code,
 		FStringL(
 			"in request %s, argument %zu: %s",
-			Request->Object->Wl.Interface->Requests[Request->Opcode].Name,
-			ArgIndex + 1,
+			Request->Method->Name,
+			Request->ArgIndex + 1,
 			CString(Format)
 		),
 		Args
 	);
-	VA_End(Args);
 	Stack_Pop();
-}
-
-static bool
-MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
-{
-	Assert(Request);
-	client *Client = Request->Client;
-
-	usize WordsCapacity =
-		(Client->BufferSize - Client->OutWordsSize) / sizeof(wl_uint);
-	u08 *RequestFilesEnd =
-		(u08 *) (Request->Files + Request->FileCount + FileCount);
-	u08 *ClientFilesEnd = Client->OutFilesData + sizeof(Client->OutFilesData);
-	if (Request->WordCount + WordCount <= WordsCapacity
-		&& RequestFilesEnd <= ClientFilesEnd)
-		return true;
-
-	if (Request->IsDirect) {
-		Assert(RequestFilesEnd <= ClientFilesEnd);
-		return true;
-	}
-
-	if (Client->OutWordsSize) {
-		u16 OldFilesSize = Client->OutFiles.Length;
-
-		if (!FlushInternal(Client, nullptr)) return false;
-
-		if (OldFilesSize != Client->OutFiles.Length) {
-			Assert(Client->OutFiles.Length == sizeof(sys_cmsghdr));
-			Mem_Cpy(
-				Client->OutFiles.Data,
-				Request->Files,
-				Request->FileCount * sizeof(wl_file)
-			);
-			Request->Files = (wl_file *) Client->OutFiles.Data;
-			RequestFilesEnd =
-				(u08 *) (Request->Files + Request->FileCount + FileCount);
-		}
-
-		WordsCapacity =
-			(Client->BufferSize - Client->OutWordsSize) / sizeof(wl_uint);
-	}
-
-	Assert(RequestFilesEnd <= ClientFilesEnd);
-
-	if (Request->WordCount + WordCount <= WordsCapacity) {
-		Request->IsDirect = true;
-		wl_uint *OldWords = Request->Words;
-		Request->Words	  = Heap_AllocateA(Client->Heap, MAX_REQUEST_SIZE);
-		Mem_Cpy(Request->Words, OldWords, Request->WordCount * sizeof(wl_uint));
-	}
-
-	return true;
-}
-
-static bool
-WriteWords(request *Request, usize Size, void *Data)
-{
-	Assert(Request);
-	Assert(!Size || Data);
-	if (!Request->IsInitialized) return true;
-
-	usize Count = ALIGN_UP(Size, sizeof(wl_uint)) / sizeof(wl_uint);
-	if (!Count) return true;
-
-	if ((usize) Request->WordCount + Count > MAX_REQUEST_WORDS) {
-		Disconnect(Request->Client);
-		DestroyRequest(Request);
-		Request->IsTooLarge = true;
-		return false;
-	}
-
-	if (!MaybeCompact(Request, Count, 0)) {
-		DestroyRequest(Request);
-		return false;
-	}
-
-	Request->Words[Request->WordCount + Count - 1] = 0;
-	Mem_Cpy(&Request->Words[Request->WordCount], Data, Size);
-	Request->WordCount += Count;
-	return true;
-}
-
-static bool
-WriteWord(request *Request, wl_uint Word)
-{ return WriteWords(Request, sizeof(Word), &Word); }
-
-static bool
-WriteFile(request *Request, wl_file File)
-{
-	Assert(Request);
-
-	sys_fd Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
-	if (Result < 0) {
-		Disconnect(Request->Client);
-		DestroyRequest(Request);
-		return false;
-	}
-
-	if (!Request->IsInitialized) {
-		Sys_Close(Result);
-		return true;
-	}
-
-	if (!MaybeCompact(Request, 0, 1)) {
-		Sys_Close(Result);
-		DestroyRequest(Request);
-		return true;
-	}
-
-	Request->Files[Request->FileCount++] = Result;
-	return true;
-}
-
-static request
-BeginRequest(const object *Object, u16 Opcode)
-{
-	Assert(Object);
-	client *Client = ObjectClient(Object);
-
-	Platform_LockMutex(&Client->OutLock);
-	request Request = {};
-	Request.Client	= Client;
-	Request.Object	= Object;
-	Request.Opcode	= Opcode;
-
-	if (IsConnected(Client)) {
-		Request.IsInitialized = true;
-		Request.Words		  = (wl_uint *) (Client->OutWords
-											 + Client->OutWordsBase
-											 + Client->OutWordsSize);
-		Request.Files =
-			(wl_file *) (Client->OutFilesData + Client->OutFiles.Length);
-	}
-
-	WriteWord(&Request, Object->Wl.Id);
-	WriteWord(&Request, Opcode);
-
-	return Request;
+	VA_End(Args);
 }
 
 static void
-EndRequest(request *Request)
+WriteWords(request *Request, usize DataSize, void *Data)
+{
+	Assert(Request);
+	Assert(!DataSize || Data);
+
+	client *Client = Request->Client;
+	if (!DataSize || !IsConnected(Client)) return;
+
+	usize Size = ALIGN_UP(DataSize, sizeof(wl_uint));
+
+	if (Client->BufferSize - Client->OutWordsSize < Size)
+		FlushInternal(Client, FLUSH_TIMEOUT);
+
+	if (Client->BufferSize - Client->OutWordsSize < Size) {
+		RequestArgError(
+			Request,
+			WL_CLIENT_ERROR_BUFFER_OVERFLOW,
+			"could not make room in the output buffer for %zu bytes",
+			DataSize
+		);
+		return;
+	}
+
+	u08 *Words = Client->OutWords + Client->OutWordsBase + Client->OutWordsSize;
+	Mem_Cpy(Words, Data, DataSize);
+	Mem_Set(Words + DataSize, 0, Size - DataSize);
+	Client->OutWordsSize += Size;
+}
+
+static void
+WriteWord(request *Request, wl_uint Word)
+{ WriteWords(Request, sizeof(Word), &Word); }
+
+static void
+WriteFile(request *Request, wl_file File)
 {
 	Assert(Request);
 	client *Client = Request->Client;
 
-	if (Request->IsInitialized) {
-		Request->Words[1] |= (Request->WordCount * sizeof(wl_uint)) << 16;
-
-		Assert(
-			Request->IsDirect
-			|| Client->OutWords + Client->OutWordsBase + Client->OutWordsSize
-				   == (u08 *) Request->Words
+	sys_fd Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
+	if (Result < 0) {
+		RequestArgError(
+			Request,
+			WL_CLIENT_ERROR_INVALID_ARGUMENT,
+			"file must be an open and valid file descriptor, not %d",
+			File
 		);
-		Assert(
-			Client->OutFilesData + Client->OutFiles.Length
-			== (u08 *) Request->Files
-		);
-		Client->OutWordsSize	+= Request->WordCount * sizeof(wl_uint);
-		Client->OutFiles.Length += Request->FileCount * sizeof(wl_file);
-
-		if (Request->IsDirect) {
-			FlushInternal(Client, Request->IsDirect ? Request->Words : nullptr);
-			Heap_FreeA(Request->Words);
-		}
-
-		Request->IsInitialized = false;
+		return;
 	}
 
-	Platform_UnlockMutex(&Client->OutLock);
+	if (!IsConnected(Client)) {
+		Sys_Close(Result);
+		return;
+	}
+
+	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file))
+		FlushInternal(Client, FLUSH_TIMEOUT);
+
+	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)) {
+		RequestArgError(
+			Request,
+			WL_CLIENT_ERROR_BUFFER_OVERFLOW,
+			"could not make room in the output buffer for file descriptor %d",
+			File
+		);
+		Sys_Close(Result);
+		return;
+	}
+
+	u08 *Files = Client->OutFiles + Client->OutFilesBase + Client->OutFilesSize;
+	*(wl_file *) Files	  = Result;
+	Client->OutFilesSize += sizeof(wl_file);
+}
+
+static u16
+WriteFilesAndValidateV(request *Request, va_list Args)
+{
+	Assert(Request);
+	usize WC = 2;
+
+	bool TooLarge = false;
+
+	if (Request->Method->Since > Request->Object->Wl.Version)
+		RequestError(
+			Request,
+			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
+			"request does not exist until v%u",
+			Request->Method->Since
+		);
+
+	if (Request->Method->Until < Request->Object->Wl.Version)
+		RequestError(
+			Request,
+			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
+			"request does not exist after v%u",
+			Request->Method->Until
+		);
+
+	string Format = Request->Method->Format;
+	for (usize I = 1, CI = 0; I < Format.Length; I++) {
+		char C		  = Format.Text[I];
+		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
+		if (Nullable) I++;
+
+		switch (C) {
+			case 'i':
+				VA_Next(Args, wl_int);
+				WC++;
+				break;
+
+			case 'u':
+				VA_Next(Args, wl_uint);
+				WC++;
+				break;
+
+			case 'r':
+				VA_Next(Args, wl_fixed);
+				WC++;
+				break;
+
+			case 'f': WriteFile(Request, VA_Next(Args, wl_file)); break;
+
+			case 's':
+				string String = VA_Next(Args, string);
+				WC++;
+
+				if (!String.Text && !Nullable)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"string cannot be null"
+					);
+
+				if (!String.Text && String.Length)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"string is null with a non-zero length of %zu",
+						String.Length
+					);
+
+				usize NullByteIndex = String_FindCharFromLeft(String, 0);
+				if (NullByteIndex != USIZE_MAX)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"string has an internal null byte at index %zu in "
+						"%s",
+						NullByteIndex,
+						String
+					);
+
+				usize StringLength = String.Length;
+				if (String.Encoding != STRING_ENCODING_ASCII
+					&& String.Encoding != STRING_ENCODING_UTF8)
+					StringLength = String_GetTranscodedLength(
+						String,
+						STRING_ENCODING_UTF8
+					);
+				if (String.Text) StringLength++;
+
+				usize StringWords =
+					ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
+				TooLarge |= StringLength >= MAX_REQUEST_SIZE;
+				TooLarge |= StringWords + WC > MAX_REQUEST_WORDS;
+				WC		 += StringWords;
+				break;
+
+			case 'a':
+				wl_array Array = VA_Next(Args, wl_array);
+				WC++;
+
+				if (!Array.Data && Array.Size)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"array is null with a non-zero size of %u",
+						Array.Size
+					);
+
+				u32 ArrayWords =
+					ALIGN_UP(Array.Size, sizeof(wl_uint)) / sizeof(wl_uint);
+				TooLarge |= Array.Size >= MAX_REQUEST_SIZE;
+				TooLarge |= ArrayWords + WC > MAX_REQUEST_WORDS;
+				WC		 += ArrayWords;
+				break;
+
+			case 'n':
+				const wl_interface *Ctor = Request->Method->Constructors[CI++];
+				const wl_interface *Interface = Ctor;
+				if (!Ctor) {
+					Interface = VA_Next(Args, const wl_interface *);
+					if (!Interface) {
+						RequestArgError(
+							Request,
+							WL_CLIENT_ERROR_INVALID_ARGUMENT,
+							"interface cannot be null"
+						);
+					} else {
+						usize NameLength = Interface->Name.Length;
+						if (Interface->Name.Text) NameLength++;
+
+						usize NameWords	 = ALIGN_UP(NameLength, sizeof(wl_uint))
+										 / sizeof(wl_uint);
+						TooLarge		|= NameLength >= MAX_REQUEST_SIZE;
+						TooLarge		|= NameLength + WC > MAX_REQUEST_WORDS;
+						WC				+= NameWords;
+					}
+					Request->ArgIndex++;
+
+					VA_Next(Args, wl_uint);
+					WC++;
+					Request->ArgIndex++;
+				}
+
+				wl_object **New = VA_Next(Args, wl_object **);
+				if (!New)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"constructed object out-param cannot be null"
+					);
+
+				WC++;
+				break;
+
+			case 'o':
+				const wl_object *WlObject = VA_Next(Args, const wl_object *);
+
+				if (!Nullable && !WlObject)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"object cannot be null"
+					);
+
+				if (WlObject
+					&& ObjectClient(ToObject(WlObject)) != Request->Client)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+						"object cannot belong to another display"
+					);
+
+				WC++;
+				break;
+
+			case 'd':
+				wl_object *Destroyed = VA_Next(Args, wl_object *);
+
+				if (!Nullable && !Destroyed)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"destructed object cannot be null"
+					);
+
+				if (Destroyed
+					&& ObjectClient(ToObject(Destroyed)) != Request->Client)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+						"destructed object cannot belong to another display"
+					);
+
+				WC++;
+				break;
+
+			default: Assert(false);
+		}
+
+		TooLarge |= WC > MAX_REQUEST_WORDS;
+		Request->ArgIndex++;
+	}
+
+	if (TooLarge)
+		RequestError(
+			Request,
+			WL_CLIENT_ERROR_REQUEST_TOO_LARGE,
+			"requests cannot be larger than %#x bytes",
+			MAX_REQUEST_SIZE
+		);
+
+	return WC;
 }
 
 static void
 HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 {
 	Assert(Object);
-	Assert(Object->Wl.Interface);
-	Assert(Object->Wl.Interface->Requests);
 	Assert(Opcode < Object->Wl.Interface->RequestCount);
 
-	const wl_interface_method *Method = &Object->Wl.Interface->Requests[Opcode];
+	client *Client = ObjectClient(Object);
+	Platform_LockMutex(&Client->OutLock);
 
-	client *Client	= ObjectClient(Object);
-	request Request = BeginRequest(Object, Opcode);
+	request Request = {
+		.Client = Client,
+		.Object = Object,
+		&Object->Wl.Interface->Requests[Opcode]
+	};
 
-	if (Method->Since > Object->Wl.Version)
-		RequestError(
-			&Request,
-			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
-			"request does not exist until v%u",
-			Method->Since
-		);
-	if (Method->Until < Object->Wl.Version)
-		RequestError(
-			&Request,
-			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
-			"request does not exist after v%u",
-			Method->Until
-		);
+	va_list ArgsCopy;
+	VA_Copy(ArgsCopy, Args);
+	u16 WordCount = WriteFilesAndValidateV(&Request, ArgsCopy);
+	VA_End(ArgsCopy);
 
-	for (usize I = 1, CI = 0, AI = 0; I < Method->Format.Length; I++, AI++) {
-		char C = Method->Format.Text[I];
-		bool Nullable =
-			I < Method->Format.Length - 1 && Method->Format.Text[I + 1] == '?';
+	WriteWord(&Request, Object->Wl.Id);
+	WriteWord(&Request, (WordCount * sizeof(wl_uint)) << 16 | Opcode);
+
+	string Format = Request.Method->Format;
+	for (usize I = 1, CI = 0; I < Format.Length; I++) {
+		char C		  = Format.Text[I];
+		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
+		if (Nullable) I++;
+
 		switch (C) {
 			case 'i': WriteWord(&Request, VA_Next(Args, wl_int)); break;
 			case 'u': WriteWord(&Request, VA_Next(Args, wl_uint)); break;
 			case 'r': WriteWord(&Request, VA_Next(Args, wl_fixed)); break;
-
-			case 'f':
-				wl_file File = VA_Next(Args, wl_file);
-				if (!WriteFile(&Request, File))
-					RequestArgError(
-						&Request,
-						AI,
-						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"file must be an open and valid file descriptor, not "
-						"%d",
-						File
-					);
-				break;
+			case 'f': VA_Next(Args, wl_file); break;
 
 			case 's':
 				if (Nullable) I++;
 				string String = VA_Next(Args, string);
 
 				if (!String.Text) {
-					if (!Nullable)
-						RequestArgError(
-							&Request,
-							AI,
-							WL_CLIENT_ERROR_INVALID_ARGUMENT,
-							"string cannot be null"
-						);
-
-					if (String.Length)
-						RequestArgError(
-							&Request,
-							AI,
-							WL_CLIENT_ERROR_INVALID_ARGUMENT,
-							"string is null with a non-zero length of %zu",
-							String.Length
-						);
-
 					WriteWord(&Request, 0);
 					break;
 				}
-
-				if (!String.Length) {
-					WriteWord(&Request, 1);
-					WriteWord(&Request, 0);
-					break;
-				}
-
-				usize NullByteIndex = String_FindCharFromLeft(String, 0);
-				if (NullByteIndex != USIZE_MAX)
-					RequestArgError(
-						&Request,
-						AI,
-						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"string has an internal null byte at index %zu in %s",
-						NullByteIndex,
-						String
-					);
 
 				if (String.Encoding == STRING_ENCODING_ASCII
 					|| String.Encoding == STRING_ENCODING_UTF8)
 				{
 					WriteWord(&Request, String.Length + 1);
 					WriteWords(&Request, String.Length, String.Text);
-					if (String.Length % 4 == 0) WriteWord(&Request, 0);
+					if (String.Length % sizeof(wl_uint) == 0)
+						WriteWord(&Request, 0);
 					break;
 				}
 
@@ -381,109 +428,50 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 			case 'a':
 				wl_array Array = VA_Next(Args, wl_array);
-				if (!Array.Data) {
-					if (Array.Size)
-						RequestArgError(
-							&Request,
-							AI,
-							WL_CLIENT_ERROR_INVALID_ARGUMENT,
-							"array is null with a non-zero size of %u",
-							Array.Size
-						);
-					WriteWord(&Request, 0);
-				} else {
-					WriteWord(&Request, Array.Size);
-					WriteWords(&Request, Array.Size, Array.Data);
-				}
+				WriteWord(&Request, 0);
+				WriteWords(&Request, Array.Size, Array.Data);
 				break;
 
 			case 'n':
-				Assert(Method->Constructors);
-				const wl_interface *Ctor	  = Method->Constructors[CI++];
+				const wl_interface *Ctor = Request.Method->Constructors[CI++];
 				const wl_interface *Interface = Ctor;
-				u32					Version	  = 0;
+
+				u32 Version = 0;
 				if (!Ctor) {
 					Interface = VA_Next(Args, const wl_interface *);
-					if (!Interface)
-						RequestArgError(
-							&Request,
-							AI,
-							WL_CLIENT_ERROR_INVALID_ARGUMENT,
-							"interface cannot be null"
-						);
-					Version	 = VA_Next(Args, wl_uint);
-					AI		+= 2;
+					Version	  = VA_Next(Args, wl_uint);
 				}
+
 				wl_object **New = VA_Next(Args, wl_object **);
-				if (!New) {
-					RequestArgError(
-						&Request,
-						AI,
-						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"constructed object out-param cannot be null"
-					);
-				} else if (Interface) {
-					object *NewObject =
-						CreateChildObject(Object, Interface, Version, 0);
-					*New = &NewObject->Wl;
-					if (!Ctor) {
-						WriteWord(&Request, (*New)->Interface->Name.Length + 1);
-						WriteWords(
-							&Request,
-							(*New)->Interface->Name.Length,
-							(*New)->Interface->Name.Text
-						);
-						if ((*New)->Interface->Name.Length % 4 == 0)
-							WriteWord(&Request, 0);
-						WriteWord(&Request, (*New)->Version);
-					}
-					WriteWord(&Request, (*New)->Id);
-				} else {
+				if (!New) break;
+				if (!Interface) {
 					*New = nullptr;
+					break;
 				}
+
+				object *NewObject =
+					CreateChildObject(Object, Interface, Version, 0);
+				*New = &NewObject->Wl;
+
+				if (!Ctor) {
+					string Name = Interface->Name;
+					WriteWord(&Request, Name.Length + 1);
+					WriteWords(&Request, Name.Length, Name.Text);
+					if (Name.Length % 4 == 0) WriteWord(&Request, 0);
+					WriteWord(&Request, (*New)->Version);
+				}
+				WriteWord(&Request, (*New)->Id);
 				break;
 
 			case 'o':
-				if (Nullable) I++;
 				const wl_object *WlObject = VA_Next(Args, const wl_object *);
-				if (!Nullable && !WlObject)
-					RequestArgError(
-						&Request,
-						AI,
-						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"object cannot be null"
-					);
-				if (WlObject && ObjectClient(ToObject(WlObject)) != Client)
-					RequestArgError(
-						&Request,
-						AI,
-						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
-						"object cannot belong to another display"
-					);
 				WriteWord(&Request, WlObject ? WlObject->Id : 0);
 				break;
 
 			case 'd':
-				if (Nullable) I++;
 				wl_object *Destroyed = VA_Next(Args, wl_object *);
-				if (!Nullable && !Destroyed)
-					RequestArgError(
-						&Request,
-						AI,
-						WL_CLIENT_ERROR_INVALID_ARGUMENT,
-						"destructed object cannot be null"
-					);
-				bool CrossDisplay =
-					Destroyed && ObjectClient(ToObject(Destroyed)) != Client;
-				if (CrossDisplay)
-					RequestArgError(
-						&Request,
-						AI,
-						WL_CLIENT_ERROR_CROSSED_DISPLAYS,
-						"destructed object cannot belong to another display"
-					);
 				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
-				if (Destroyed && !CrossDisplay)
+				if (Destroyed && ObjectClient(ToObject(Destroyed)) == Client)
 					DestroyObject(ToObjectMut(Destroyed), true);
 				break;
 
@@ -491,15 +479,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 		}
 	}
 
-	if (Request.IsTooLarge)
-		RequestError(
-			&Request,
-			WL_CLIENT_ERROR_REQUEST_TOO_LARGE,
-			"requests cannot be larger than %#x bytes",
-			MAX_REQUEST_SIZE
-		);
-
-	EndRequest(&Request);
+	Platform_UnlockMutex(&Client->OutLock);
 }
 
 void

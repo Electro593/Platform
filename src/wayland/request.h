@@ -21,17 +21,10 @@
 typedef struct request {
 	client		 *Client;
 	const object *Object;
-	u16			  Opcode;
 
-	bool IsInitialized;
-	bool IsDirect;
-	bool IsTooLarge;
+	const wl_interface_method *Method;
 
-	u16 WordCount;
-	u16 FileCount;
-
-	wl_uint *Words;
-	wl_file *Files;
+	usize ArgIndex;
 } request;
 
 void HandleRequest(const object *WlObject, u16 Opcode, ...);

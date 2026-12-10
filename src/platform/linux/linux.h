@@ -217,8 +217,14 @@ typedef struct sys_cmsghdr {
 	usize		  Length;
 	sys_sol		  Level;
 	sys_cmsg_type Type;
-	usize		  Data[];
 } sys_cmsghdr;
+
+typedef struct sys_cmsg_rights {
+	sys_cmsghdr Header;
+	usize		Data
+		[ALIGN_UP(SYS_SCM_MAX_FD * sizeof(sys_fd), sizeof(usize))
+		 / sizeof(usize)];
+} sys_cmsg_rights;
 
 typedef enum sys_clock {
 	SYS_CLOCK_REALTIME	= 0,
@@ -467,7 +473,7 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(217, GetDirEnts64, ssize,   s32 Fd, sys_dirent64 *DirEntriesOut, u32 Count) \
 	SYSCALL(228, GetClockTime, s32,     sys_clock Clock, sys_timespec *Timespec) \
 	SYSCALL(231, ExitGroup,    s32,     s32 Status) \
-	SYSCALL(319, MemFdCreate,  s32,     const c08 *Name, sys_mfd Flags) \
+	SYSCALL(319, MemFdCreate,  sys_fd,  const c08 *Name, sys_mfd Flags) \
 	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)    \
 	// clang-format on
 

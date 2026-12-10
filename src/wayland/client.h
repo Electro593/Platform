@@ -43,18 +43,13 @@ typedef struct client {
 	u08		  *InWords;
 	u08		  *InFiles;
 
-	// TODO: Should OutFiles be a ring buffer?
 	mutex_handle OutLock;
-	u16			 OutWordsSize;
 	u16			 OutWordsBase;
+	u16			 OutFilesBase;
+	u16			 OutWordsSize;
+	u16			 OutFilesSize;
 	u08			*OutWords;
-	union {
-		sys_cmsghdr OutFiles;
-		u08			OutFilesData[ALIGN_UP(
-			sizeof(sys_cmsghdr) + SYS_SCM_MAX_FD * sizeof(sys_fd),
-			sizeof(usize)
-		)];
-	};
+	u08			*OutFiles;
 } client;
 
 void WakeReaders(client *Client);
@@ -67,7 +62,7 @@ void ClientErrorV(const object *Object, u32 Code, string Format, va_list Args);
 client *CreateClient(void);
 void	DestroyClient(client *Client);
 
-bool Flush(client *Client, s32 Timeout);
-
 /// \pre Must be holding \ref client.OutLock.
-bool FlushInternal(client *Client, void *Direct);
+s32 FlushInternal(client *Client, s32);
+
+bool Flush(client *Client, s32 Timeout);
