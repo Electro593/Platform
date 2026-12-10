@@ -37,18 +37,18 @@ __asm__(
 
 extern s32 Platform_ThreadThunk(void);
 
-#define CHECK(Status) ((ssize)(Status) >= 0 || (ssize)(Status) < -4096)
+#define CHECK(Status) ((ssize) (Status) >= 0 || (ssize) (Status) < -4096)
 
 #if defined(_DEBUG)
-#define VALIDATE(Result, ErrorMessage) \
-	do { \
-		ssize Status = (ssize) Result; \
+#define VALIDATE(Result, ErrorMessage)       \
+	do {                                     \
+		ssize Status = (ssize) Result;       \
 		Assert(CHECK(Status), ErrorMessage); \
-	} while(0)
+	} while (0)
 #else
-#define VALIDATE(Result, ErrorMessage) \
-	do { \
-		ssize Status = (ssize) Result; \
+#define VALIDATE(Result, ErrorMessage)             \
+	do {                                           \
+		ssize Status = (ssize) Result;             \
 		if (!CHECK(Status)) Platform_Exit(Status); \
 	} while (0)
 #endif
@@ -76,11 +76,11 @@ Platform_LoadOpenGL(void)
 		Sys_Exit(-1);
 	}
 
-#define IMPORT(R, M, MN, N, ...) Platform_GetProcAddress(&M, #MN, (vptr*)&N);
-#define X GBM_FUNCS EGL_FUNCS
+#define IMPORT(R, M, MN, N, ...) Platform_GetProcAddress(&M, #MN, (vptr *) &N);
+#define X						 GBM_FUNCS EGL_FUNCS
 #include <x.h>
 
-#define IMPORT(R, N, ...) \
+#define IMPORT(R, N, ...)                                              \
 	OpenGLFuncs.OpenGL_##N = OpenGL_##N = Egl_GetProcAddress("gl" #N); \
 	Assert(OpenGLFuncs.OpenGL_##N);
 #define X OPENGL_FUNCS
@@ -382,6 +382,10 @@ Platform_GetFileTime(
 	return TRUE;
 }
 
+internal usize
+Platform_GetPageSize(void)
+{ return _G.PageSize; }
+
 internal timestamp
 Platform_GetTimestamp(void)
 {
@@ -499,12 +503,26 @@ Platform_SetupEnvTable(usize EnvCount, c08 **EnvParams)
 	}
 }
 
+typedef enum elf_aux_type {
+	ELF_AUX_TYPE_NULL	   = 0,
+	ELF_AUX_TYPE_PAGE_SIZE = 6,
+} elf_aux_type;
+
+typedef struct elf_aux {
+	elf_aux_type Type;
+	union {
+		u64	  Value;
+		void *Pointer;
+		void (*Function)(void);
+	};
+} elf_aux;
+
 external void
 Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 {
 	_F = (platform_funcs){
 #define EXPORT(R, N, ...) N,
-#define X PLATFORM_FUNCS
+#define X				  PLATFORM_FUNCS
 #include <x.h>
 	};
 	_G.Funcs = &_F;
@@ -512,7 +530,16 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	usize EnvCount = 0;
 	for (; EnvParams[EnvCount]; EnvCount++);
 
-	_G.WindowSize	  = (v2u32){ 800, 600 };
+	elf_aux *AuxVectors = EnvParams + EnvCount + 1;
+	usize	 AuxCount	= 0;
+	while (AuxVectors[AuxCount].Type != ELF_AUX_TYPE_NULL) {
+		elf64_aux Aux = AuxVectors[AuxCount++];
+		switch (Aux.Type) {
+			case ELF_AUX_TYPE_PAGE_SIZE: _G.PageSize = Vector.Value; break;
+		}
+	}
+
+	_G.WindowSize	  = (v2u32){800, 600};
 	_G.ExecutionState = EXECUTION_INITIALIZING;
 
 	platform_module *UtilModule = Platform_LoadModule(UTIL_MODULE_NAME);

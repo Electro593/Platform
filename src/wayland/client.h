@@ -18,11 +18,11 @@
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/string.h>
-#include <wayland.h>
 
 typedef struct client {
-	usize HeapSize;
+	usize DataSize;
 	heap *Heap;
+	u16	  BufferSize;
 
 	atomic sys_fd Socket;
 
@@ -36,17 +36,18 @@ typedef struct client {
 
 	// TODO: Make this a proper condition variable
 	atomic u32 InRef;
-	u16		   InWordStart;
-	u16		   InFileStart;
-	u16		   InWordCount;
-	u16		   InFileCount;
-	wl_uint	   InWords[1024];
-	wl_file	   InFiles[SYS_SCM_MAX_FD];
-	void	  *DirectIn;
+	u16		   InWordsBase;
+	u16		   InFilesBase;
+	u16		   InWordsSize;
+	u16		   InFilesSize;
+	u08		  *InWords;
+	u08		  *InFiles;
 
+	// TODO: Should OutFiles be a ring buffer?
 	mutex_handle OutLock;
-	u08			 OutData[4096];
-	u16			 OutDataSize;
+	u16			 OutWordsSize;
+	u16			 OutWordsBase;
+	u08			*OutWords;
 	union {
 		sys_cmsghdr OutFiles;
 		u08			OutFilesData[ALIGN_UP(
@@ -69,4 +70,4 @@ void	DestroyClient(client *Client);
 bool Flush(client *Client, s32 Timeout);
 
 /// \pre Must be holding \ref client.OutLock.
-bool FlushInternal(client *Client, void *Data);
+bool FlushInternal(client *Client, void *Direct);

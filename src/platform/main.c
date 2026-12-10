@@ -52,18 +52,16 @@ global platform_funcs _F;
 #define PLATFORM_SPECIFIC_FUNCS
 #elif defined(_LINUX)
 #define PLATFORM_SPECIFIC_FUNCS \
-	WAYLAND_API_FUNCS \
-	WAYLAND_PROTOCOL_FUNCS \
-	WAYLAND_USER_FUNCS \
-	GBM_FUNCS \
-	EGL_FUNCS \
-	//
+	WAYLAND_API_FUNCS           \
+	WAYLAND_PROTOCOL_FUNCS      \
+	WAYLAND_USER_FUNCS          \
+	GBM_FUNCS                   \
+	EGL_FUNCS
 #endif
 
-#define PLATFORM_FUNCS \
-	PLATFORM_SPECIFIC_FUNCS \
-	PLATFORM_SHARED_FUNCS \
-	//
+#define PLATFORM_FUNCS       \
+	PLATFORM_SPECIFIC_FUNCS  \
+	PLATFORM_SHARED_FUNCS
 
 struct platform_state {
 	b08 CursorIsDisabled : 1;
@@ -78,13 +76,13 @@ struct platform_state {
 
 	hashmap ModuleTable;
 
-	v2u32					WindowSize;
-	struct platform_funcs  *Funcs;
+	v2u32				   WindowSize;
+	struct platform_funcs *Funcs;
 	atomic execution_state ExecutionState;
-	focus_state				FocusState;
-	platform_updates		Updates;
-	u08						Buttons[5];
-	u08						Keys[256];
+	focus_state			   FocusState;
+	platform_updates	   Updates;
+	u08					   Buttons[5];
+	u08					   Keys[256];
 
 	r32 FPS;
 
@@ -94,6 +92,8 @@ struct platform_state {
 	hashmap EnvTable;
 
 #if defined(_LINUX)
+	usize PageSize;
+
 	wayland_api_state WaylandApi;
 	wayland_state	  Wayland;
 #endif
@@ -101,12 +101,12 @@ struct platform_state {
 
 typedef struct platform_funcs {
 #define EXPORT(R, N, ...) R (*N)(__VA_ARGS__);
-#define X PLATFORM_FUNCS
+#define X				  PLATFORM_FUNCS
 #include <x.h>
 } platform_funcs;
 
 #if defined(_PLATFORM_MODULE)
-#define DEFAULT(R, N, ...) internal R N(__VA_ARGS__);
+#define DEFAULT(R, N, ...)		 internal R N(__VA_ARGS__);
 #define IMPORT(R, M, MN, N, ...) global R (*N)(__VA_ARGS__);
 #else
 #define EXPORT(R, N, ...) global R (*N)(__VA_ARGS__);

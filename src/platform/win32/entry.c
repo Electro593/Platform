@@ -20,9 +20,12 @@ Platform_LoadWin32(void)
 	win32_list_entry *Entry = TEB->PEB->Ldr->MemoryOrderList.Next;
 	u32 Offset = OFFSET_OF(win32_ldr_data_table_entry, MemoryOrderLinks);
 	Entry	   = Entry->Next->Next;
-	win32_ldr_data_table_entry *TableEntry = (win32_ldr_data_table_entry
-			*) ((u08 *) Entry
-				- OFFSET_OF(win32_ldr_data_table_entry, MemoryOrderLinks));
+	win32_ldr_data_table_entry *TableEntry =
+		(win32_ldr_data_table_entry *) ((u08 *) Entry
+										- OFFSET_OF(
+											win32_ldr_data_table_entry,
+											MemoryOrderLinks
+										));
 
 	win32_module Kernel32 = TableEntry->DllBase;
 
@@ -32,7 +35,7 @@ Platform_LoadWin32(void)
 	win32_image_export_directory *ExportDirectory =
 		(win32_image_export_directory *) ((u08 *) DOSHeader
 										  + NTHeaders->OptionalHeader
-											  .ExportTable.VirtualAddress);
+												.ExportTable.VirtualAddress);
 	u32 *ExportNameTable =
 		(u32 *) ((u08 *) DOSHeader + ExportDirectory->AddressOfNames);
 	u16 *ExportOrdinalTable =
@@ -69,9 +72,9 @@ Platform_LoadWin32(void)
 	win32_module User32	 = Win32_LoadLibraryA("user32.dll");
 	win32_module Shell32 = Win32_LoadLibraryA("shell32.dll");
 
-#define IMPORT(Module, ReturnType, Name, ...) \
-      Win32_##Name = (func_Win32_##Name*)Win32_GetProcAddress(Module, #Name); \
-      Assert(Win32_##Name);
+#define IMPORT(Module, ReturnType, Name, ...)                                 \
+	Win32_##Name = (func_Win32_##Name *) Win32_GetProcAddress(Module, #Name); \
+	Assert(Win32_##Name);
 #define X WIN32_FUNCS
 #include <x.h>
 }
@@ -87,13 +90,14 @@ Platform_LoadOpenGL(void)
 	win32_module OpenGL32 = Win32_LoadLibraryA("opengl32.dll");
 	Assert(OpenGL32 || !(Error = Win32_GetLastError()));
 
-#define IMPORT(ReturnType, Name, ...) \
-	WGL_##Name = (func_WGL_##Name*)Win32_GetProcAddress(OpenGL32, "wgl" #Name); \
+#define IMPORT(ReturnType, Name, ...)                                    \
+	WGL_##Name =                                                         \
+		(func_WGL_##Name *) Win32_GetProcAddress(OpenGL32, "wgl" #Name); \
 	Assert(WGL_##Name || !(Error = Win32_GetLastError()));
 #define X WGL_FUNCS_TYPE_1
 #include <x.h>
 
-	win32_window_class_a DummyWindowClass = { 0 };
+	win32_window_class_a DummyWindowClass = {0};
 	DummyWindowClass.Callback =
 		(func_Win32_WindowCallback) Win32_DefWindowProcA;
 	DummyWindowClass.ClassName = "VoxarcDummyWindowClass";
@@ -122,7 +126,7 @@ Platform_LoadOpenGL(void)
 	vptr DummyDeviceContext = Win32_GetDC(DummyWindow);
 	Assert(DummyDeviceContext || !(Error = Win32_GetLastError()));
 
-	win32_pixel_format_descriptor PixelFormatDescriptor = { 0 };
+	win32_pixel_format_descriptor PixelFormatDescriptor = {0};
 	PixelFormatDescriptor.Size	  = sizeof(win32_pixel_format_descriptor);
 	PixelFormatDescriptor.Version = 1;
 	PixelFormatDescriptor.Flags =
@@ -151,20 +155,22 @@ Platform_LoadOpenGL(void)
 	Success = WGL_MakeCurrent(DummyDeviceContext, DummyRenderContext);
 	Assert(Success || !(Error = Win32_GetLastError()));
 
-#define IMPORT(ReturnType, Name, ...) \
-    WGL_##Name = (func_WGL_##Name*)WGL_GetProcAddress("wgl" #Name); \
+#define IMPORT(ReturnType, Name, ...)                                 \
+	WGL_##Name = (func_WGL_##Name *) WGL_GetProcAddress("wgl" #Name); \
 	Assert(WGL_##Name || !(Error = Win32_GetLastError()));
 #define X WGL_FUNCS_TYPE_2
 #include <x.h>
 
-#define IMPORT(ReturnType, Name, ...) \
-	OpenGLFuncs.OpenGL_##Name = (func_OpenGL_##Name*)Win32_GetProcAddress(OpenGL32, "gl" #Name); \
+#define IMPORT(ReturnType, Name, ...)                                      \
+	OpenGLFuncs.OpenGL_##Name =                                            \
+		(func_OpenGL_##Name *) Win32_GetProcAddress(OpenGL32, "gl" #Name); \
 	Assert(OpenGLFuncs.OpenGL_##Name || !(Error = Win32_GetLastError()));
 #define X OPENGL_FUNCS_TYPE_1
 #include <x.h>
 
-#define IMPORT(ReturnType, Name, ...) \
-	OpenGLFuncs.OpenGL_##Name = (func_OpenGL_##Name*)WGL_GetProcAddress("gl" #Name); \
+#define IMPORT(ReturnType, Name, ...)                                     \
+	OpenGLFuncs.OpenGL_##Name =                                           \
+		(func_OpenGL_##Name *) WGL_GetProcAddress("gl" #Name);            \
 	Assert(OpenGLFuncs.OpenGL_##Name || !(Error = Win32_GetLastError()));
 #define X OPENGL_FUNCS_TYPE_2
 #include <x.h>
@@ -196,7 +202,7 @@ Platform_CreateWindow(c08 *Name, u32 Width, u32 Height)
 	Assert(OpenGLFuncs.Initialized);
 	u32 Error = 0;
 
-	win32_window_class_a WindowClass = { 0 };
+	win32_window_class_a WindowClass = {0};
 	WindowClass.Callback			 = Platform_WindowCallback;
 	WindowClass.Instance			 = Win32_GetModuleHandleA(NULL);
 	WindowClass.Icon				 = Win32_LoadIconA(NULL, IDI_APPLICATION);
@@ -416,7 +422,7 @@ Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 internal u64
 Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 {
-	win32_overlapped Overlapped		  = { 0 };
+	win32_overlapped Overlapped		  = {0};
 	u64				*OverlappedOffset = (u64 *) &Overlapped.Offset;
 	*OverlappedOffset				  = Offset;
 
@@ -449,7 +455,7 @@ Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 internal u64
 Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 {
-	win32_overlapped Overlapped		  = { 0 };
+	win32_overlapped Overlapped		  = {0};
 	u64				*OverlappedOffset = (u64 *) &Overlapped.Offset;
 	*OverlappedOffset				  = Offset;
 
@@ -530,6 +536,10 @@ Platform_GetFileTime(
 	Platform_CloseFile(FileHandle);
 	return TRUE;
 }
+
+internal usize
+Platform_GetPageSize(void)
+{ return 4096; }
 
 internal timestamp
 Platform_GetTimestamp(void)
@@ -643,8 +653,8 @@ Platform_HideCursor(win32_window Window)
 
 	win32_rect ClipRect;
 	Win32_GetClientRect(Window, &ClipRect);
-	win32_point Start = { .X = ClipRect.Left, .Y = ClipRect.Top };
-	win32_point End	  = { .X = ClipRect.Right, .Y = ClipRect.Bottom };
+	win32_point Start = {.X = ClipRect.Left, .Y = ClipRect.Top};
+	win32_point End	  = {.X = ClipRect.Right, .Y = ClipRect.Bottom};
 	Win32_ClientToScreen(Window, &Start);
 	Win32_ClientToScreen(Window, &End);
 	Win32_ClipCursor(&ClipRect);
@@ -740,8 +750,10 @@ Platform_WindowCallback(
 			if (Data->Mouse.Flags & MOUSE_MOVE_ABSOLUTE) {
 				Assert(FALSE, "Absolute mouse movement not supported.");
 			} else {
-				_G.CursorPos = (v2s32){ _G.CursorPos.X + Data->Mouse.LastX,
-					_G.CursorPos.Y - Data->Mouse.LastY };
+				_G.CursorPos = (v2s32){
+					_G.CursorPos.X + Data->Mouse.LastX,
+					_G.CursorPos.Y - Data->Mouse.LastY
+				};
 			}
 
 			// Automatically goes through RI_MOUSE_BUTTON_1_DOWN/UP,
@@ -897,7 +909,7 @@ Platform_Entry(void)
 {
 	_F = (platform_funcs){
 #define EXPORT(R, N, ...) N,
-#define X PLATFORM_FUNCS
+#define X				  PLATFORM_FUNCS
 #include <x.h>
 	};
 	_G.Funcs = &_F;

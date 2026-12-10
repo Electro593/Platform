@@ -87,13 +87,13 @@ MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
 	Assert(Request);
 	client *Client = Request->Client;
 
-	u08 *RequestWordsEnd =
-		(u08 *) (Request->Words + Request->WordCount + WordCount);
+	usize WordsCapacity =
+		(Client->BufferSize - Client->OutWordsSize) / sizeof(wl_uint);
 	u08 *RequestFilesEnd =
 		(u08 *) (Request->Files + Request->FileCount + FileCount);
-	u08 *ClientWordsEnd = Client->OutData + sizeof(Client->OutData);
 	u08 *ClientFilesEnd = Client->OutFilesData + sizeof(Client->OutFilesData);
-	if (RequestWordsEnd <= ClientWordsEnd && RequestFilesEnd <= ClientFilesEnd)
+	if (Request->WordCount + WordCount <= WordsCapacity
+		&& RequestFilesEnd <= ClientFilesEnd)
 		return true;
 
 	if (Request->IsDirect) {
@@ -101,11 +101,10 @@ MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
 		return true;
 	}
 
-	if (Client->OutDataSize) {
+	if (Client->OutWordsSize) {
 		u16 OldFilesSize = Client->OutFiles.Length;
-		u16 OldDataSize	 = Client->OutDataSize;
 
-		if (!FlushInternal(Client, Client->OutData)) return false;
+		if (!FlushInternal(Client, nullptr)) return false;
 
 		if (OldFilesSize != Client->OutFiles.Length) {
 			Assert(Client->OutFiles.Length == sizeof(sys_cmsghdr));
@@ -119,23 +118,13 @@ MaybeCompact(request *Request, u16 WordCount, u16 FileCount)
 				(u08 *) (Request->Files + Request->FileCount + FileCount);
 		}
 
-		if (OldDataSize != Client->OutDataSize) {
-			wl_uint *OutWords =
-				(wl_uint *) &Client->OutData[Client->OutDataSize];
-			Mem_Cpy(
-				OutWords,
-				Request->Words,
-				Request->WordCount * sizeof(wl_uint)
-			);
-			Request->Words = OutWords;
-			RequestWordsEnd =
-				(u08 *) (Request->Words + Request->WordCount + WordCount);
-		}
+		WordsCapacity =
+			(Client->BufferSize - Client->OutWordsSize) / sizeof(wl_uint);
 	}
 
 	Assert(RequestFilesEnd <= ClientFilesEnd);
 
-	if (RequestWordsEnd > ClientWordsEnd) {
+	if (Request->WordCount + WordCount <= WordsCapacity) {
 		Request->IsDirect = true;
 		wl_uint *OldWords = Request->Words;
 		Request->Words	  = Heap_AllocateA(Client->Heap, MAX_REQUEST_SIZE);
@@ -218,7 +207,9 @@ BeginRequest(const object *Object, u16 Opcode)
 
 	if (IsConnected(Client)) {
 		Request.IsInitialized = true;
-		Request.Words = (wl_uint *) (Client->OutData + Client->OutDataSize);
+		Request.Words		  = (wl_uint *) (Client->OutWords
+											 + Client->OutWordsBase
+											 + Client->OutWordsSize);
 		Request.Files =
 			(wl_file *) (Client->OutFilesData + Client->OutFiles.Length);
 	}
@@ -240,17 +231,18 @@ EndRequest(request *Request)
 
 		Assert(
 			Request->IsDirect
-			|| Client->OutData + Client->OutDataSize == (u08 *) Request->Words
+			|| Client->OutWords + Client->OutWordsBase + Client->OutWordsSize
+				   == (u08 *) Request->Words
 		);
 		Assert(
 			Client->OutFilesData + Client->OutFiles.Length
 			== (u08 *) Request->Files
 		);
-		Client->OutDataSize		+= Request->WordCount * sizeof(wl_uint);
+		Client->OutWordsSize	+= Request->WordCount * sizeof(wl_uint);
 		Client->OutFiles.Length += Request->FileCount * sizeof(wl_file);
 
 		if (Request->IsDirect) {
-			FlushInternal(Client, Request->Words);
+			FlushInternal(Client, Request->IsDirect ? Request->Words : nullptr);
 			Heap_FreeA(Request->Words);
 		}
 

@@ -93,6 +93,8 @@ typedef enum sys_errno {
 	SYS_ECONNRESET	= 104,
 	SYS_ETIMEDOUT	= 110,
 	SYS_EINPROGRESS = 115,
+
+	SYS_MAX_ERRNO = 4095,
 } sys_errno;
 
 typedef enum sys_open_flags : s32 {
@@ -169,11 +171,12 @@ typedef struct sys_sockaddr {
 } sys_sockaddr;
 
 typedef enum sys_msg_flags {
-	SYS_MSG_PEEK	 = 0x0002,
-	SYS_MSG_CTRUNC	 = 0x0008,
-	SYS_MSG_TRUNC	 = 0x0020,
-	SYS_MSG_DONTWAIT = 0x0040,
-	SYS_MSG_NOSIGNAL = 0x4000,
+	SYS_MSG_PEEK		 = 0x0002,
+	SYS_MSG_CTRUNC		 = 0x0008,
+	SYS_MSG_TRUNC		 = 0x0020,
+	SYS_MSG_DONTWAIT	 = 0x0040,
+	SYS_MSG_NOSIGNAL	 = 0x4000,
+	SYS_MSG_CMSG_CLOEXEC = 0x40000000,
 } sys_msg_flags;
 
 typedef struct sys_iovec {
@@ -250,6 +253,16 @@ typedef enum sys_fcntl_op {
 	SYS_F_DUPFD			= 0,
 	SYS_F_DUPFD_CLOEXEC = 1030
 } sys_fcntl_op;
+
+typedef enum sys_mfd : s32 {
+	SYS_MFD_CLOEXEC = 0x1,
+} sys_mfd;
+
+typedef enum sys_shut : s32 {
+	SYS_SHUT_RD	  = 0,
+	SYS_SHUT_WR	  = 1,
+	SYS_SHUT_RDWR = 2,
+} sys_shut;
 
 typedef struct sys_stat {
 	u64 DeviceId;
@@ -440,6 +453,7 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(44,  SendTo,       ssize,   s32 SocketFileDescriptor, vptr Buffer, usize Size, sys_msg_flags Flags, sys_sockaddr *Address, u32 AddressLength) \
 	SYSCALL(46,  SendMsg,      ssize,   s32 SocketFileDescriptor, sys_msghdr *Message, sys_msg_flags Flags) \
 	SYSCALL(47,  RecvMsg,      ssize,   s32 SocketFileDescriptor, sys_msghdr *Message, sys_msg_flags Flags) \
+	SYSCALL(48,  Shutdown,     s32,     sys_fd Socket, sys_shut How) \
 	SYSCALL(55,  GetSockOpt,   s32,     sys_fd Socket, sys_sol Level, sys_so Opt, void *OptValue, sys_socklen *OptLen) \
 	SYSCALL(56,  Clone,        sys_pid, sys_clone_flags Flags, vptr Stack, s32 *ParentTidOut, s32 *ChildTidOut, usize TLS) \
 	SYSCALL(57,  Fork,         sys_pid, void) \
@@ -453,7 +467,7 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(217, GetDirEnts64, ssize,   s32 Fd, sys_dirent64 *DirEntriesOut, u32 Count) \
 	SYSCALL(228, GetClockTime, s32,     sys_clock Clock, sys_timespec *Timespec) \
 	SYSCALL(231, ExitGroup,    s32,     s32 Status) \
-	SYSCALL(319, MemfdCreate,  s32,     c08 *Name, u32 Flags) \
+	SYSCALL(319, MemFdCreate,  s32,     const c08 *Name, sys_mfd Flags) \
 	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)    \
 	// clang-format on
 

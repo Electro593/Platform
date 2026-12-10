@@ -158,7 +158,7 @@ CloseFiles(sys_cmsghdr *Files)
 }
 
 static s32
-WriteToSocket(sys_fd Socket, u08 *Data, u16 *DataSize, sys_cmsghdr *Files)
+WriteToSocket(sys_fd Socket, void *Data, u16 *DataSize, sys_cmsghdr *Files)
 {
 	if (Socket < 0) return -SYS_EBADF;
 
@@ -180,32 +180,18 @@ WriteToSocket(sys_fd Socket, u08 *Data, u16 *DataSize, sys_cmsghdr *Files)
 		Message.ControlSize = ALIGN_UP(Files->Length, sizeof(Files->Data[0]));
 	};
 
-	if (!*DataSize) {
-		Assert(!FilesSize);
-		return 0;
-	}
-
-	s32 Errno = -SYS_ECONNRESET;
+	usize BytesWritten = 0;
 
 	while (true) {
 		ssize Result =
 			Sys_SendMsg(Socket, &Message, SYS_MSG_DONTWAIT | SYS_MSG_NOSIGNAL);
 
 		switch (Result) {
-			case -SYS_EINTR		: break;
-
-			case -SYS_EAGAIN	: Errno = -SYS_EAGAIN; goto shift;
-
-			case -SYS_EIO		:
-			case -SYS_EBADF		:
-			case -SYS_EPIPE		:
-			case -SYS_ECONNRESET: goto shift;
+			case -SYS_EINTR : break;
+			case -SYS_EAGAIN: return -SYS_EAGAIN;
 
 			default:
-				if (Result <= 0) {
-					Assert(false);
-					goto shift;
-				}
+				if (Result <= 0) return -SYS_ECONNRESET;
 
 				if (FilesSize) {
 					CloseFiles(Files);
@@ -214,8 +200,9 @@ WriteToSocket(sys_fd Socket, u08 *Data, u16 *DataSize, sys_cmsghdr *Files)
 					Message.ControlSize = 0;
 				}
 
+				BytesWritten += Result;
 				if (Result == Message.IOVectors[0].Length) {
-					*DataSize = 0;
+					*DataSize = BytesWritten;
 					return 0;
 				}
 
@@ -225,20 +212,66 @@ WriteToSocket(sys_fd Socket, u08 *Data, u16 *DataSize, sys_cmsghdr *Files)
 					(u08 *) Message.IOVectors[0].Base + Result;
 		}
 	}
+}
 
-shift:
-	ssize BytesWritten = *DataSize - Message.IOVectors[0].Length;
-	Mem_Cpy(Data, Data + BytesWritten, Message.IOVectors[0].Length);
-	*DataSize = Message.IOVectors[0].Length;
-	return Errno;
+static void *
+CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
+{
+	Assert(Data);
+
+	sys_fd Fd = Sys_MemFdCreate("", SYS_MFD_CLOEXEC);
+	if (Fd < 0) return nullptr;
+
+	usize BufferSize = PageSize * PageCount;
+	void *Buffer1 = nullptr, *Buffer2 = nullptr;
+
+	s32 Result = Sys_FTruncate(Fd, BufferSize);
+	if (Result < 0) goto cleanup;
+
+	Buffer1 = Sys_MemMap(
+		Data,
+		BufferSize,
+		SYS_PROT_READ | SYS_PROT_WRITE,
+		SYS_MAP_FIXED | SYS_MAP_SHARED,
+		Fd,
+		0
+	);
+	if ((usize) Buffer1 >= (usize) -SYS_MAX_ERRNO) goto cleanup;
+
+	Buffer2 = Sys_MemMap(
+		(u08 *) Data + BufferSize,
+		BufferSize,
+		SYS_PROT_READ | SYS_PROT_WRITE,
+		SYS_MAP_FIXED | SYS_MAP_SHARED,
+		Fd,
+		0
+	);
+	if ((usize) Buffer1 >= (usize) -SYS_MAX_ERRNO) goto cleanup;
+
+	Sys_Close(Fd);
+	return Buffer1;
+
+cleanup:
+	if ((usize) Buffer2 < (usize) -SYS_MAX_ERRNO)
+		Sys_MemUnmap(Buffer2, BufferSize);
+	if ((usize) Buffer1 < (usize) -SYS_MAX_ERRNO)
+		Sys_MemUnmap(Buffer1, BufferSize);
+	Sys_Close(Fd);
+	return nullptr;
 }
 
 void
 WakeReaders(client *Client)
 {
-	AtomicAddFetch(&Client->InRef, 1 << 1, ATOMIC_FENCE_NONE);
-	s32 Result =
-		Sys_Futex(&Client->InRef, SYS_FUTEX_WAKE, S32_MAX, nullptr, nullptr, 0);
+	AtomicAddFetch(&Client->InRef, 1 << 1, ATOMIC_FENCE_STORE);
+	s32 Result = Sys_Futex(
+		&Client->InRef,
+		SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
+		S32_MAX,
+		nullptr,
+		nullptr,
+		0
+	);
 	Assert(Result >= 0);
 }
 
@@ -246,17 +279,17 @@ bool
 IsConnected(const client *Client)
 {
 	Assert(Client);
-	return AtomicFetch(&Client->Socket) >= 0;
+	return AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) >= 0;
 }
 
 bool
 Disconnect(client *Client)
 {
 	Assert(Client);
-	WakeReaders(Client);
-	sys_fd Socket = AtomicExchange(&Client->Socket, -SYS_ENOENT);
+	sys_fd Socket = AtomicFetchOr(&Client->Socket, S32_MIN, ATOMIC_FENCE_NONE);
 	if (Socket < 0) return false;
-	Sys_Close(Socket);
+	Sys_Shutdown(Socket, SYS_SHUT_RDWR);
+	WakeReaders(Client);
 	return true;
 }
 
@@ -299,18 +332,22 @@ CreateClient(void)
 	sys_fd Socket = ConnectToSocket();
 	if (Socket < 0) return nullptr;
 
+	usize PageSize = Platform_GetPageSize();
+
 	usize HeapSize = 16 * 1024 * 1024;
-	void *Data	   = Platform_AllocateMemory(HeapSize);
+	usize DataSize = HeapSize + 6 * PageSize;
+	void *Data	   = Platform_AllocateMemory(DataSize);
 	if (!Data) {
 		Sys_Close(Socket);
 		return nullptr;
 	}
 
 	// TODO: Auto-sizing heap
-	heap   *Heap	 = Heap_Init(Data, HeapSize);
-	client *Client	 = Heap_AllocateA(Heap, sizeof(client));
-	Client->HeapSize = HeapSize;
-	Client->Heap	 = Heap;
+	heap   *Heap	   = Heap_Init(Data, HeapSize);
+	client *Client	   = Heap_AllocateA(Heap, sizeof(client));
+	Client->DataSize   = DataSize;
+	Client->Heap	   = Heap;
+	Client->BufferSize = PageSize;
 
 	AtomicStore(&Client->Socket, Socket, ATOMIC_FENCE_NONE);
 	AtomicStore(&Client->QueueCount, 0, ATOMIC_FENCE_NONE);
@@ -320,16 +357,19 @@ CreateClient(void)
 		AtomicStore(&Client->ObjectRefChunks[I], nullptr, ATOMIC_FENCE_NONE);
 	InitObjects(Client);
 
-	AtomicStore(&Client->QueueCount, 1, ATOMIC_FENCE_NONE);
 	AtomicStore(&Client->InRef, 0, ATOMIC_FENCE_NONE);
-	Client->InWordStart = 0;
-	Client->InFileStart = 0;
-	Client->InWordCount = 0;
-	Client->InFileCount = 0;
-	Client->DirectIn	= nullptr;
+	Client->InWordsBase = 0;
+	Client->InFilesBase = 0;
+	Client->InWordsSize = 0;
+	Client->InFilesSize = 0;
+	Client->InWords = CreateRingBuffer((u08 *) Data + HeapSize, PageSize, 1);
+	Client->InFiles =
+		CreateRingBuffer((u08 *) Data + HeapSize + 2 * PageSize, PageSize, 1);
 
 	Platform_CreateMutex(&Client->OutLock);
-	Client->OutDataSize		= 0;
+	Client->OutWordsSize = 0;
+	Client->OutWords =
+		CreateRingBuffer((u08 *) Data + HeapSize * 4 + PageSize, PageSize, 1);
 	Client->OutFiles.Length = sizeof(sys_cmsghdr);
 	Client->OutFiles.Level	= SYS_SOL_SOCKET;
 	Client->OutFiles.Type	= SYS_SCM_RIGHTS;
@@ -364,21 +404,29 @@ DestroyClient(client *Client)
 	Platform_DestroyMutex(&Client->OutLock);
 	Platform_DestroyMutex(&Client->IdLock);
 
+	Sys_Close(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);
+
 	// TODO: Heap size helper
-	Platform_FreeMemory(Client->Heap, Client->HeapSize);
+	Platform_FreeMemory(Client->Heap, Client->DataSize);
 }
 
 static s32
-DoFlush(client *Client, void *Data, s32 Timeout)
+DoFlush(client *Client, void *Direct, s32 Timeout)
 {
 	Assert(Client);
 	while (true) {
-		s32 Result = WriteToSocket(
+		void *Words =
+			Client->OutWords + Client->OutWordsBase + Client->OutWordsSize;
+		u16 WordsSize = Client->BufferSize - Client->OutWordsSize;
+		s32 Result	  = WriteToSocket(
 			AtomicFetch(&Client->Socket),
-			Data,
-			&Client->OutDataSize,
+			Direct ? Direct : Words,
+			&WordsSize,
 			&Client->OutFiles
 		);
+		Client->OutWordsSize -= WordsSize;
+		Client->OutWordsBase += WordsSize;
+		Client->OutWordsBase &= Client->BufferSize - 1;
 		if (Result == 0) return 0;
 
 		if (Result == -SYS_EAGAIN)
@@ -404,16 +452,16 @@ Flush(client *Client, s32 Timeout)
 	Assert(Client);
 	Platform_LockMutex(&Client->OutLock);
 	s32 Result = 0;
-	if (Client->OutDataSize) Result = DoFlush(Client, Client->OutData, Timeout);
+	if (Client->OutWordsSize) Result = DoFlush(Client, nullptr, Timeout);
 	Platform_UnlockMutex(&Client->OutLock);
 	return Result == 0;
 }
 
 bool
-FlushInternal(client *Client, void *Data)
+FlushInternal(client *Client, void *Direct)
 {
 	Assert(Client);
-	s32 Result = DoFlush(Client, Data, 50);
+	s32 Result = DoFlush(Client, Direct, 50);
 
 	if (Result == -SYS_ETIMEDOUT)
 		ClientError(

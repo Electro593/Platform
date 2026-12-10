@@ -470,13 +470,15 @@ NextEvent(queue *Queue, s32 Timeout)
 	while (true) {
 		u32 InRef = AtomicFetch(&Client->InRef);
 
-		if (AtomicFetch(&Queue->Ref, ATOMIC_FENCE_FETCH) & 1) return false;
+		if (AtomicFetch(&Queue->Ref) & 1) return false;
 
 		event *Event = PopEvent(Queue);
 		if (Event) {
 			DispatchEvent(Client, Event);
 			return true;
 		}
+
+		if (!IsConnected(Client)) return false;
 
 		if (Timeout >= 0) {
 			sys_timespec Current;
@@ -510,8 +512,12 @@ NextEvent(queue *Queue, s32 Timeout)
 		}
 
 		while (true) {
-			bool Success =
-				AtomicCompareExchange(&Client->InRef, &InRef, InRef | 1);
+			bool Success = AtomicCompareExchange(
+				&Client->InRef,
+				&InRef,
+				InRef | 1,
+				ATOMIC_FENCE_FETCH
+			);
 			if (!Success) {
 				if (InRef & 1) break;
 				continue;
@@ -522,13 +528,12 @@ NextEvent(queue *Queue, s32 Timeout)
 				// TODO
 			}
 
-			AtomicFetchAnd(&Client->InRef, ~1, ATOMIC_FENCE_NONE);
+			AtomicFetchAnd(&Client->InRef, ~1, ATOMIC_FENCE_STORE);
 			WakeReaders(Client);
+			if (!Event) break;
 
-			if (Event) {
-				DispatchEvent(Client, Event);
-				return true;
-			}
+			DispatchEvent(Client, Event);
+			return true;
 		}
 	}
 }

@@ -318,6 +318,7 @@ memcmp(vptr A, vptr B, usize Bytes)
 	EXPORT(void,             Platform_FreeMemory,            vptr Base, u64 Size) \
 	EXPORT(u64,              Platform_GetFileLength,         file_handle FileHandle) \
 	EXPORT(b08,              Platform_GetFileTime,           c08 *FileName, datetime *CreationTime, datetime *LastAccessTime, datetime *LastWriteTime) \
+	EXPORT(usize,            Platform_GetPageSize,           void) \
 	EXPORT(timestamp,        Platform_GetTimestamp,          void) \
 	EXPORT(r64,              Platform_GetSecondsElapsed,     timestamp From, timestamp To) \
 	EXPORT(void,             Platform_UnloadModule,          platform_module *Module) \

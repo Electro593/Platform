@@ -57,6 +57,8 @@ typedef enum atomic_fence {
 #define _ATOMIC_COMPARE_EXCHANGE_STRONG __c11_atomic_compare_exchange_strong
 #define _ATOMIC_FETCH_AND				__c11_atomic_fetch_and
 #define _ATOMIC_AND_FETCH(V, A, F) (__c11_atomic_fetch_and((V), (A), (F)) & (A))
+#define _ATOMIC_FETCH_OR		   __c11_atomic_fetch_or
+#define _ATOMIC_OR_FETCH(V, A, F)  (__c11_atomic_fetch_or((V), (A), (F)) | (A))
 #define _ATOMIC_FETCH_ADD		   __c11_atomic_fetch_add
 #define _ATOMIC_ADD_FETCH(V, A, F) (__c11_atomic_fetch_add((V), (A), (F)) + (A))
 #define _ATOMIC_FETCH_SUB		   __c11_atomic_fetch_sub
@@ -73,6 +75,8 @@ typedef enum atomic_fence {
 	__atomic_compare_exchange_n(V, O, N, FALSE, S, F)
 #define _ATOMIC_FETCH_AND __atomic_fetch_and
 #define _ATOMIC_AND_FETCH __atomic_and_fetch
+#define _ATOMIC_FETCH_OR  __atomic_fetch_or
+#define _ATOMIC_OR_FETCH  __atomic_or_fetch
 #define _ATOMIC_FETCH_ADD __atomic_fetch_add
 #define _ATOMIC_ADD_FETCH __atomic_add_fetch
 #define _ATOMIC_FETCH_SUB __atomic_fetch_sub
@@ -126,6 +130,18 @@ typedef enum atomic_fence {
 	_ATOMIC_AND_FETCH(                                      \
 		_ATOMIC_POINTER(ValuePtr),                          \
 		Conjunct,                                           \
+		_ATOMIC_FENCE_PARAM(ATOMIC_FENCE_FULL, __VA_ARGS__) \
+	)
+#define AtomicFetchOr(ValuePtr, Disjunct, ...)              \
+	_ATOMIC_FETCH_OR(                                       \
+		_ATOMIC_POINTER(ValuePtr),                          \
+		Disjunct,                                           \
+		_ATOMIC_FENCE_PARAM(ATOMIC_FENCE_FULL, __VA_ARGS__) \
+	)
+#define AtomicOrFetch(ValuePtr, Disjunct, ...)              \
+	_ATOMIC_OR_FETCH(                                       \
+		_ATOMIC_POINTER(ValuePtr),                          \
+		Disjunct,                                           \
 		_ATOMIC_FENCE_PARAM(ATOMIC_FENCE_FULL, __VA_ARGS__) \
 	)
 #define AtomicFetchAdd(ValuePtr, Addend, ...)               \

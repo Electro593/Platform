@@ -317,7 +317,7 @@ InitializeObject(
 	bool				IsShim
 )
 {
-	bool IsDisplay = Id == MIN_CLIENT_OBJECT_ID;
+	bool IsDisplay = Id == MIN_CLIENT_OBJECT_ID && !IsShim;
 	AcquireQueue(ToQueue(WlQueue));
 
 	usize ObjectSize   = IsDisplay ? sizeof(display_object) : sizeof(object);
@@ -336,7 +336,8 @@ InitializeObject(
 			Id,
 			Version ? Version : 1,
 			Interface,
-			Client->Display->Object.Wl.Display,
+			IsDisplay ? (wl_display *) &Object->Wl
+					  : Client->Display->Object.Wl.Display,
 			WlQueue,
 			nullptr,
 			Interface->VTable + Interface->BuiltinCount,
@@ -360,7 +361,6 @@ static void
 DestroyRawObject(object *Object)
 {
 	Assert(Object);
-	Assert(Object->Wl.Id != MIN_CLIENT_OBJECT_ID);
 	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, nullptr)), false);
 	Heap_FreeA(Object);
 }
