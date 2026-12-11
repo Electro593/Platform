@@ -82,7 +82,8 @@ void ClientErrorV(
 );
 void ClientError(client *Client, wl_client_error Code, char *Format, ...);
 
-bool LockIn(client *Client, timeout Timeout);
+bool TryLockIn(client *Client, u32 *Serial);
+bool WaitOnIn(client *Client, u32 Serial, timeout Timeout);
 void UnlockIn(client *Client);
 
 client *CreateClient(void);

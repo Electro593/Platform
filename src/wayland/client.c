@@ -457,42 +457,57 @@ ClientError(client *Client, wl_client_error Code, char *Format, ...)
 }
 
 bool
-LockIn(client *Client, timeout Timeout)
+TryLockIn(client *Client, u32 *Serial)
 {
-	while (true) {
-		u32 InRef = AtomicFetch(&Client->InSerial);
-
-		sys_timespec Remaining;
-		if (Timeout.Milli > 0 && !TimeoutRemainingTimespec(Timeout, &Remaining))
-			return false;
-
-		if (InRef & 1) {
-			s32 Result = Sys_Futex(
-				&Client->InSerial,
-				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
-				InRef,
-				Timeout.Milli > 0 ? &Remaining : nullptr,
-				nullptr,
-				0
-			);
-
-			Assert(
-				Result == 0
-				|| Result == -SYS_ETIMEDOUT
-				|| Result == -SYS_EINTR
-				|| Result == -SYS_EAGAIN
-			);
-			continue;
-		}
-
+	while (!(*Serial & 1)) {
 		bool Success = AtomicCompareExchange(
 			&Client->InSerial,
-			&InRef,
-			InRef | 1,
+			Serial,
+			*Serial | 1,
 			ATOMIC_FENCE_FETCH
 		);
 
 		if (Success) return true;
+	}
+
+	return false;
+}
+
+bool
+WaitOnIn(client *Client, u32 Serial, timeout Timeout)
+{
+	if (!Timeout.Milli) return false;
+
+	sys_timespec Remaining;
+	if (Timeout.Milli > 0 && !TimeoutRemainingTimespec(Timeout, &Remaining))
+		return false;
+
+	s32 Result = Sys_Futex(
+		&Client->InSerial,
+		SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
+		Serial,
+		Timeout.Milli > 0 ? &Remaining : nullptr,
+		nullptr,
+		0
+	);
+
+	Assert(
+		Result == 0
+		|| Result == -SYS_ETIMEDOUT
+		|| Result == -SYS_EINTR
+		|| Result == -SYS_EAGAIN
+	);
+
+	return Result != -SYS_ETIMEDOUT;
+}
+
+static bool
+LockIn(client *Client, timeout Timeout)
+{
+	while (true) {
+		u32 Serial = AtomicFetch(&Client->InSerial);
+		if (TryLockIn(Client, &Serial)) return true;
+		if (!WaitOnIn(Client, Serial, Timeout)) return false;
 	}
 }
 
@@ -508,7 +523,7 @@ UnlockIn(client *Client)
 		nullptr,
 		0
 	);
-	Assert(!Result);
+	Assert(Result >= 0);
 }
 
 client *

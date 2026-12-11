@@ -193,6 +193,8 @@ NextEvent(queue *Queue, timeout Timeout)
 	client *Client = Queue->Client;
 
 	while (true) {
+		u32 Serial = AtomicFetch(&Client->InSerial);
+
 		if (AtomicFetch(&Queue->Ref) & 1) return false;
 
 		event *Event = PopEvent(Queue);
@@ -202,7 +204,11 @@ NextEvent(queue *Queue, timeout Timeout)
 		}
 
 		if (!IsConnected(Client)) return false;
-		if (!LockIn(Client, Timeout)) return false;
+
+		if (!TryLockIn(Client, &Serial)) {
+			if (!WaitOnIn(Client, Serial, Timeout)) return false;
+			continue;
+		}
 
 		Event = PopEvent(Queue);
 		while (!Event && (Event = PollInternal(Client, Timeout))) {

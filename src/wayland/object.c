@@ -129,15 +129,12 @@ LinkQueue(object *Object, queue *Queue)
 	AcquireQueue(Queue);
 
 	Platform_LockMutex(&Client->QueueLock);
-	wl_queue *OldQueue =
-		AtomicExchange(&Object->Wl.Queue, &Queue->Wl, ATOMIC_FENCE_STORE);
-	if (!OldQueue) {
-		AtomicStore(&Object->Wl.Queue, nullptr, ATOMIC_FENCE_NONE);
-		ReleaseQueue(Queue, false);
-	}
+	wl_queue *OldQueue = AtomicFetch(&Object->Wl.Queue, ATOMIC_FENCE_NONE);
+	if (OldQueue) AtomicStore(&Object->Wl.Queue, &Queue->Wl);
+	else ReleaseQueue(Queue, false);
 	Platform_UnlockMutex(&Client->QueueLock);
 
-	if (OldQueue) ReleaseQueue(ToQueue(OldQueue), false);
+	ReleaseQueue(OldQueue ? ToQueue(OldQueue) : Queue, false);
 }
 
 static usize
@@ -692,12 +689,9 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 			if (!Unpacked.RefCount) {
 				Assert(Unpacked.Destroyed);
 				if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);
-				if (Id == MIN_CLIENT_OBJECT_ID) {
-					Heap_FreeA(Client->Display);
+				if (Id == MIN_CLIENT_OBJECT_ID)
 					ReleaseQueue(Client->DefaultQueue, false);
-				} else {
-					Heap_FreeA(Object);
-				}
+				else Heap_FreeA(Object);
 			}
 			return;
 		}
