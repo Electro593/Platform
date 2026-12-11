@@ -550,11 +550,12 @@
 // External Interface
 
 #define WL_INTERFACES_START SECTION_START(wlifaces)
-#define WL_INTERFACES_STOP	SECTION_END(wlifaces)
+#define WL_INTERFACES_END	SECTION_END(wlifaces)
 
 #define WL_THIS
-#define WL_OBJECT(Def, Btn, Req, Evt, C) Def()
-#define WL_QUEUE(Def, Btn, Req, Evt, C)	 Def(WlQueue, wl_queue)
+#define WL_OBJECT(Def, Btn, Req, Evt, C)	Def()
+#define WL_QUEUE(Def, Btn, Req, Evt, C)		Def(WlQueue, wl_queue)
+#define WL_INTERFACE(Def, Btn, Req, Evt, C) Def(WlInterface, wl_interface)
 
 #define WL_NAME	  _WL_NAME
 #define WL_TYPE	  _WL_TYPE

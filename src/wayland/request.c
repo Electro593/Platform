@@ -11,6 +11,7 @@
 
 #include "client.h"
 #include "object.h"
+#include "timeout.h"
 
 #include <platform/linux/linux.h>
 #include <platform/platform.h>

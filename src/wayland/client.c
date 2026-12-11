@@ -23,6 +23,7 @@
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
+#include <wayland/macro.h>
 
 static bool
 IsSocketConnected(sys_fd Socket)
@@ -574,13 +575,26 @@ DestroyClient(client *Client)
 void
 RegisterInterface(client *Client, const wl_interface *Interface)
 {
-	// TODO
+	usize Index =
+		AtomicFetchAdd(&Client->RegisteredInterfaceCount, 1, ATOMIC_FENCE_NONE);
+	Client->RegisteredInterfaces[Index] = Interface;
 }
 
 const wl_interface *
 FindInterface(client *Client, string Name)
 {
-	// TODO
+	const wl_interface *Interface = WL_INTERFACES_START;
+	while (Interface < WL_INTERFACES_END) {
+		if (!String_Cmp(Interface->Name, Name)) return Interface;
+		Interface++;
+	}
+
+	usize InterfaceCount =
+		AtomicFetch(&Client->RegisteredInterfaceCount, ATOMIC_FENCE_NONE);
+	for (usize I = 0; I < InterfaceCount; I++)
+		if (!String_Cmp(Client->RegisteredInterfaces[I]->Name, Name))
+			return Client->RegisteredInterfaces[I];
+
 	return nullptr;
 }
 

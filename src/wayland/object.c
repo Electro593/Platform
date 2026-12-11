@@ -184,7 +184,7 @@ GetUnpackedObject(const client *Client, unpacked_ref Unpacked)
 static usize
 GetInterfaceOffset(client *Client, const wl_interface *Interface)
 {
-	if (WL_INTERFACES_START <= Interface && Interface < WL_INTERFACES_STOP)
+	if (WL_INTERFACES_START <= Interface && Interface < WL_INTERFACES_END)
 		return ((usize) Interface - (usize) WL_INTERFACES_START) >> 4 | 1;
 
 	usize InterfaceCount =

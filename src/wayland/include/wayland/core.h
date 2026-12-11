@@ -85,6 +85,13 @@ typedef enum wl_display_error : u32 {
 
 #define WL_REGISTRY(Def, Btn, Req, Evt, C)               \
 	Def(WlRegistry, wl_registry, WL_DISPLAY)             \
+	Btn(O(C, Register), O(WL_INTERFACE), {               \
+		if (!This) return;                               \
+		RegisterInterface(                               \
+			ObjectClient(ToObject((wl_object *) This)),  \
+			WlInterface                                  \
+		);                                               \
+	})                                                   \
 	Req(O(C, Bind), U(Name), N(WL_OBJECT))               \
 	Evt(O(C, Global), U(Name), S(Interface), U(Version)) \
 	Evt(O(C, GlobalRemove), U(Name))

@@ -23,13 +23,15 @@
 
 typedef struct client {
 	usize DataSize;
+
+	// TODO: Could allow passing an allocator into CreateDisplay
 	heap *Heap;
 	usize BufferSize;
 
 	atomic sys_fd Socket;
 
-	atomic usize				RegisteredInterfaceCount;
-	const wl_interface * const *RegisteredInterfaces;
+	atomic usize		 RegisteredInterfaceCount;
+	const wl_interface **RegisteredInterfaces;
 
 	atomic usize QueueCount;
 
