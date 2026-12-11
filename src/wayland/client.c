@@ -147,75 +147,68 @@ WriteToSocket(
 	sys_fd Socket,
 	void  *Words,
 	void  *Files,
-	u16	  *WordsSize,
-	u16	  *FilesSize
+	usize *WordsSize,
+	usize *FilesSize
 )
 {
-	if (Socket < 0) return -SYS_EBADF;
+	if (Socket < 0) return -SYS_ECONNRESET;
 
 	Assert(WordsSize);
 	Assert(*WordsSize);
 	Assert(FilesSize);
 	Assert(Words);
 	Assert(Files);
+	Assert((usize) Files % sizeof(wl_file) == 0);
+	Assert(*FilesSize % sizeof(wl_file) == 0);
 
 	sys_iovec IoVec = {Words, *WordsSize};
 
-	u16 FileCount = *FilesSize / sizeof(sys_fd);
+	usize FileCount = *FilesSize / sizeof(sys_fd);
 	if (FileCount > SYS_SCM_MAX_FD) {
 		FileCount	 = SYS_SCM_MAX_FD;
 		IoVec.Length = 1;
 	}
 
-	u16				CmsgFilesSize = FileCount * sizeof(sys_fd);
-	sys_cmsg_rights Rights		  = {
+	usize	 CmsgFilesSize = FileCount * sizeof(sys_fd);
+	sys_cmsg Cmsg		   = {
 		.Header = {
 			sizeof(sys_cmsghdr) + CmsgFilesSize,
 			SYS_SOL_SOCKET,
 			SYS_SCM_RIGHTS
 		}
 	};
-	Mem_Cpy(Rights.Data, Files, CmsgFilesSize);
+	Mem_Cpy(Cmsg.Header.Data, Files, CmsgFilesSize);
 
 	sys_msghdr Message = {
 		.IOVectors	   = &IoVec,
 		.IOVectorCount = 1,
-		.Control	   = &Rights,
+		.Control	   = &Cmsg,
 		.ControlSize =
-			*FilesSize ? ALIGN_UP(Rights.Header.Length, sizeof(Rights.Data[0]))
-					   : 0
+			*FilesSize
+				? ALIGN_UP(Cmsg.Header.Length, sizeof(Cmsg.Header.Data[0]))
+				: 0
 	};
-	usize BytesWritten = 0;
 
 	while (true) {
 		ssize Result =
 			Sys_SendMsg(Socket, &Message, SYS_MSG_DONTWAIT | SYS_MSG_NOSIGNAL);
 
-		switch (Result) {
-			case -SYS_EINTR : break;
-			case -SYS_EAGAIN: return -SYS_EAGAIN;
+		if (Result == -SYS_EINTR) continue;
+		if (Result == -SYS_EAGAIN) return -SYS_EAGAIN;
+		if (Result == -SYS_EBADF
+			|| Result == -SYS_EPIPE
+			|| Result == -SYS_ECONNRESET)
+			return -SYS_ECONNRESET;
 
-			default:
-				if (Result <= 0) return -SYS_ECONNRESET;
+		Assert(Result >= 0);
+		if (Result <= 0) return -SYS_ECONNRESET;
 
-				if (Message.ControlSize) {
-					Message.ControlSize = 0;
-					for (usize I = 0; I < FileCount; I++)
-						Sys_Close(((wl_file *) Files)[I]);
-					*FilesSize = CmsgFilesSize;
-				}
+		for (usize I = 0; I < FileCount; I++) Sys_Close(((wl_file *) Files)[I]);
 
-				BytesWritten += Result;
-				if (Result == Message.IOVectors[0].Length) {
-					*WordsSize = BytesWritten;
-					return 0;
-				}
-
-				Assert(Result < Message.IOVectors[0].Length);
-				Message.IOVectors[0].Length -= Result;
-				Message.IOVectors[0].Base =
-					(u08 *) Message.IOVectors[0].Base + Result;
-		}
+		Assert(Result <= Message.IOVectors[0].Length);
+		*WordsSize = Result;
+		*FilesSize = CmsgFilesSize;
+		return 0;
 	}
 }
 
@@ -233,7 +226,7 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 	s32 Result = Sys_FTruncate(Fd, BufferSize);
 	if (Result < 0) goto cleanup;
 
-	Buffer1 = Sys_MemMap(
+	Buffer1 = Sys_MMap(
 		Data,
 		BufferSize,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -243,7 +236,7 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 	);
 	if ((usize) Buffer1 >= (usize) -SYS_MAX_ERRNO) goto cleanup;
 
-	Buffer2 = Sys_MemMap(
+	Buffer2 = Sys_MMap(
 		(u08 *) Data + BufferSize,
 		BufferSize,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -257,10 +250,10 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 	return Buffer1;
 
 cleanup:
-	if ((usize) Buffer2 < (usize) -SYS_MAX_ERRNO)
-		Sys_MemUnmap(Buffer2, BufferSize);
-	if ((usize) Buffer1 < (usize) -SYS_MAX_ERRNO)
-		Sys_MemUnmap(Buffer1, BufferSize);
+	if (!Buffer2 || (usize) Buffer2 < (usize) -SYS_MAX_ERRNO)
+		Sys_MUnmap(Buffer2, BufferSize);
+	if (!Buffer1 || (usize) Buffer1 < (usize) -SYS_MAX_ERRNO)
+		Sys_MUnmap(Buffer1, BufferSize);
 	Sys_Close(Fd);
 	return nullptr;
 }
@@ -348,38 +341,49 @@ CreateClient(void)
 	}
 
 	// TODO: Auto-sizing heap
-	heap   *Heap	   = Heap_Init(Data, HeapSize);
-	client *Client	   = Heap_AllocateA(Heap, sizeof(client));
-	Client->DataSize   = DataSize;
-	Client->Heap	   = Heap;
-	Client->BufferSize = PageSize;
+	heap *Heap = Heap_Init(Data, HeapSize);
 
-	AtomicStore(&Client->Socket, Socket, ATOMIC_FENCE_NONE);
-	AtomicStore(&Client->QueueCount, 0, ATOMIC_FENCE_NONE);
+	client *Client = Heap_AllocateA(Heap, sizeof(client));
+	*Client		   = (client){
+		.DataSize	= DataSize,
+		.Heap		= Heap,
+		.BufferSize = PageSize,
+		.Socket		= Socket,
+		.InWords	= CreateRingBuffer(
+			(u08 *) Data + HeapSize + 0 * PageSize,
+			PageSize,
+			1
+		),
+		.InFiles = CreateRingBuffer(
+			(u08 *) Data + HeapSize + 2 * PageSize,
+			PageSize,
+			1
+		),
+		.OutWords = CreateRingBuffer(
+			(u08 *) Data + HeapSize + 4 * PageSize,
+			PageSize,
+			1
+		),
+		.OutFiles = CreateRingBuffer(
+			(u08 *) Data + HeapSize + 6 * PageSize,
+			PageSize,
+			1
+		),
+	};
+
+	if (!Client->InWords
+		|| !Client->InFiles
+		|| !Client->OutWords
+		|| !Client->OutFiles)
+	{
+		Sys_MUnmap(Data, DataSize);
+		Sys_Close(Socket);
+		return nullptr;
+	}
 
 	Platform_CreateMutex(&Client->IdLock);
-	for (usize I = 0; I < ARRAY_COUNT(Client->ObjectRefChunks); I++)
-		AtomicStore(&Client->ObjectRefChunks[I], nullptr, ATOMIC_FENCE_NONE);
-	InitObjects(Client);
-
-	AtomicStore(&Client->InRef, 0, ATOMIC_FENCE_NONE);
-	Client->InWordsBase = 0;
-	Client->InFilesBase = 0;
-	Client->InWordsSize = 0;
-	Client->InFilesSize = 0;
-	Client->InWords = CreateRingBuffer((u08 *) Data + HeapSize, PageSize, 1);
-	Client->InFiles =
-		CreateRingBuffer((u08 *) Data + HeapSize + 2 * PageSize, PageSize, 1);
-
 	Platform_CreateMutex(&Client->OutLock);
-	Client->OutWordsBase = 0;
-	Client->OutFilesBase = 0;
-	Client->OutWordsSize = 0;
-	Client->OutFilesSize = 0;
-	Client->OutWords =
-		CreateRingBuffer((u08 *) Data + HeapSize * 4 + PageSize, PageSize, 1);
-	Client->OutFiles =
-		CreateRingBuffer((u08 *) Data + HeapSize * 6 + PageSize, PageSize, 1);
+	InitObjects(Client);
 
 	AtomicFence(ATOMIC_FENCE_STORE);
 	return Client;
@@ -389,6 +393,14 @@ void
 DestroyClient(client *Client)
 {
 	Disconnect(Client);
+
+	Assert(Client->InFilesBase % sizeof(wl_uint) == 0);
+	Assert(Client->InFilesSize % sizeof(wl_uint) == 0);
+	for (usize I = 0; I < Client->InFilesSize / sizeof(sys_fd); I++)
+		Sys_Close(((wl_file *) (Client->InFiles + Client->InFilesBase))[I]);
+
+	Assert(Client->OutFilesBase % sizeof(wl_uint) == 0);
+	Assert(Client->OutFilesSize % sizeof(wl_uint) == 0);
 	for (usize I = 0; I < Client->OutFilesSize / sizeof(sys_fd); I++)
 		Sys_Close(((wl_file *) (Client->OutFiles + Client->OutFilesBase))[I]);
 
@@ -422,30 +434,38 @@ s32
 FlushInternal(client *Client, s32 Timeout)
 {
 	Assert(Client);
+
 	while (true) {
-		u16 WordsSize = Client->BufferSize - Client->OutWordsSize;
-		u16 FilesSize = Client->BufferSize - Client->OutFilesSize;
-		s32 Result	  = WriteToSocket(
+		if (!Client->OutWordsSize) return 0;
+
+		usize WordsSize = Client->OutWordsSize;
+		usize FilesSize = Client->OutFilesSize;
+		s32	  Result	= WriteToSocket(
 			AtomicFetch(&Client->Socket),
 			Client->OutWords + Client->OutWordsBase,
 			Client->OutFiles + Client->OutFilesBase,
 			&WordsSize,
 			&FilesSize
 		);
-		Client->OutWordsSize -= WordsSize;
-		Client->OutFilesSize -= FilesSize;
-		Client->OutWordsBase += WordsSize;
-		Client->OutFilesBase += FilesSize;
-		Client->OutWordsBase &= Client->BufferSize - 1;
-		Client->OutFilesBase &= Client->BufferSize - 1;
-		if (Result == 0) return 0;
+
+		if (!Result) {
+			Client->OutWordsSize -= WordsSize;
+			Client->OutFilesSize -= FilesSize;
+			Client->OutWordsBase += WordsSize;
+			Client->OutFilesBase += FilesSize;
+			Client->OutWordsBase &= Client->BufferSize - 1;
+			Client->OutFilesBase &= Client->BufferSize - 1;
+		}
 
 		if (Result == -SYS_EAGAIN)
-			Result = PollSocketForWrite(AtomicFetch(&Client->Socket), Timeout);
+			Result = PollSocketForWrite(
+				AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE),
+				Timeout
+			);
 
 		if (Result == -SYS_ETIMEDOUT) return -SYS_ETIMEDOUT;
 
-		if (Result != 0) {
+		if (Result) {
 			if (Disconnect(Client))
 				ClientError(
 					Client,

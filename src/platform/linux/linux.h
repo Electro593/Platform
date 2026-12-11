@@ -217,14 +217,13 @@ typedef struct sys_cmsghdr {
 	usize		  Length;
 	sys_sol		  Level;
 	sys_cmsg_type Type;
+	usize		  Data[];
 } sys_cmsghdr;
 
-typedef struct sys_cmsg_rights {
+typedef union sys_cmsg {
 	sys_cmsghdr Header;
-	usize		Data
-		[ALIGN_UP(SYS_SCM_MAX_FD * sizeof(sys_fd), sizeof(usize))
-		 / sizeof(usize)];
-} sys_cmsg_rights;
+	usize		Backing[256];
+} sys_cmsg;
 
 typedef enum sys_clock {
 	SYS_CLOCK_REALTIME	= 0,
@@ -449,9 +448,9 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(5,   FileStat,     s32,     u32 FileDescriptor, sys_stat *Stat) \
 	SYSCALL(7,   Poll,         s32,     sys_pollfd *FileDescriptors, s32 FileDescriptorCount, s32 Timeout) \
 	SYSCALL(8,   Seek,         ssize,   u32 FileDescriptor, ssize Offset, s32 Whence) \
-	SYSCALL(9,   MemMap,       vptr,    vptr Address, usize Length, sys_prot Protection, sys_map Flags, s32 FileDescriptor, s64 Offset) \
+	SYSCALL(9,   MMap,         void*,   void *Address, usize Length, sys_prot Protection, sys_map Flags, s32 FileDescriptor, s64 Offset) \
 	SYSCALL(10,  MemProtect,   s32,     vptr Address, usize Length, s32 Protection) \
-	SYSCALL(11,  MemUnmap,     s32,     vptr Address, usize Length) \
+	SYSCALL(11,  MUnmap,       s32,     void *Address, usize Length) \
 	SYSCALL(16,  IoCtl,        s32,     s32 FileDescriptor, usize Op, vptr Data) \
 	SYSCALL(35,  NanoSleep,    s32,     sys_timespec *Duration, sys_timespec *Rem) \
 	SYSCALL(41,  Socket,       s32,     s32 Domain, s32 Type, s32 Protocol) \

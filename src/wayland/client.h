@@ -34,20 +34,19 @@ typedef struct client {
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
-	// TODO: Make this a proper condition variable
 	atomic u32 InRef;
-	u16		   InWordsBase;
-	u16		   InFilesBase;
-	u16		   InWordsSize;
-	u16		   InFilesSize;
+	usize	   InWordsBase;
+	usize	   InFilesBase;
+	usize	   InWordsSize;
+	usize	   InFilesSize;
 	u08		  *InWords;
 	u08		  *InFiles;
 
 	mutex_handle OutLock;
-	u16			 OutWordsBase;
-	u16			 OutFilesBase;
-	u16			 OutWordsSize;
-	u16			 OutFilesSize;
+	usize		 OutWordsBase;
+	usize		 OutFilesBase;
+	usize		 OutWordsSize;
+	usize		 OutFilesSize;
 	u08			*OutWords;
 	u08			*OutFiles;
 } client;

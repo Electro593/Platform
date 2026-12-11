@@ -191,7 +191,7 @@ Wayland_Keyboard_Keymap(
 	Entry->KeymapFormat = Format;
 	Entry->KeymapSize	= Size;
 	Entry->KeymapData =
-		Sys_MemMap(NULL, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
+		Sys_MMap(NULL, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
 	Assert(Entry->KeymapData && (usize) Entry->KeymapData <= (usize) -4096);
 	Sys_Close(Fd);
 
@@ -439,7 +439,7 @@ Wayland_ZwpLinuxDmabufFeedbackV1_Done(
 		);
 	}
 
-	Sys_MemUnmap(_G.Wayland.DrmFormats, _G.Wayland.DrmFormatsSize);
+	Sys_MUnmap(_G.Wayland.DrmFormats, _G.Wayland.DrmFormatsSize);
 	_G.Wayland.DrmFormats	  = NULL;
 	_G.Wayland.DrmFormatsSize = 0;
 }
@@ -454,7 +454,7 @@ Wayland_ZwpLinuxDmabufFeedbackV1_FormatTable(
 	Wayland_DebugLog(This, "Sent format table (fd %d, %d bytes)\n", Fd, Size);
 
 	vptr FormatData =
-		Sys_MemMap(NULL, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
+		Sys_MMap(NULL, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
 	Assert(FormatData && (usize) FormatData <= (usize) -4096);
 	Sys_Close(Fd);
 
@@ -625,7 +625,7 @@ Wayland_ModifySeatEntryCapabilities(
 		Wayland_LinkEventQueue((vptr) Entry->Keyboard, &_G.Wayland.EventQueue);
 	} else if (!HasKeyboard && Entry->Keyboard) {
 		if (Entry->KeymapData) {
-			Sys_MemUnmap(Entry->KeymapData, Entry->KeymapSize);
+			Sys_MUnmap(Entry->KeymapData, Entry->KeymapSize);
 			Entry->KeymapFormat = 0;
 			Entry->KeymapData	= NULL;
 			Entry->KeymapSize	= 0;

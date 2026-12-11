@@ -7,6 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#pragma once
+
 #include "object.h"
 
 #include <platform/linux/linux.h>

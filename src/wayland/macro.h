@@ -302,8 +302,8 @@
 		_WL_METHOD_ARGS(__VA_ARGS__) \
 	))
 
-#define _WL_N_CONSTRUCTOR(WliInterface)                  \
-	MAC_IF_EMPTY (WliInterface) (nullptr, &WliInterface)
+#define _WL_N_CONSTRUCTOR(WliInterface)                 \
+	MAC_IF_EMPTY (WliInterface) (nullptr, WliInterface)
 
 #define _WL_ARG_CONSTRUCTOR_I(...)
 #define _WL_ARG_CONSTRUCTOR_U(...)
@@ -561,10 +561,10 @@
 
 #define WL_BUILTINS(Btn, C)
 
-#define WL_DECLARE_HEADER(Spec)                             \
-	_WL_DEPRECATED_ATTRIBUTE(Spec)                          \
-	typedef struct _WL_TYPE(Spec) _WL_TYPE(Spec);           \
-	exported extern const wl_interface _WL_INTERFACE(Spec);
+#define WL_DECLARE_HEADER(Spec)                                \
+	_WL_DEPRECATED_ATTRIBUTE(Spec)                             \
+	typedef struct _WL_TYPE(Spec) _WL_TYPE(Spec);              \
+	exported extern const wl_interface _WL_INTERFACE(Spec)[1];
 
 #define WL_DEFINE_HEADER(Spec)                                            \
 	PUSH_WARNINGS()                                                       \
@@ -592,40 +592,40 @@
 	};                                                                    \
 	POP_WARNINGS()
 
-#define WL_DEFINE_SOURCE(Spec)                                      \
-	PUSH_WARNINGS()                                                 \
-	CLEAR_DEPRECATION_WARNING()                                     \
-	enum : u16 {                                                    \
-		_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST_OPCODE)        \
-			_WL_REQUEST_COUNT(Spec),                                \
-	};                                                              \
-	enum : u16 {                                                    \
-		_WL_FOREACH_EVENT(Spec, _WL_DEFINE_EVENT_OPCODE)            \
-			_WL_EVENT_COUNT(Spec),                                  \
-	};                                                              \
-	_WL_FOREACH_BUILTIN(Spec, _WL_DEFINE_BUILTIN);                  \
-	_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST);                  \
-	const wl_interface _WL_INTERFACE(Spec) = {                      \
-		CStringL(MAC_STR(_WL_TYPE(Spec))),                          \
-		_WL_MAX_VERSION(Spec),                                      \
-		_WL_BUILTIN_COUNT(Spec),                                    \
-		_WL_REQUEST_COUNT(Spec),                                    \
-		_WL_EVENT_COUNT(Spec),                                      \
-		MAC_IF (_WL_NO_REQUESTS(Spec))(                             \
-			nullptr,                                                \
-			((const wl_interface_method[]){                         \
-				_WL_FOREACH_REQUEST(Spec, _WL_METHOD_LITERAL)       \
-			})                                                      \
-		),                                                          \
-		MAC_IF (_WL_NO_EVENTS(Spec))(                               \
-			nullptr,                                                \
-			(const wl_interface_method[]){                          \
-				_WL_FOREACH_EVENT(Spec, _WL_METHOD_LITERAL)         \
-			}                                                       \
-		),                                                          \
-		(void (* const[])(void)){                                   \
-			_WL_FOREACH_BUILTIN(Spec, _WL_BUILTIN_VTABLE_ENTRY)     \
-				_WL_FOREACH_REQUEST(Spec, _WL_REQUEST_VTABLE_ENTRY) \
-		}                                                           \
-	};                                                              \
+#define WL_DEFINE_SOURCE(Spec)                                       \
+	PUSH_WARNINGS()                                                  \
+	CLEAR_DEPRECATION_WARNING()                                      \
+	enum : u16 {                                                     \
+		_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST_OPCODE)         \
+			_WL_REQUEST_COUNT(Spec),                                 \
+	};                                                               \
+	enum : u16 {                                                     \
+		_WL_FOREACH_EVENT(Spec, _WL_DEFINE_EVENT_OPCODE)             \
+			_WL_EVENT_COUNT(Spec),                                   \
+	};                                                               \
+	_WL_FOREACH_BUILTIN(Spec, _WL_DEFINE_BUILTIN);                   \
+	_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST);                   \
+	const wl_interface _WL_INTERFACE(Spec)[1] = {                    \
+		{CStringL(MAC_STR(_WL_TYPE(Spec))),                          \
+		 _WL_MAX_VERSION(Spec),                                      \
+		 _WL_BUILTIN_COUNT(Spec),                                    \
+		 _WL_REQUEST_COUNT(Spec),                                    \
+		 _WL_EVENT_COUNT(Spec),                                      \
+		 MAC_IF (_WL_NO_REQUESTS(Spec))(                             \
+			 nullptr,                                                \
+			 ((const wl_interface_method[]){                         \
+				 _WL_FOREACH_REQUEST(Spec, _WL_METHOD_LITERAL)       \
+			 })                                                      \
+		 ),                                                          \
+		 MAC_IF (_WL_NO_EVENTS(Spec))(                               \
+			 nullptr,                                                \
+			 (const wl_interface_method[]){                          \
+				 _WL_FOREACH_EVENT(Spec, _WL_METHOD_LITERAL)         \
+			 }                                                       \
+		 ),                                                          \
+		 (void (* const[])(void)){                                   \
+			 _WL_FOREACH_BUILTIN(Spec, _WL_BUILTIN_VTABLE_ENTRY)     \
+				 _WL_FOREACH_REQUEST(Spec, _WL_REQUEST_VTABLE_ENTRY) \
+		 }}                                                          \
+	};                                                               \
 	POP_WARNINGS()

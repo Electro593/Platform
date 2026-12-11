@@ -446,12 +446,11 @@ InitObjects(client *Client)
 
 	queue *Queue = CreateQueue(Client);
 
-	// TODO: Is there really no way to avoid this address-of-interface?
 	CreateObject(
 		Client,
 		MIN_CLIENT_OBJECT_ID,
 		0,
-		&WlDisplayInterface,
+		WlDisplayInterface,
 		&Queue->Wl
 	);
 }

@@ -348,7 +348,7 @@ typedef struct fstring_format_list {
 /// @param[in] STR The string to iterate over
 #define STRING_FOREACH(INDEX, CODEPOINT, CURSOR, STR) \
 	for (usize INDEX = 0; INDEX == 0;) \
-		for (string CURSOR = (STR); INDEX == 0; INDEX++) \
+		for (string CURSOR = (STR); CURSOR.Text && INDEX == 0; INDEX++) \
 			for (c32 CODEPOINT = 0; \
 				CURSOR.Length ? (CODEPOINT = String_PeekCodepoint(&CURSOR)), TRUE : FALSE; \
 				String_NextCodepoint(&CURSOR), INDEX++)

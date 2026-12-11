@@ -69,25 +69,40 @@ WriteWords(request *Request, usize DataSize, void *Data)
 	client *Client = Request->Client;
 	if (!DataSize || !IsConnected(Client)) return;
 
-	usize Size = ALIGN_UP(DataSize, sizeof(wl_uint));
+	usize Size		  = ALIGN_UP(DataSize, sizeof(wl_uint));
+	usize BytesCopied = 0;
 
-	if (Client->BufferSize - Client->OutWordsSize < Size)
-		FlushInternal(Client, FLUSH_TIMEOUT);
+	while (Size) {
+		if (Client->OutWordsSize == Client->BufferSize
+			&& FlushInternal(Client, FLUSH_TIMEOUT) == -SYS_ECONNRESET)
+			return;
 
-	if (Client->BufferSize - Client->OutWordsSize < Size) {
-		RequestArgError(
-			Request,
-			WL_CLIENT_ERROR_BUFFER_OVERFLOW,
-			"could not make room in the output buffer for %zu bytes",
-			DataSize
-		);
-		return;
+		usize Capacity = Client->BufferSize - Client->OutWordsSize;
+		if (!Capacity) {
+			RequestArgError(
+				Request,
+				WL_CLIENT_ERROR_BUFFER_OVERFLOW,
+				"could not make room in the output buffer for %zu bytes",
+				Size
+			);
+			return;
+		}
+
+		usize BytesToWrite = Size;
+		if (BytesToWrite > Capacity) BytesToWrite = Capacity;
+		usize BytesToCopy = BytesToWrite;
+		if (BytesToCopy > DataSize) BytesToCopy = DataSize;
+
+		u08 *Words =
+			Client->OutWords + Client->OutWordsBase + Client->OutWordsSize;
+		Mem_Cpy(Words, (u08 *) Data + BytesCopied, BytesToCopy);
+		Mem_Set(Words + BytesToCopy, 0, BytesToWrite - BytesToCopy);
+
+		DataSize			 -= BytesToCopy;
+		Size				 -= BytesToWrite;
+		BytesCopied			 += BytesToCopy;
+		Client->OutWordsSize += BytesToWrite;
 	}
-
-	u08 *Words = Client->OutWords + Client->OutWordsBase + Client->OutWordsSize;
-	Mem_Cpy(Words, Data, DataSize);
-	Mem_Set(Words + DataSize, 0, Size - DataSize);
-	Client->OutWordsSize += Size;
 }
 
 static void
@@ -116,8 +131,12 @@ WriteFile(request *Request, wl_file File)
 		return;
 	}
 
-	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file))
-		FlushInternal(Client, FLUSH_TIMEOUT);
+	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)
+		&& FlushInternal(Client, FLUSH_TIMEOUT) == -SYS_ECONNRESET)
+	{
+		Sys_Close(Result);
+		return;
+	}
 
 	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)) {
 		RequestArgError(
@@ -131,11 +150,13 @@ WriteFile(request *Request, wl_file File)
 	}
 
 	u08 *Files = Client->OutFiles + Client->OutFilesBase + Client->OutFilesSize;
+	Assert((usize) Files % sizeof(wl_file) == 0);
+
 	*(wl_file *) Files	  = Result;
 	Client->OutFilesSize += sizeof(wl_file);
 }
 
-static u16
+static usize
 WriteFilesAndValidateV(request *Request, va_list Args)
 {
 	Assert(Request);
@@ -143,20 +164,25 @@ WriteFilesAndValidateV(request *Request, va_list Args)
 
 	bool TooLarge = false;
 
-	if (Request->Method->Since > Request->Object->Wl.Version)
+	u32 Since = Request->Method->Since;
+	if (!Since) Since = 1;
+	if (Since > Request->Object->Wl.Version)
 		RequestError(
 			Request,
 			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
 			"request does not exist until v%u",
-			Request->Method->Since
+			Since
 		);
 
-	if (Request->Method->Until < Request->Object->Wl.Version)
+	u32 Until = Request->Method->Until;
+	if (!Until) Until = Request->Object->Wl.Interface->MaxVersion;
+	if (!Until) Until = Request->Object->Wl.Version;
+	if (Until < Request->Object->Wl.Version)
 		RequestError(
 			Request,
 			WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
 			"request does not exist after v%u",
-			Request->Method->Until
+			Until
 		);
 
 	string Format = Request->Method->Format;
@@ -241,7 +267,7 @@ WriteFilesAndValidateV(request *Request, va_list Args)
 						Array.Size
 					);
 
-				u32 ArrayWords =
+				usize ArrayWords =
 					ALIGN_UP(Array.Size, sizeof(wl_uint)) / sizeof(wl_uint);
 				TooLarge |= Array.Size >= MAX_REQUEST_SIZE;
 				TooLarge |= ArrayWords + WC > MAX_REQUEST_WORDS;
@@ -262,11 +288,12 @@ WriteFilesAndValidateV(request *Request, va_list Args)
 					} else {
 						usize NameLength = Interface->Name.Length;
 						if (Interface->Name.Text) NameLength++;
+						WC++;
 
 						usize NameWords	 = ALIGN_UP(NameLength, sizeof(wl_uint))
 										 / sizeof(wl_uint);
 						TooLarge		|= NameLength >= MAX_REQUEST_SIZE;
-						TooLarge		|= NameLength + WC > MAX_REQUEST_WORDS;
+						TooLarge		|= NameWords + WC > MAX_REQUEST_WORDS;
 						WC				+= NameWords;
 					}
 					Request->ArgIndex++;
@@ -364,7 +391,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 	va_list ArgsCopy;
 	VA_Copy(ArgsCopy, Args);
-	u16 WordCount = WriteFilesAndValidateV(&Request, ArgsCopy);
+	usize WordCount = WriteFilesAndValidateV(&Request, ArgsCopy);
 	VA_End(ArgsCopy);
 
 	WriteWord(&Request, Object->Wl.Id);
@@ -383,7 +410,6 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 			case 'f': VA_Next(Args, wl_file); break;
 
 			case 's':
-				if (Nullable) I++;
 				string String = VA_Next(Args, string);
 
 				if (!String.Text) {
@@ -428,7 +454,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 			case 'a':
 				wl_array Array = VA_Next(Args, wl_array);
-				WriteWord(&Request, 0);
+				WriteWord(&Request, Array.Size);
 				WriteWords(&Request, Array.Size, Array.Data);
 				break;
 

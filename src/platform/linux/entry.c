@@ -106,7 +106,7 @@ Platform_SwapBuffers(void)
 internal vptr
 Platform_AllocateMemory(u64 Size)
 {
-	vptr Address = Sys_MemMap(
+	vptr Address = Sys_MMap(
 		NULL,
 		Size,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -120,7 +120,7 @@ Platform_AllocateMemory(u64 Size)
 
 internal void
 Platform_FreeMemory(vptr Base, u64 Size)
-{ VALIDATE(Sys_MemUnmap(Base, Size), "Failed to unmap memory"); }
+{ VALIDATE(Sys_MUnmap(Base, Size), "Failed to unmap memory"); }
 
 internal u64
 Platform_GetFileLength(file_handle FileHandle)
