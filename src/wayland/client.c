@@ -483,6 +483,7 @@ CreateClient(void)
 			.BufferSize			  = PageSize,
 			.Socket				  = Socket,
 			.RegisteredInterfaces = (void *) ((u08 *) Data + HeapSize),
+			.QueueCount			  = 1,
 			.InWords			  = CreateRingBuffer(
 				(u08 *) Data + HeapSize + 1 * PageSize,
 				PageSize,
@@ -520,6 +521,7 @@ CreateClient(void)
 
 	Client->DefaultQueue = CreateQueue(Client);
 	if (!Client->DefaultQueue) goto cleanup;
+	AcquireQueue(Client->DefaultQueue);
 
 	Client->Display = CreateDisplayObject(Client);
 	if (!Client->Display) goto cleanup;
@@ -537,6 +539,34 @@ void
 DestroyClient(client *Client)
 {
 	Disconnect(Client);
+
+	Platform_LockMutex(&Client->RegistrationLock);
+	Platform_LockMutex(&Client->QueueLock);
+	Platform_LockMutex(&Client->IdLock);
+	Platform_LockMutex(&Client->OutLock);
+
+	u32 InRef = AtomicFetch(&Client->InSerial);
+	while (true) {
+		if (InRef & 1) {
+			Sys_Futex(
+				&Client->InSerial,
+				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
+				InRef,
+				nullptr,
+				nullptr,
+				0
+			);
+			continue;
+		}
+
+		bool Success = AtomicCompareExchange(
+			&Client->InSerial,
+			&InRef,
+			InRef | 1,
+			ATOMIC_FENCE_FETCH
+		);
+		if (Success) break;
+	}
 
 	Assert(Client->InFilesBase % sizeof(sys_fd) == 0);
 	Assert(Client->InFilesSize % sizeof(sys_fd) == 0);
@@ -562,27 +592,27 @@ DestroyClient(client *Client)
 		Client->PartialEvent = nullptr;
 	}
 
-	ReleaseQueue(Client->DefaultQueue, true);
-
-	// TODO: Can I make this re-callable?
-	usize QueueCount = AtomicFetch(&Client->QueueCount, ATOMIC_FENCE_FETCH);
-	if (QueueCount) {
+	usize QueueCount = AtomicSubFetch(&Client->QueueCount, 1);
+	if (QueueCount > 1)
 		ClientError(
 			Client,
 			WL_CLIENT_ERROR_NOT_ALL_QUEUES_DESTROYED,
-			"cannot destroy the display until all %u other queues are "
-			"destroyed",
-			QueueCount
+			"there are still %zu created queues which have not been destroyed",
+			QueueCount - 1
 		);
-		return;
-	}
+
+	ReleaseQueue(Client->DefaultQueue, true);
+}
+
+void
+FreeClient(client *Client)
+{
+	Sys_Close(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);
 
 	Platform_DestroyMutex(&Client->OutLock);
 	Platform_DestroyMutex(&Client->IdLock);
 	Platform_DestroyMutex(&Client->QueueLock);
 	Platform_DestroyMutex(&Client->RegistrationLock);
-
-	Sys_Close(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);
 
 	// TODO: Heap size helper
 	Platform_FreeMemory(Client->Heap, Client->DataSize);

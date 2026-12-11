@@ -77,7 +77,6 @@ CreateQueue(client *Client)
 			"failed to allocate %zu bytes for queue",
 			sizeof(QueueDefn)
 		);
-		AcquireQueue(Client->DefaultQueue);
 		return Client->DefaultQueue;
 	}
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
@@ -170,7 +169,7 @@ ReleaseQueue(queue *Queue, bool Destroy)
 				Assert(Destroyed);
 				Platform_DestroyMutex(&Queue->EventLock);
 				Heap_FreeA(Queue);
-				AtomicSubFetch(&Client->QueueCount, 1, ATOMIC_FENCE_STORE);
+				if (!AtomicSubFetch(&Client->QueueCount, 1)) FreeClient(Client);
 			}
 			return;
 		}
@@ -233,62 +232,56 @@ NextEvent(queue *Queue, timeout Timeout)
 			continue;
 		}
 
-		while (true) {
-			bool Success = AtomicCompareExchange(
-				&Client->InSerial,
-				&InRef,
-				InRef | 1,
-				ATOMIC_FENCE_FETCH
-			);
-			if (!Success) {
-				if (InRef & 1) break;
-				continue;
-			}
+		bool Success = AtomicCompareExchange(
+			&Client->InSerial,
+			&InRef,
+			InRef | 1,
+			ATOMIC_FENCE_FETCH
+		);
+		if (!Success) continue;
 
-			event *Event = PopEvent(Queue);
-			while (!Event && (Event = PollInternal(Client, Timeout))) {
-				event  *Queued = nullptr;
-				object *Object = GetObject(Client, Event->ObjectId);
-				if (Object) {
-					queue *Target = AcquireObjectQueue(Object);
-					Platform_LockMutex(&Target->EventLock);
-					if (!(AtomicFetch(&Target->Ref, ATOMIC_FENCE_NONE) & 1)) {
-						if (Target->Next) Target->Last->Next = Event;
-						else Target->Next = Event;
-						Target->Last = Event;
-						Queued		 = Event;
-					}
-					Platform_UnlockMutex(&Target->EventLock);
-					ReleaseQueue(Target, false);
+		Event = PopEvent(Queue);
+		while (!Event && (Event = PollInternal(Client, Timeout))) {
+			event  *Queued = nullptr;
+			object *Object = GetObject(Client, Event->ObjectId);
+			if (Object) {
+				queue *Target = AcquireObjectQueue(Object);
+				Platform_LockMutex(&Target->EventLock);
+				if (!(AtomicFetch(&Target->Ref, ATOMIC_FENCE_NONE) & 1)) {
+					if (Target->Next) Target->Last->Next = Event;
+					else Target->Next = Event;
+					Target->Last = Event;
+					Queued		 = Event;
 				}
-
-				if (Queued) {
-					Event = PopEvent(Queue);
-					if (!Event) WakeReaders(Client);
-				} else {
-					DestroyEvent(Client, Event, false, false);
-					Event = nullptr;
-				}
+				Platform_UnlockMutex(&Target->EventLock);
+				ReleaseQueue(Target, false);
 			}
 
-			AtomicAddFetch(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
-			s32 Result = Sys_Futex(
-				&Client->InSerial,
-				SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
-				S32_MAX,
-				nullptr,
-				nullptr,
-				0
-			);
-			Assert(Result >= 0);
-
-			if (Event) {
-				HandleEvent(Client, Event);
-				return true;
+			if (Queued) {
+				Event = PopEvent(Queue);
+				if (!Event) WakeReaders(Client);
+			} else {
+				DestroyEvent(Client, Event, false, false);
+				Event = nullptr;
 			}
-
-			if (!Timeout.Milli) return false;
-			break;
 		}
+
+		AtomicAddFetch(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
+		s32 Result = Sys_Futex(
+			&Client->InSerial,
+			SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
+			S32_MAX,
+			nullptr,
+			nullptr,
+			0
+		);
+		Assert(Result >= 0);
+
+		if (Event) {
+			HandleEvent(Client, Event);
+			return true;
+		}
+
+		if (!Timeout.Milli) return false;
 	}
 }

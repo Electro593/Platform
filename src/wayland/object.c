@@ -96,17 +96,17 @@ AcquireObjectQueue(const object *Object)
 	return Queue;
 }
 
-void
+static void
 ReleaseObjectQueue(object *Object)
 {
 	client *Client = ObjectClient(Object);
-	Platform_LockMutex(&Client->QueueLock);
 
+	Platform_LockMutex(&Client->QueueLock);
 	wl_queue *WlQueue =
 		AtomicExchange(&Object->Wl.Queue, nullptr, ATOMIC_FENCE_NONE);
-	if (WlQueue) ReleaseQueue(ToQueue(WlQueue), false);
-
 	Platform_UnlockMutex(&Client->QueueLock);
+
+	if (WlQueue) ReleaseQueue(ToQueue(WlQueue), false);
 }
 
 void
@@ -114,7 +114,7 @@ LinkQueue(object *Object, queue *Queue)
 {
 	client *Client = ObjectClient(Object);
 
-	if (Queue && ObjectClient(Object) != Client) {
+	if (Queue && Client != Queue->Client) {
 		ObjectError(
 			Object,
 			WL_CLIENT_ERROR_CROSSED_DISPLAYS,
@@ -456,14 +456,6 @@ InitializeObject(
 	return Object;
 }
 
-static void
-DestroyRawObject(object *Object)
-{
-	Assert(Object);
-	ReleaseObjectQueue(Object);
-	Heap_FreeA(Object);
-}
-
 static object *
 CreateObject(
 	client			   *Client,
@@ -666,8 +658,13 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 		unpacked_ref Unpacked = UnpackRef(Ref);
 		if (Destroy && (!Unpacked.RefCount || Unpacked.Destroyed)) return;
 		Assert(Unpacked.RefCount);
-		Unpacked.Destroyed |= Destroy;
-		Unpacked.RefCount--;
+
+		if (Destroy) {
+			if (Unpacked.Destroyed) return;
+			Unpacked.Destroyed = true;
+		} else {
+			Unpacked.RefCount--;
+		}
 
 		object *Object = GetUnpackedObject(Client, Unpacked);
 		if (!Unpacked.RefCount && !Unpacked.Released)
@@ -681,16 +678,19 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 		);
 
 		if (Success) {
+			if (Destroy) {
+				ReleaseObjectQueue(Object);
+				if (Id == MIN_CLIENT_OBJECT_ID) DestroyClient(Client);
+				Destroy = false;
+				continue;
+			}
+
 			if (!Unpacked.RefCount) {
 				Assert(Unpacked.Destroyed);
-
-				if (Id == MIN_CLIENT_OBJECT_ID) {
-					ReleaseObjectQueue(&Client->Display->Object);
-					DestroyClient(Client);
-				} else {
-					DestroyRawObject(Object);
-					if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);
-				}
+				if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);
+				Heap_FreeA(Object);
+				if (Id == MIN_CLIENT_OBJECT_ID)
+					ReleaseQueue(Client->DefaultQueue, false);
 			}
 			return;
 		}
@@ -705,12 +705,14 @@ DestroyObject(object *Object, bool FollowShim)
 
 	usize Id = Object->Wl.Id;
 	if (!Id) {
-		DestroyRawObject(Object);
+		ReleaseObjectQueue(Object);
+		Heap_FreeA(Object);
 		return;
 	}
 
 	if (Object->IsShim && !FollowShim) {
-		DestroyRawObject(Object);
+		ReleaseObjectQueue(Object);
+		Heap_FreeA(Object);
 		ReleaseObject(Client, Id, false);
 		return;
 	}

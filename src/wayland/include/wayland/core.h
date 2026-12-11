@@ -48,11 +48,7 @@
 		wl_display *Shim   = This->CreateShim(This);                           \
 		if (!Shim) return false;                                               \
 		wl_queue *WlQueue = Shim->CreateQueue(Shim);                           \
-		if (!WlQueue) {                                                        \
-			Shim->DestroyClient(Shim);                                         \
-			return false;                                                      \
-		}                                                                      \
-		queue *Queue = ToQueue(WlQueue);                                       \
+		queue	 *Queue	  = ToQueue(WlQueue);                                  \
 		Shim->LinkQueue(Shim, WlQueue);                                        \
                                                                                \
 		wl_callback *WlCallback = Shim->Requests->Sync(Shim);                  \

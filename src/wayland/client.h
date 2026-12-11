@@ -10,8 +10,8 @@
 #pragma once
 
 #include "event.h"
-#include "queue.h"
 #include "object.h"
+#include "queue.h"
 #include "timeout.h"
 
 #include <platform/linux/linux.h>
@@ -37,7 +37,7 @@ typedef struct client {
 
 	mutex_handle QueueLock;
 	atomic usize QueueCount;
-	queue *DefaultQueue;
+	queue		*DefaultQueue;
 
 	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;
@@ -84,6 +84,7 @@ void ClientError(client *Client, wl_client_error Code, char *Format, ...);
 
 client *CreateClient(void);
 void	DestroyClient(client *Client);
+void	FreeClient(client *Client);
 
 void RegisterInterface(client *Client, const wl_interface *Interface);
 const wl_interface *FindInterface(client *Client, string Name);
