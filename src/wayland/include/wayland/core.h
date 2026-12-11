@@ -19,7 +19,7 @@
 	Btn(O(C, CreateShim), N(WL_THIS), {                                      \
 		if (!This) return nullptr;                                           \
 		object *Shim = CreateShimObject(ToObject((const wl_object *) This)); \
-		return (WL_TYPEC(C) *) &Shim->Wl;                                    \
+		return Shim ? (WL_TYPEC(C) *) &Shim->Wl : nullptr;                   \
 	})                                                                       \
 	Btn(D(C, LinkQueue), D(, WL_QUEUE, true), {                              \
 		if (!This) return;                                                   \
@@ -86,7 +86,7 @@ typedef enum wl_display_error : u32 {
 #define WL_REGISTRY(Def, Btn, Req, Evt, C)               \
 	Def(WlRegistry, wl_registry, WL_DISPLAY)             \
 	Btn(O(C, Register), O(WL_INTERFACE), {               \
-		if (!This) return;                               \
+		if (!This || !WlInterface) return;               \
 		RegisterInterface(                               \
 			ObjectClient(ToObject((wl_object *) This)),  \
 			WlInterface                                  \

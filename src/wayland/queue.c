@@ -77,10 +77,12 @@ CreateQueue(client *Client)
 			"failed to allocate %zu bytes for queue",
 			sizeof(QueueDefn)
 		);
-		return AtomicFetch(
-			&Client->Display->Object.Wl.Queue,
-			ATOMIC_FENCE_NONE
-		);
+		wl_queue *WlQueue =
+			AtomicFetch(&Client->Display->Object.Wl.Queue, ATOMIC_FENCE_NONE);
+		if (!WlQueue) return nullptr;
+		Queue = WlQueue ? ToQueue(WlQueue) : nullptr;
+		AcquireQueue(Queue);
+		return Queue;
 	}
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
 
@@ -104,7 +106,7 @@ AcquireQueue(queue *Queue)
 			QueueError(
 				Queue,
 				WL_CLIENT_ERROR_TOO_MANY_REFS,
-				"queue cannot have more than %u linked objects",
+				"queue cannot have more than %zu linked objects",
 				(usize) -1 >> 1
 			);
 			return;

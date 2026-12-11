@@ -66,13 +66,6 @@ void FreeObjectId(struct client *Client, u32 Id);
 
 void InitObjects(struct client *Client);
 
-object *CreateObject(
-	struct client	   *Client,
-	u32					Id,
-	u32					Version,
-	const wl_interface *Interface,
-	wl_queue		   *WlQueue
-);
 object *CreateChildObject(
 	const object	   *Parent,
 	const wl_interface *Interface,

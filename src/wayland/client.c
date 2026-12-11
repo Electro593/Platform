@@ -474,7 +474,7 @@ CreateClient(void)
 			.Heap				  = Heap,
 			.BufferSize			  = PageSize,
 			.Socket				  = Socket,
-			.RegisteredInterfaces = (void *) (u08 *) Data + HeapSize,
+			.RegisteredInterfaces = (void *) ((u08 *) Data + HeapSize),
 			.InWords			  = CreateRingBuffer(
 				(u08 *) Data + HeapSize + 1 * PageSize,
 				PageSize,
@@ -498,6 +498,7 @@ CreateClient(void)
 		};
 
 	if (!Client
+		|| !Client->RegisteredInterfaces
 		|| !Client->InWords
 		|| !Client->InFiles
 		|| !Client->OutWords
@@ -511,6 +512,12 @@ CreateClient(void)
 	Platform_CreateMutex(&Client->IdLock);
 	Platform_CreateMutex(&Client->OutLock);
 	InitObjects(Client);
+
+	if (!Client->Display) {
+		Sys_MUnmap(Data, DataSize);
+		Sys_Close(Socket);
+		return nullptr;
+	}
 
 	AtomicFence(ATOMIC_FENCE_STORE);
 	return Client;
@@ -575,9 +582,37 @@ DestroyClient(client *Client)
 void
 RegisterInterface(client *Client, const wl_interface *Interface)
 {
-	usize Index =
-		AtomicFetchAdd(&Client->RegisteredInterfaceCount, 1, ATOMIC_FENCE_NONE);
-	Client->RegisteredInterfaces[Index] = Interface;
+	Assert(Interface);
+
+	usize MaxInterfaces =
+		Client->BufferSize / sizeof(Client->RegisteredInterfaces[0]);
+
+	usize Count =
+		AtomicFetch(&Client->RegisteredInterfaceCount, ATOMIC_FENCE_NONE);
+	while (true) {
+		if (Count == MaxInterfaces) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_TOO_MANY_INTERFACES,
+				"cannot register more than %zu custom interfaces",
+				MaxInterfaces
+			);
+			return;
+		}
+
+		bool Success = AtomicCompareExchange(
+			&Client->RegisteredInterfaceCount,
+			&Count,
+			Count + 1,
+			ATOMIC_FENCE_NONE
+		);
+
+		if (Success) {
+			Client->RegisteredInterfaces[Count] = Interface;
+			AtomicFence(ATOMIC_FENCE_STORE);
+			return;
+		}
+	}
 }
 
 const wl_interface *
@@ -589,8 +624,7 @@ FindInterface(client *Client, string Name)
 		Interface++;
 	}
 
-	usize InterfaceCount =
-		AtomicFetch(&Client->RegisteredInterfaceCount, ATOMIC_FENCE_NONE);
+	usize InterfaceCount = AtomicFetch(&Client->RegisteredInterfaceCount);
 	for (usize I = 0; I < InterfaceCount; I++)
 		if (!String_Cmp(Client->RegisteredInterfaces[I]->Name, Name))
 			return Client->RegisteredInterfaces[I];

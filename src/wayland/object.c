@@ -184,17 +184,18 @@ GetUnpackedObject(const client *Client, unpacked_ref Unpacked)
 static usize
 GetInterfaceOffset(client *Client, const wl_interface *Interface)
 {
-	if (WL_INTERFACES_START <= Interface && Interface < WL_INTERFACES_END)
-		return ((usize) Interface - (usize) WL_INTERFACES_START) >> 4 | 1;
+	if (WL_INTERFACES_START <= Interface && Interface < WL_INTERFACES_END) {
+		usize Offset = (usize) Interface - (usize) WL_INTERFACES_START;
+		return (Offset / sizeof(wl_interface)) << 1 | 1;
+	}
 
-	usize InterfaceCount =
-		AtomicFetch(&Client->RegisteredInterfaceCount, ATOMIC_FENCE_NONE);
+	usize InterfaceCount = AtomicFetch(&Client->RegisteredInterfaceCount);
 	for (usize I = 0; I < InterfaceCount; I++)
 		if (Client->RegisteredInterfaces[I] == Interface) return I << 2 | 2;
 
 	usize Offset =
 		((usize) Interface >> 3) & MASK(_WORD_SIZE - REFCOUNT_BITS - 2);
-	if (Offset == (Offset >> 2 << 5)) return Offset;
+	if (Offset == ((usize) Interface >> 2 << 5)) return Offset;
 
 	return 0;
 }
@@ -255,6 +256,7 @@ FreeObjectIdImmediately(client *Client, u32 Id)
 				"failed to allocate %zu bytes for object id range",
 				sizeof(*NewRange)
 			);
+			Platform_UnlockMutex(&Client->IdLock);
 			return;
 		}
 
@@ -375,6 +377,18 @@ InitializeObject(
 
 	void *Data =
 		Heap_AllocateA(Client->Heap, ObjectSize + BuiltinsSize + EventsSize);
+	if (IsDisplay) Client->Display = Data;
+	if (!Data) {
+		ClientError(
+			Client,
+			WL_CLIENT_ERROR_NO_MEMORY,
+			"failed to allocate %zu bytes for object",
+			ObjectSize + BuiltinsSize + EventsSize
+		);
+		ReleaseQueue(ToQueue(WlQueue), false);
+		return nullptr;
+	}
+
 	object *Object	 = IsDisplay ? &((display_object *) Data)->Object : Data;
 	void   *Builtins = Object->Wl.Builtins;
 	void   *Events	 = IsShim ? nullptr : (u08 *) Builtins + BuiltinsSize;
@@ -402,7 +416,6 @@ InitializeObject(
 	Mem_Cpy(Builtins, Interface->VTable, BuiltinsSize);
 	if (!IsShim) Mem_Set(Events, 0, EventsSize);
 
-	if (IsDisplay) Client->Display = Data;
 	return Object;
 }
 
@@ -414,7 +427,7 @@ DestroyRawObject(object *Object)
 	Heap_FreeA(Object);
 }
 
-object *
+static object *
 CreateObject(
 	client			   *Client,
 	u32					Id,
@@ -427,6 +440,7 @@ CreateObject(
 
 	object *Object =
 		InitializeObject(Client, Id, Version, Interface, WlQueue, false);
+	if (!Object) return nullptr;
 
 	if (Id) RegisterObject(Client, Object);
 

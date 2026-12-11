@@ -53,6 +53,7 @@ typedef struct client {
 	event *PartialEvent;
 	usize  EventWordBytesNeeded;
 	usize  EventFileBytesNeeded;
+	bool   BadEventBuffer;
 
 	mutex_handle OutLock;
 	usize		 OutWordsBase;

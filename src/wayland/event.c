@@ -53,42 +53,39 @@ GetArgData(
 
 	switch (C) {
 		case 'i':
-			wl_int Int = Words[(*WI)++];
-			if (DataOut) *(wl_int *) DataOut = Int;
+			wl_int Int			= Words[(*WI)++];
+			*(wl_int *) DataOut = Int;
 			break;
 		case 'u':
-			wl_uint Uint = Words[(*WI)++];
-			if (DataOut) *(wl_uint *) DataOut = Uint;
+			wl_uint Uint		 = Words[(*WI)++];
+			*(wl_uint *) DataOut = Uint;
 			break;
 		case 'r':
-			wl_fixed Fixed = Words[(*WI)++];
-			if (DataOut) *(wl_fixed *) DataOut = Fixed;
+			wl_fixed Fixed		  = Words[(*WI)++];
+			*(wl_fixed *) DataOut = Fixed;
 			break;
 		case 'f':
-			wl_file File = Files[(*FI)++];
-			if (DataOut) *(wl_file *) DataOut = File;
+			wl_file File		 = Files[(*FI)++];
+			*(wl_file *) DataOut = File;
 			break;
 		case 's':
 			usize StringLength = Words[(*WI)++];
 			void *StringText   = &Words[*WI];
 			*WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
-			if (DataOut) {
-				if (StringLength)
-					*(wl_string *) DataOut = CLEString(
-						StringText,
-						StringLength - 1,
-						STRING_ENCODING_UTF8
-					);
-				else *(wl_string *) DataOut = NString();
-			}
+			if (StringLength)
+				*(wl_string *) DataOut = CLEString(
+					StringText,
+					StringLength - 1,
+					STRING_ENCODING_UTF8
+				);
+			else *(wl_string *) DataOut = NString();
 			break;
 		case 'a':
 			usize ArraySize = Words[(*WI)++];
 			void *ArrayData = &Words[*WI];
 			*WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
-			if (DataOut)
-				*(wl_array *) DataOut =
-					WlArray(ArraySize, ArraySize ? ArrayData : nullptr);
+			*(wl_array *) DataOut =
+				WlArray(ArraySize, ArraySize ? ArrayData : nullptr);
 			break;
 		case 'n':
 			const wl_interface *Interface =
@@ -98,28 +95,21 @@ GetArgData(
 				*WI += ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
 				(*WI)++;
 			}
-			u32 NewId = Words[(*WI)++];
-			if (DataOut)
-				*(wl_object **) DataOut = &GetObject(Client, NewId)->Wl;
+			u32 NewId				= Words[(*WI)++];
+			*(wl_object **) DataOut = &GetObject(Client, NewId)->Wl;
 			break;
 		case 'o':
-			u32 ObjectId = Words[(*WI)++];
-			if (DataOut) {
-				object *Object			= GetObject(Client, ObjectId);
-				*(wl_object **) DataOut = Object ? &Object->Wl : nullptr;
-			}
+			u32		ObjectId		= Words[(*WI)++];
+			object *Object			= GetObject(Client, ObjectId);
+			*(wl_object **) DataOut = Object ? &Object->Wl : nullptr;
 			break;
 		case 'd':
-			u32 DestroyedId = Words[(*WI)++];
-			if (DataOut) {
-				object *Object			= GetObject(Client, DestroyedId);
-				*(wl_object **) DataOut = Object ? &Object->Wl : nullptr;
-			}
+			u32		DestroyedId		= Words[(*WI)++];
+			object *Destroyed		= GetObject(Client, DestroyedId);
+			*(wl_object **) DataOut = Destroyed ? &Destroyed->Wl : nullptr;
 			break;
 		default: Assert(false);
 	}
-
-	if (!*WI) (*WI)++;
 }
 
 void
@@ -210,7 +200,6 @@ EventError(
 			"in event for object %u, opcode %u: %s",
 			Event->ObjectId,
 			Event->Opcode,
-			Event->Interface->Events[Event->Opcode].Name,
 			CString(Format)
 		),
 		Args
@@ -399,6 +388,7 @@ ReadEventData(client *Client)
 event *
 ReadEvent(client *Client)
 {
+	if (Client->BadEventBuffer) return nullptr;
 	if (!ReadEventHeader(Client)) return nullptr;
 	if (!ReadEventData(Client)) return nullptr;
 
@@ -407,22 +397,11 @@ ReadEvent(client *Client)
 	wl_uint *Words	= Event->Data;
 
 	string Format = Event->Interface->Events[Event->Opcode].Format;
-	for (usize I = 1, CI = 0, WI = 0, AI = 0; I < Format.Length; I++, AI++) {
+	usize  AI	  = 0;
+	for (usize I = 1, CI = 0, WI = 0; I < Format.Length; I++, AI++) {
 		char C		  = Format.Text[I];
 		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
 		if (Nullable) I++;
-
-		if (WI >= Event->WordCount) {
-			EventArgError(
-				Client,
-				Event,
-				AI,
-				WL_CLIENT_ERROR_BAD_EVENT,
-				"event data is larger than its size of %u bytes",
-				Event->WordCount * sizeof(wl_uint)
-			);
-			return nullptr;
-		}
 
 		switch (C) {
 			case 'i': WI++; break;
@@ -430,10 +409,11 @@ ReadEvent(client *Client)
 			case 'r': WI++; break;
 			case 'f': break;
 			case 's':
+				if (WI >= Event->WordCount) break;
 				usize StringLength = Words[WI++];
 				void *StringText   = &Words[WI];
 				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
-				if (WI >= Event->WordCount) break;
+				if (WI > Event->WordCount) break;
 
 				string String = NString();
 				if (String.Length)
@@ -451,7 +431,7 @@ ReadEvent(client *Client)
 						WL_CLIENT_ERROR_BAD_EVENT,
 						"string cannot be null"
 					);
-					return nullptr;
+					goto cleanup;
 				}
 
 				usize NullByteIndex = String_FindCharFromLeft(String, 0);
@@ -465,10 +445,11 @@ ReadEvent(client *Client)
 						NullByteIndex,
 						String
 					);
-					return nullptr;
+					goto cleanup;
 				}
 				break;
 			case 'a':
+				if (WI >= Event->WordCount) break;
 				usize ArraySize = Words[WI++];
 				WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
 				break;
@@ -477,25 +458,22 @@ ReadEvent(client *Client)
 					Event->Interface->Events[Event->Opcode].Constructors[CI++];
 				u32 Version = 0;
 				if (!Interface) {
+					if (WI >= Event->WordCount) break;
 					usize NameLength = Words[WI++];
 					void *NameText	 = &Words[WI];
 					WI +=
 						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
-					if (WI >= Event->WordCount) break;
-					AI++;
-					Version = Words[WI++];
-					if (WI >= Event->WordCount) break;
-					AI++;
+					if (WI > Event->WordCount) break;
 
 					if (!NameLength) {
 						EventArgError(
 							Client,
 							Event,
-							AI - 2,
+							AI,
 							WL_CLIENT_ERROR_BAD_EVENT,
 							"interface name cannot be null"
 						);
-						return nullptr;
+						goto cleanup;
 					}
 
 					string Name = CLEString(
@@ -509,26 +487,34 @@ ReadEvent(client *Client)
 						EventArgError(
 							Client,
 							Event,
-							AI - 2,
+							AI,
 							WL_CLIENT_ERROR_UNREGISTERED_INTERFACE,
 							"interface %s must be registered",
 							Name
 						);
-						return nullptr;
+						goto cleanup;
 					}
+
+					AI++;
+					if (WI >= Event->WordCount) break;
+					Version = Words[WI++];
+					AI++;
 				}
 
-				u32 NewId = Words[WI++];
-				CreateChildObject(
+				if (WI >= Event->WordCount) break;
+				u32		NewId	  = Words[WI++];
+				object *NewObject = CreateChildObject(
 					Object ? Object : &Client->Display->Object,
 					Interface,
 					Version,
 					NewId
 				);
-				object *NewObject = AcquireObject(Client, NewId, nullptr);
+				if (!NewObject) break;
+				NewObject = AcquireObject(Client, NewId, nullptr);
 				Assert(NewObject);
 				break;
 			case 'o':
+				if (WI >= Event->WordCount) break;
 				u32 ObjectId = Words[WI++];
 				if (!Nullable && !ObjectId) {
 					EventArgError(
@@ -538,12 +524,13 @@ ReadEvent(client *Client)
 						WL_CLIENT_ERROR_BAD_EVENT,
 						"object cannot be null"
 					);
-					return nullptr;
+					goto cleanup;
 				}
 				if (ObjectId && !AcquireObject(Client, ObjectId, nullptr))
 					Words[WI - 1] = 0;
 				break;
 			case 'd':
+				if (WI >= Event->WordCount) break;
 				u32 DestroyedId = Words[WI++];
 				if (!Nullable && !DestroyedId) {
 					EventArgError(
@@ -553,17 +540,95 @@ ReadEvent(client *Client)
 						WL_CLIENT_ERROR_BAD_EVENT,
 						"destroyed object cannot be null"
 					);
-					return nullptr;
+					goto cleanup;
 				}
 				if (DestroyedId && !AcquireObject(Client, DestroyedId, nullptr))
 					Words[WI - 1] = 0;
 				break;
 			default: Assert(false);
 		}
+
+		if (WI > Event->WordCount) {
+			EventArgError(
+				Client,
+				Event,
+				AI,
+				WL_CLIENT_ERROR_BAD_EVENT,
+				"event data is larger than its size of %u bytes",
+				Event->WordCount * sizeof(wl_uint)
+			);
+			goto cleanup;
+		}
 	}
 
 	Client->PartialEvent = nullptr;
 	return Event;
+
+cleanup:
+	for (
+		usize I = 1, BI = 0, CI = 0, WI = 0; BI < AI && I < Format.Length;
+		I++, BI++
+	)
+	{
+		char C		  = Format.Text[I];
+		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
+		if (Nullable) I++;
+
+		switch (C) {
+			case 'i': WI++; break;
+			case 'u': WI++; break;
+			case 'r': WI++; break;
+			case 'f': break;
+			case 's':
+				usize StringLength = Words[WI++];
+				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
+				break;
+			case 'a':
+				usize ArraySize = Words[WI++];
+				WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
+				break;
+			case 'n':
+				const wl_interface *Interface =
+					Event->Interface->Events[Event->Opcode].Constructors[CI++];
+				if (!Interface) {
+					usize NameLength = Words[WI++];
+					WI +=
+						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
+					BI++;
+					if (BI >= AI) break;
+					WI++;
+					BI++;
+					if (BI >= AI) break;
+				}
+
+				u32 NewId = Words[WI++];
+				if (NewId) {
+					ReleaseObject(Client, NewId, true);
+					ReleaseObject(Client, NewId, false);
+				}
+				break;
+			case 'o':
+				u32 ObjectId = Words[WI++];
+				if (ObjectId) ReleaseObject(Client, ObjectId, false);
+				break;
+			case 'd':
+				u32 DestroyedId = Words[WI++];
+				if (DestroyedId) ReleaseObject(Client, DestroyedId, false);
+				break;
+			default: Assert(false);
+		}
+	}
+
+	if (Event->ObjectId) ReleaseObject(Client, Event->ObjectId, false);
+
+	wl_file *Files		 = (wl_file *) (Event->Data + Event->WordCount);
+	usize	 FilesNeeded = Client->EventFileBytesNeeded / sizeof(wl_file);
+	for (usize I = 0; I < Event->FileCount - FilesNeeded; I++)
+		Sys_Close(Files[I]);
+
+	Client->PartialEvent   = nullptr;
+	Client->BadEventBuffer = true;
+	return nullptr;
 }
 
 #if defined(_X64)
@@ -613,7 +678,8 @@ FillCallHandlerStack(client *Client, event *Event, void *Stack)
 			SO	 += ArgSize;
 		}
 
-		GetArgData(Client, Event, &CI, &WI, &FI, C, Data);
+		if (I) GetArgData(Client, Event, &CI, &WI, &FI, C, Data);
+		else *(wl_object **) Data = &GetObject(Client, Event->ObjectId)->Wl;
 	}
 }
 

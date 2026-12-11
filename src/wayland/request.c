@@ -487,6 +487,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 
 				object *NewObject =
 					CreateChildObject(Object, Interface, Version, 0);
+				if (!NewObject) break;
 				*New = &NewObject->Wl;
 
 				if (!Ctor) {
