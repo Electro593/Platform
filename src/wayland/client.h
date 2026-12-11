@@ -27,7 +27,7 @@ typedef struct client {
 
 	atomic sys_fd Socket;
 
-	atomic u32 QueueCount;
+	atomic usize QueueCount;
 
 	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;
@@ -35,13 +35,17 @@ typedef struct client {
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
-	atomic u32 InRef;
+	atomic u32 InSerial;
 	usize	   InWordsBase;
 	usize	   InFilesBase;
 	usize	   InWordsSize;
 	usize	   InFilesSize;
 	u08		  *InWords;
 	u08		  *InFiles;
+
+	event *PartialEvent;
+	usize  EventWordBytesNeeded;
+	usize  EventFileBytesNeeded;
 
 	mutex_handle OutLock;
 	usize		 OutWordsBase;

@@ -201,8 +201,8 @@ ReadFromSocket(
 	Assert(FilesSize);
 	Assert(Words);
 	Assert(Files);
-	Assert((usize) Files % sizeof(wl_file) == 0);
-	Assert(*FilesSize % sizeof(wl_file) == 0);
+	Assert((usize) Files % sizeof(sys_fd) == 0);
+	Assert(*FilesSize % sizeof(sys_fd) == 0);
 
 	sys_cmsg   CMsg;
 	sys_msghdr Message = {
@@ -248,7 +248,7 @@ ReadFromSocket(
 			Assert(FileBytesRead % sizeof(sys_fd) == 0);
 			if (FileBytesRead > *FilesSize || CTrunc) {
 				for (usize I = 0; I < FileBytesRead / sizeof(sys_fd); I++)
-					Sys_Close(((wl_file *) Header->Data)[I]);
+					Sys_Close(((sys_fd *) Header->Data)[I]);
 				return -SYS_ENOMEM;
 			}
 			Mem_Cpy(Files, Header->Data, FileBytesRead);
@@ -277,8 +277,8 @@ WriteToSocket(
 	Assert(FilesSize);
 	Assert(Words);
 	Assert(Files);
-	Assert((usize) Files % sizeof(wl_file) == 0);
-	Assert(*FilesSize % sizeof(wl_file) == 0);
+	Assert((usize) Files % sizeof(sys_fd) == 0);
+	Assert(*FilesSize % sizeof(sys_fd) == 0);
 
 	sys_iovec IoVec = {Words, *WordsSize};
 
@@ -322,7 +322,7 @@ WriteToSocket(
 		Assert(Result > 0);
 		if (Result <= 0) return -SYS_ECONNRESET;
 
-		for (usize I = 0; I < FileCount; I++) Sys_Close(((wl_file *) Files)[I]);
+		for (usize I = 0; I < FileCount; I++) Sys_Close(((sys_fd *) Files)[I]);
 
 		Assert(Result <= Message.IOVectors[0].Length);
 		*WordsSize = Result;
@@ -380,9 +380,9 @@ cleanup:
 void
 WakeReaders(client *Client)
 {
-	AtomicAddFetch(&Client->InRef, 1 << 1, ATOMIC_FENCE_STORE);
+	AtomicAddFetch(&Client->InSerial, 1 << 1, ATOMIC_FENCE_STORE);
 	s32 Result = Sys_Futex(
-		&Client->InRef,
+		&Client->InSerial,
 		SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
 		S32_MAX,
 		nullptr,
@@ -513,21 +513,36 @@ DestroyClient(client *Client)
 {
 	Disconnect(Client);
 
-	Assert(Client->InFilesBase % sizeof(wl_file) == 0);
-	Assert(Client->InFilesSize % sizeof(wl_file) == 0);
+	Assert(Client->InFilesBase % sizeof(sys_fd) == 0);
+	Assert(Client->InFilesSize % sizeof(sys_fd) == 0);
 	for (usize I = 0; I < Client->InFilesSize / sizeof(sys_fd); I++)
-		Sys_Close(((wl_file *) (Client->InFiles + Client->InFilesBase))[I]);
+		Sys_Close(((sys_fd *) (Client->InFiles + Client->InFilesBase))[I]);
+	Client->InFilesSize = 0;
 
-	Assert(Client->OutFilesBase % sizeof(wl_file) == 0);
-	Assert(Client->OutFilesSize % sizeof(wl_file) == 0);
+	Assert(Client->OutFilesBase % sizeof(sys_fd) == 0);
+	Assert(Client->OutFilesSize % sizeof(sys_fd) == 0);
 	for (usize I = 0; I < Client->OutFilesSize / sizeof(sys_fd); I++)
-		Sys_Close(((wl_file *) (Client->OutFiles + Client->OutFilesBase))[I]);
+		Sys_Close(((sys_fd *) (Client->OutFiles + Client->OutFilesBase))[I]);
+	Client->OutFilesSize = 0;
+
+	if (Client->PartialEvent) {
+		event *Event = Client->PartialEvent;
+		if (Event->ObjectId) ReleaseObject(Client, Event->ObjectId, false);
+
+		wl_file *Files		 = (wl_file *) (Event->Data + Event->WordCount);
+		usize	 FilesNeeded = Client->EventFileBytesNeeded / sizeof(wl_file);
+		for (usize I = 0; I < Event->FileCount - FilesNeeded; I++)
+			Sys_Close(Files[I]);
+
+		Client->PartialEvent = nullptr;
+	}
 
 	ReleaseQueue(
 		ToQueue(AtomicExchange(&Client->Display->Object.Wl.Queue, nullptr)),
 		false
 	);
 
+	// TODO: Can I make this re-callable?
 	u32 QueueCount = AtomicFetch(&Client->QueueCount, ATOMIC_FENCE_FETCH);
 	if (QueueCount) {
 		ClientError(
@@ -555,8 +570,7 @@ PollInternal(client *Client, timeout Timeout)
 	Assert(Client);
 
 	while (true) {
-		// TODO
-		event *Event = nullptr;
+		event *Event = ReadEvent(Client);
 		if (Event) return Event;
 
 		if (Client->InWordsSize == Client->BufferSize) {
@@ -571,7 +585,7 @@ PollInternal(client *Client, timeout Timeout)
 		usize WordsSize = Client->BufferSize - Client->InWordsSize;
 		usize FilesSize = Client->BufferSize - Client->InFilesSize;
 		s32	  Result	= ReadFromSocket(
-			AtomicFetch(&Client->Socket),
+			AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE),
 			&WordsSize,
 			&FilesSize,
 			Client->InWords + Client->InWordsBase + Client->InWordsSize,

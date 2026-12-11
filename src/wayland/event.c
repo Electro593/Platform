@@ -138,6 +138,8 @@ GetArgData(
 			break;
 		default: Assert(false);
 	}
+
+	if (!*WI) (*WI)++;
 }
 
 static void
@@ -198,10 +200,10 @@ DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
 		}
 	}
 
-	if (Event->Object) {
+	if (Event->ObjectId) {
 		if (Format.Text[0] == 'd' && Dispatched)
-			ReleaseObject(Client, Event->Object->Wl.Id, true);
-		ReleaseObject(Client, Event->Object->Wl.Id, false);
+			ReleaseObject(Client, Event->ObjectId, true);
+		ReleaseObject(Client, Event->ObjectId, false);
 	}
 
 	Heap_FreeA(Event);
@@ -247,18 +249,18 @@ AcquireQueue(queue *Queue)
 {
 	Assert(Queue);
 
-	u32 Ref = AtomicFetch(&Queue->Ref, ATOMIC_FENCE_NONE);
+	usize Ref = AtomicFetch(&Queue->Ref, ATOMIC_FENCE_NONE);
 	while (true) {
-		u32	 RefCount  = Ref >> 1;
-		bool Destroyed = Ref & 1;
+		usize RefCount	= Ref >> 1;
+		bool  Destroyed = Ref & 1;
 		Assert(RefCount);
 
-		if (RefCount == (U32_MAX >> 1)) {
+		if (RefCount == ((usize) -1 >> 1)) {
 			QueueError(
 				Queue,
 				WL_CLIENT_ERROR_TOO_MANY_REFS,
 				"queue cannot have more than %u linked objects",
-				U32_MAX >> 1
+				(usize) -1 >> 1
 			);
 			return;
 		}
@@ -280,10 +282,10 @@ ReleaseQueue(queue *Queue, bool Destroy)
 	Assert(Queue);
 	client *Client = Queue->Client;
 
-	u32 Ref = AtomicFetch(&Queue->Ref, ATOMIC_FENCE_NONE);
+	usize Ref = AtomicFetch(&Queue->Ref, ATOMIC_FENCE_NONE);
 	while (true) {
-		u32	 RefCount  = Ref >> 1;
-		bool Destroyed = Ref & 1;
+		usize RefCount	= Ref >> 1;
+		bool  Destroyed = Ref & 1;
 		Assert(RefCount);
 
 		if (Destroy) {
@@ -332,13 +334,21 @@ ReleaseQueue(queue *Queue, bool Destroy)
 	}
 }
 
+event *
+ReadEvent(client *Client)
+{
+	Assert(Client);
+
+	// TODO
+
+	return nullptr;
+}
+
 #if defined(_X64)
 
 static usize
 GetCallHandlerStackSize(event *Event)
 {
-	Assert(Event);
-
 	usize RegsSize	= 6 * sizeof(usize);
 	usize StackSize = RegsSize;
 
@@ -359,11 +369,6 @@ GetCallHandlerStackSize(event *Event)
 used void
 FillCallHandlerStack(client *Client, event *Event, void *Stack)
 {
-	Assert(Client);
-	Assert(Event);
-	Assert(Stack);
-	Assert(Event->Object);
-
 	usize RegsSize = 6 * sizeof(usize);
 
 	string Format = Event->Method->Format;
@@ -386,13 +391,12 @@ FillCallHandlerStack(client *Client, event *Event, void *Stack)
 			SO	 += ArgSize;
 		}
 
-		if (I) GetArgData(Client, Event, &CI, &WI, &FI, C, Data);
-		else *(wl_object **) Data = &Event->Object->Wl;
+		GetArgData(Client, Event, &CI, &WI, &FI, C, Data);
 	}
 }
 
 extern void
-CallHandler(client *Client, event *Event, const void *Handler, usize StackSize);
+CallHandler(client *Client, event *Event, usize StackSize, const void *Handler);
 
 __asm__(
 	".pushsection .text					\n"
@@ -402,8 +406,8 @@ __asm__(
 	"CallHandler:						\n"
 	"	push rbp						\n"
 	"	mov  rbp, rsp					\n"
-	"	push rdx						\n"
-	"	sub  rsp, rcx					\n"
+	"	push rcx						\n"
+	"	sub  rsp, rdx					\n"
 	"	mov  rdx, rsp					\n"
 	"	call FillCallHandlerStack		\n"
 	"	pop  rdi						\n"
@@ -440,15 +444,13 @@ DispatchEvent(client *Client, event *Event)
 	Assert(Client);
 	Assert(Event);
 
-	object *Object = Event->Object;
-
 	const void *Handler = nullptr;
-	if (Object) {
-		Handler = AtomicFetch(&Object->Wl.Events[Event->Opcode]);
-		if (!GetObject(Client, Object->Wl.Id) || !IsConnected(Client))
-			Handler = nullptr;
+	if (Event->ObjectId) {
+		object *Object = GetObject(Client, Event->ObjectId);
+		if (Object && IsConnected(Client))
+			Handler = AtomicFetch(&Object->Wl.Events[Event->Opcode]);
 
-		if (Object->Wl.Id == MIN_CLIENT_OBJECT_ID) {
+		if (Event->ObjectId == MIN_CLIENT_OBJECT_ID) {
 			switch (Event->Opcode) {
 				case 0 : Disconnect(Client); break;
 				case 1 : FreeObjectId(Client, Event->Data[0]); break;
@@ -456,8 +458,10 @@ DispatchEvent(client *Client, event *Event)
 			}
 		}
 
-		if (Handler)
-			CallHandler(Client, Event, Handler, GetCallHandlerStackSize(Event));
+		if (Handler) {
+			usize StackSize = GetCallHandlerStackSize(Event);
+			CallHandler(Client, Event, StackSize, Handler);
+		}
 	}
 
 	DestroyEvent(Client, Event, true, Handler);
@@ -469,7 +473,7 @@ NextEvent(queue *Queue, timeout Timeout)
 	client *Client = Queue->Client;
 
 	while (true) {
-		u32 InRef = AtomicFetch(&Client->InRef);
+		u32 InRef = AtomicFetch(&Client->InSerial);
 
 		if (AtomicFetch(&Queue->Ref) & 1) return false;
 
@@ -489,7 +493,7 @@ NextEvent(queue *Queue, timeout Timeout)
 			if (!Timeout.Milli) return false;
 
 			s32 Result = Sys_Futex(
-				&Queue->Client->InRef,
+				&Queue->Client->InSerial,
 				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
 				InRef,
 				Timeout.Milli > 0 ? &Remaining : nullptr,
@@ -508,7 +512,7 @@ NextEvent(queue *Queue, timeout Timeout)
 
 		while (true) {
 			bool Success = AtomicCompareExchange(
-				&Client->InRef,
+				&Client->InSerial,
 				&InRef,
 				InRef | 1,
 				ATOMIC_FENCE_FETCH
@@ -519,16 +523,51 @@ NextEvent(queue *Queue, timeout Timeout)
 			}
 
 			event *Event = PopEvent(Queue);
-			if (!Event) {
-				// TODO
+			while (!Event && (Event = PollInternal(Client, Timeout))) {
+				event  *Queued = nullptr;
+				object *Object = GetObject(Client, Event->ObjectId);
+				if (Object) {
+					queue *Target = ToQueue(AtomicFetch(&Object->Wl.Queue));
+
+					AcquireQueue(Target);
+					Platform_LockMutex(&Target->EventLock);
+					if (!(AtomicFetch(&Target->Ref, ATOMIC_FENCE_NONE) & 1)) {
+						if (Target->Next) Target->Last->Next = Event;
+						else Target->Next = Event;
+						Target->Last = Event;
+						Queued		 = Event;
+					}
+					Platform_UnlockMutex(&Target->EventLock);
+					ReleaseQueue(Target, false);
+				}
+
+				if (Queued) {
+					Event = PopEvent(Queue);
+					if (!Event) WakeReaders(Client);
+				} else {
+					DestroyEvent(Client, Event, false, false);
+					Event = nullptr;
+				}
 			}
 
-			AtomicFetchAnd(&Client->InRef, ~1, ATOMIC_FENCE_STORE);
-			WakeReaders(Client);
-			if (!Event) break;
+			AtomicAddFetch(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
+			s32 Result = Sys_Futex(
+				&Client->InSerial,
+				SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
+				S32_MAX,
+				nullptr,
+				nullptr,
+				0
+			);
+			Assert(Result >= 0);
 
-			DispatchEvent(Client, Event);
-			return true;
+			if (Event) {
+				DispatchEvent(Client, Event);
+				return true;
+			}
+
+			if (!Timeout.Milli) return false;
+			break;
 		}
 	}
 }

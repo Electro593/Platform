@@ -23,11 +23,11 @@ typedef struct event {
 
 	const wl_interface_method *Method;
 
-	object *Object;
-
+	u32 ObjectId;
 	u16 Opcode;
 	u16 WordCount;
-	u16 FileCount;
+
+	usize FileCount;
 
 	wl_uint Data[];
 } event;
@@ -35,7 +35,7 @@ typedef struct event {
 typedef struct queue {
 	client * const Client;
 
-	atomic u32 Ref;
+	atomic usize Ref;
 
 	mutex_handle EventLock;
 	event		*Next;
@@ -50,4 +50,5 @@ queue *CreateQueue(client *Client);
 void   AcquireQueue(queue *Queue);
 void   ReleaseQueue(queue *Queue, bool Destroy);
 
-bool NextEvent(queue *Queue, timeout Timeout);
+event *ReadEvent(client *Client);
+bool   NextEvent(queue *Queue, timeout Timeout);

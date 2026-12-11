@@ -13,14 +13,12 @@
 #include "object.h"
 #include "timeout.h"
 
-#include <platform/linux/linux.h>
 #include <shared.h>
 #include <util/scalar.h>
 #include <wayland.h>
 
 #define MAX_REQUEST_SIZE  U16_MAX
 #define MAX_REQUEST_WORDS (MAX_REQUEST_SIZE / sizeof(wl_uint))
-#define MAX_REQUEST_FILES SYS_SCM_MAX_FD
 
 typedef struct request {
 	client		 *Client;
