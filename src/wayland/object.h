@@ -60,7 +60,7 @@ struct client *ObjectClient(const object *Object);
 wl_display *ClientDisplay(struct client *Client);
 
 struct queue *AcquireObjectQueue(const object *Object);
-void		  LinkQueue(object *Object, struct queue *Queue);
+void		  LinkObjectQueue(object *Object, struct queue *Queue);
 
 u32	 AllocateObjectId(struct client *Client);
 void FreeObjectId(struct client *Client, u32 Id);

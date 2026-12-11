@@ -553,6 +553,18 @@ internal r64
 Platform_GetSecondsElapsed(timestamp From, timestamp To)
 { return (r64) (To.Value - From.Value) / CounterFrequency; }
 
+internal void
+Platform_SetProcEnvParam(string Key, string Value)
+{
+	Stack_Push();
+	bool Success = Win32_SetEnvironmentVariableW(
+		Key,
+		Value.Text ? nullptr : FString(CStringL_UTF16("%s\0"), Value)
+	);
+	Assert(Success);
+	Stack_Pop();
+}
+
 internal s08
 Platform_CmpFileTime(datetime A, datetime B)
 {
@@ -874,8 +886,6 @@ Platform_SetupEnvTable(void)
 		(cmp_func) String_CmpPtr,
 		NULL
 	);
-
-	// TODO: Convert these to unicode
 
 	c16 *C = Variables;
 	while (*C) {

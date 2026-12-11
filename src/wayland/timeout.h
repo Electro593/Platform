@@ -23,3 +23,5 @@ timeout StartTimeout(s32 Milli);
 bool TimeoutRemainingNano(timeout Timeout, u64 *Remaining);
 bool TimeoutRemainingMilli(timeout Timeout, s32 *Remaining);
 bool TimeoutRemainingTimespec(timeout Timeout, sys_timespec *Remaining);
+
+bool TimeoutExpired(timeout Timeout);

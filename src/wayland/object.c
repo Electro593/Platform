@@ -96,21 +96,8 @@ AcquireObjectQueue(const object *Object)
 	return Queue;
 }
 
-static void
-ReleaseObjectQueue(object *Object)
-{
-	client *Client = ObjectClient(Object);
-
-	Platform_LockMutex(&Client->QueueLock);
-	wl_queue *WlQueue =
-		AtomicExchange(&Object->Wl.Queue, nullptr, ATOMIC_FENCE_NONE);
-	Platform_UnlockMutex(&Client->QueueLock);
-
-	if (WlQueue) ReleaseQueue(ToQueue(WlQueue), false);
-}
-
 void
-LinkQueue(object *Object, queue *Queue)
+LinkObjectQueue(object *Object, queue *Queue)
 {
 	client *Client = ObjectClient(Object);
 
@@ -131,10 +118,22 @@ LinkQueue(object *Object, queue *Queue)
 	Platform_LockMutex(&Client->QueueLock);
 	wl_queue *OldQueue = AtomicFetch(&Object->Wl.Queue, ATOMIC_FENCE_NONE);
 	if (OldQueue) AtomicStore(&Object->Wl.Queue, &Queue->Wl);
-	else ReleaseQueue(Queue, false);
 	Platform_UnlockMutex(&Client->QueueLock);
 
 	ReleaseQueue(OldQueue ? ToQueue(OldQueue) : Queue, false);
+}
+
+static queue *
+UnlinkObjectQueue(object *Object)
+{
+	client *Client = ObjectClient(Object);
+
+	Platform_LockMutex(&Client->QueueLock);
+	wl_queue *WlQueue =
+		AtomicExchange(&Object->Wl.Queue, nullptr, ATOMIC_FENCE_NONE);
+	Platform_UnlockMutex(&Client->QueueLock);
+
+	return WlQueue ? ToQueue(WlQueue) : nullptr;
 }
 
 static usize
@@ -654,6 +653,8 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	Assert(Chunk);
 
+	queue *Queue = nullptr;
+
 	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
 		unpacked_ref Unpacked = UnpackRef(Ref);
@@ -680,7 +681,7 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 
 		if (Success) {
 			if (Destroy) {
-				ReleaseObjectQueue(Object);
+				Queue = UnlinkObjectQueue(Object);
 				if (Id == MIN_CLIENT_OBJECT_ID) DestroyClient(Client);
 				Destroy = false;
 				continue;
@@ -693,6 +694,8 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 					ReleaseQueue(Client->DefaultQueue, false);
 				else Heap_FreeA(Object);
 			}
+
+			if (Queue) ReleaseQueue(Queue, false);
 			return;
 		}
 	}
@@ -705,16 +708,11 @@ DestroyObject(object *Object, bool FollowShim)
 	client *Client = ObjectClient(Object);
 
 	usize Id = Object->Wl.Id;
-	if (!Id) {
-		ReleaseObjectQueue(Object);
+	if (!Id || (Object->IsShim && !FollowShim)) {
+		queue *Queue = UnlinkObjectQueue(Object);
 		Heap_FreeA(Object);
-		return;
-	}
-
-	if (Object->IsShim && !FollowShim) {
-		ReleaseObjectQueue(Object);
-		Heap_FreeA(Object);
-		ReleaseObject(Client, Id, false);
+		if (Id) ReleaseObject(Client, Id, false);
+		if (Queue) ReleaseQueue(Queue, false);
 		return;
 	}
 

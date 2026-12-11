@@ -290,6 +290,8 @@ typedef struct fstring_format_list {
 		.Encoding = STRING_ENCODING_ASCII \
 	})
 
+#define STR CStringL
+
 /// @brief Constructs a Unicode UTF-8 string from a literal C string. Note that
 /// this does not include the null terminator.
 /// @param[in] LITERAL The string literal to use. It must be a literal without

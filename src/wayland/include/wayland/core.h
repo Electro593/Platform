@@ -23,12 +23,12 @@
 	})                                                                       \
 	Btn(D(C, LinkQueue), D(, WL_QUEUE, true), {                              \
 		if (!This) return;                                                   \
-		LinkQueue(                                                           \
+		LinkObjectQueue(                                                     \
 			ToObjectMut((wl_object *) This),                                 \
 			WlQueue ? ToQueue(WlQueue) : nullptr                             \
 		);                                                                   \
 	})                                                                       \
-	Btn(D(C, DestroyClient), {                                               \
+	Btn(D(C, Destroy), {                                                     \
 		if (!This) return;                                                   \
 		DestroyObject(ToObjectMut((wl_object *) This), false);               \
 	})
@@ -53,7 +53,7 @@
                                                                                \
 		wl_callback *WlCallback = Shim->Requests->Sync(Shim);                  \
 		if (!WlCallback) {                                                     \
-			Shim->DestroyClient(Shim);                                         \
+			Shim->Destroy(Shim);                                               \
 			WlQueue->Destroy(WlQueue);                                         \
 			return false;                                                      \
 		}                                                                      \
@@ -65,8 +65,8 @@
 		if (Flush(Client, Start))                                              \
 			while (!Done && IsConnected(Client) && NextEvent(Queue, Start));   \
                                                                                \
-		if (!Done) WlCallback->DestroyClient(WlCallback);                      \
-		Shim->DestroyClient(Shim);                                             \
+		if (!Done) WlCallback->Destroy(WlCallback);                            \
+		Shim->Destroy(Shim);                                                   \
 		WlQueue->Destroy(WlQueue);                                             \
 		return Done;                                                           \
 	})                                                                         \

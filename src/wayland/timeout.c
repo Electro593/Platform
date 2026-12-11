@@ -63,3 +63,11 @@ TimeoutRemainingTimespec(timeout Timeout, sys_timespec *Remaining)
 	Remaining->Seconds = RemainingNano / 1000000000ull;
 	return true;
 }
+
+bool
+TimeoutExpired(timeout Timeout)
+{
+	u64 Nano;
+	if (Timeout.Milli < 0) return false;
+	return !TimeoutRemainingNano(Timeout, &Nano);
+}

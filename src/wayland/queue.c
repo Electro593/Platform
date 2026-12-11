@@ -190,23 +190,25 @@ PopEvent(queue *Queue)
 bool
 NextEvent(queue *Queue, timeout Timeout)
 {
+	AcquireQueue(Queue);
 	client *Client = Queue->Client;
 
 	while (true) {
 		u32 Serial = AtomicFetch(&Client->InSerial);
 
-		if (AtomicFetch(&Queue->Ref) & 1) return false;
+		if (AtomicFetch(&Queue->Ref) & 1) break;
 
 		event *Event = PopEvent(Queue);
 		if (Event) {
 			HandleEvent(Client, Event);
+			ReleaseQueue(Queue, false);
 			return true;
 		}
 
-		if (!IsConnected(Client)) return false;
+		if (!IsConnected(Client)) break;
 
 		if (!TryLockIn(Client, &Serial)) {
-			if (!WaitOnIn(Client, Serial, Timeout)) return false;
+			if (!WaitOnIn(Client, Serial, Timeout)) break;
 			continue;
 		}
 
@@ -241,9 +243,13 @@ NextEvent(queue *Queue, timeout Timeout)
 
 		if (Event) {
 			HandleEvent(Client, Event);
+			ReleaseQueue(Queue, false);
 			return true;
 		}
 
-		if (!Timeout.Milli) return false;
+		if (TimeoutExpired(Timeout)) break;
 	}
+
+	ReleaseQueue(Queue, false);
+	return false;
 }

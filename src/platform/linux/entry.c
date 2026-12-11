@@ -403,6 +403,10 @@ Platform_GetSecondsElapsed(timestamp From, timestamp To)
 	return DeltaSeconds + DeltaNano / 1000000000;
 }
 
+internal void
+Platform_SetProcEnvParam(string Key, string Value)
+{ /* Nothing to do here */ }
+
 internal s08
 Platform_CmpFileTime(datetime A, datetime B)
 {

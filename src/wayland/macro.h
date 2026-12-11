@@ -320,26 +320,26 @@
 	MAC_IF_EMPTY (__VA_ARGS__)                                \
 	(nullptr, ((const wl_interface * const[]) {__VA_ARGS__}))
 
-#define _WL_METHOD_LITERAL(Meta, ...)                    \
-	(const wl_interface_method){                         \
-		CStringL(MAC_STR(_WL_METHOD_NAME(__VA_ARGS__))), \
-		CStringL(_WL_MAP_ARGS(                           \
-			Meta,                                        \
-			_WL_ARG_FORMAT_,                             \
-			MAC_NONE,                                    \
-			_WL_METHOD_ARGS(__VA_ARGS__)                 \
-		)),                                              \
-		_WL_METHOD_SINCE(__VA_ARGS__),                   \
-		_WL_METHOD_UNTIL(__VA_ARGS__),                   \
-		_WL_METHOD_CTOR_LITERALS(                        \
-			Meta,                                        \
-			_WL_MAP_ARGS(                                \
-				Meta,                                    \
-				_WL_ARG_CONSTRUCTOR_,                    \
-				MAC_NONE,                                \
-				_WL_METHOD_ARGS(__VA_ARGS__)             \
-			)                                            \
-		)                                                \
+#define _WL_METHOD_LITERAL(Meta, ...)               \
+	(const wl_interface_method){                    \
+		STR(MAC_STR(_WL_METHOD_NAME(__VA_ARGS__))), \
+		STR(_WL_MAP_ARGS(                           \
+			Meta,                                   \
+			_WL_ARG_FORMAT_,                        \
+			MAC_NONE,                               \
+			_WL_METHOD_ARGS(__VA_ARGS__)            \
+		)),                                         \
+		_WL_METHOD_SINCE(__VA_ARGS__),              \
+		_WL_METHOD_UNTIL(__VA_ARGS__),              \
+		_WL_METHOD_CTOR_LITERALS(                   \
+			Meta,                                   \
+			_WL_MAP_ARGS(                           \
+				Meta,                               \
+				_WL_ARG_CONSTRUCTOR_,               \
+				MAC_NONE,                           \
+				_WL_METHOD_ARGS(__VA_ARGS__)        \
+			)                                       \
+		)                                           \
 	},
 
 #define _WL_BUILTIN(Spec, Suffix) MAC_CAT2(_WL_NAME(Spec), Suffix)
@@ -610,7 +610,7 @@
 	_WL_FOREACH_BUILTIN(Spec, _WL_DEFINE_BUILTIN);                       \
 	_WL_FOREACH_REQUEST(Spec, _WL_DEFINE_REQUEST);                       \
 	used section(wlifaces) const wl_interface _WL_INTERFACE(Spec)[1] = { \
-		{CStringL(MAC_STR(_WL_TYPE(Spec))),                              \
+		{STR(MAC_STR(_WL_TYPE(Spec))),                                   \
 		 _WL_MAX_VERSION(Spec),                                          \
 		 _WL_BUILTIN_COUNT(Spec),                                        \
 		 _WL_REQUEST_COUNT(Spec),                                        \

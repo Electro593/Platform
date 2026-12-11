@@ -149,18 +149,16 @@ static sys_fd
 ConnectToSocket(void)
 {
 	sys_fd Socket;
-	string WaylandSocket = Platform_GetEnvParam(CStringL("WAYLAND_SOCKET"));
+	string WaylandSocket = Platform_GetEnvParam(STR("WAYLAND_SOCKET"));
 
-	if (WaylandSocket.Length) {
-		// TODO: Clear this from env
-		// Platform_ClearEnvParam(CStringL("WAYLAND_SOCKET"));
-	}
+	if (WaylandSocket.Length)
+		Platform_SetEnvParam(STR("WAYLAND_SOCKET"), NString());
 
 	if (String_TryParseS32(WaylandSocket, &Socket) && IsSocketConnected(Socket))
 		return Socket;
 
-	string XdgRuntimeDir  = Platform_GetEnvParam(CStringL("XDG_RUNTIME_DIR"));
-	string WaylandDisplay = Platform_GetEnvParam(CStringL("WAYLAND_DISPLAY"));
+	string XdgRuntimeDir  = Platform_GetEnvParam(STR("XDG_RUNTIME_DIR"));
+	string WaylandDisplay = Platform_GetEnvParam(STR("WAYLAND_DISPLAY"));
 	if (WaylandDisplay.Length) {
 		if (WaylandDisplay.Text[0] == '/') {
 			Stack_Push();

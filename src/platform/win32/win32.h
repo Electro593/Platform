@@ -10,26 +10,26 @@
 #ifndef _PLATFORM_WIN32_WIN32_H
 #define _PLATFORM_WIN32_WIN32_H
 
-#define INVALID_HANDLE_VALUE ((vptr)(s64)-1)
+#define INVALID_HANDLE_VALUE ((vptr) (s64) - 1)
 
-#define BRUSH_BLACK 4
-#define CW_USEDEFAULT ((s32)0x80000000)
-#define IDC_ARROW       ((c08*)((u64)((u16)(32512))))
-#define IDI_APPLICATION ((c08*)((u64)((u16)(32512))))
+#define BRUSH_BLACK		4
+#define CW_USEDEFAULT	((s32) 0x80000000)
+#define IDC_ARROW		((c08 *) ((u64) ((u16) (32512))))
+#define IDI_APPLICATION ((c08 *) ((u64) ((u16) (32512))))
 
-#define READ_CONTROL  0x00020000l
-#define SYNCHRONIZE   0x00100000l
-#define GENERIC_WRITE 0x40000000l
-#define GENERIC_READ  0x80000000l
-#define FILE_SHARE_READ 0x00000001
+#define READ_CONTROL		  0x00020000l
+#define SYNCHRONIZE			  0x00100000l
+#define GENERIC_WRITE		  0x40000000l
+#define GENERIC_READ		  0x80000000l
+#define FILE_SHARE_READ		  0x00000001
 #define FILE_ATTRIBUTE_NORMAL 0x80
 
-#define ERROR_SUCCESS          0l
-#define ERROR_FILE_NOT_FOUND   2l
-#define ERROR_PATH_NOT_FOUND   3l
+#define ERROR_SUCCESS		 0l
+#define ERROR_FILE_NOT_FOUND 2l
+#define ERROR_PATH_NOT_FOUND 3l
 #define ERROR_ALREADY_EXISTS 183l
 
-#define CREATE_NEW    1
+#define CREATE_NEW	  1
 #define CREATE_ALWAYS 2
 #define OPEN_EXISTING 3
 
@@ -45,24 +45,24 @@
 #define MOUSE_MOVE_RELATIVE 0x00
 #define MOUSE_MOVE_ABSOLUTE 0x01
 
-#define RI_MOUSE_LEFT_BUTTON_DOWN   0x0001
-#define RI_MOUSE_LEFT_BUTTON_UP     0x0002
-#define RI_MOUSE_RIGHT_BUTTON_DOWN  0x0004
-#define RI_MOUSE_RIGHT_BUTTON_UP    0x0008
+#define RI_MOUSE_LEFT_BUTTON_DOWN	0x0001
+#define RI_MOUSE_LEFT_BUTTON_UP		0x0002
+#define RI_MOUSE_RIGHT_BUTTON_DOWN	0x0004
+#define RI_MOUSE_RIGHT_BUTTON_UP	0x0008
 #define RI_MOUSE_MIDDLE_BUTTON_DOWN 0x0010
-#define RI_MOUSE_MIDDLE_BUTTON_UP   0x0020
-#define RI_MOUSE_BUTTON_4_DOWN      0x0040
-#define RI_MOUSE_BUTTON_4_UP        0x0080
-#define RI_MOUSE_BUTTON_5_DOWN      0x0100
-#define RI_MOUSE_BUTTON_5_UP        0x0200
+#define RI_MOUSE_MIDDLE_BUTTON_UP	0x0020
+#define RI_MOUSE_BUTTON_4_DOWN		0x0040
+#define RI_MOUSE_BUTTON_4_UP		0x0080
+#define RI_MOUSE_BUTTON_5_DOWN		0x0100
+#define RI_MOUSE_BUTTON_5_UP		0x0200
 
 #define CP_UTF8 65001
 
 #define HTCLIENT 1
 
-#define MA_ACTIVATE         1
-#define MA_ACTIVATEANDEAT   2
-#define MA_NOACTIVATE       3
+#define MA_ACTIVATE			1
+#define MA_ACTIVATEANDEAT	2
+#define MA_NOACTIVATE		3
 #define MA_NOACTIVATEANDEAT 4
 
 typedef u16			   win32_atom;
@@ -90,7 +90,7 @@ typedef s64 (*func_Win32_WindowCallback)(
 
 #define PAGE_READWRITE 0x04
 
-#define MEM_COMMIT  0x1000
+#define MEM_COMMIT	0x1000
 #define MEM_RESERVE 0x2000
 #define MEM_RELEASE 0x8000
 
@@ -98,61 +98,61 @@ typedef s64 (*func_Win32_WindowCallback)(
 #define WS_MAXIMIZEBOX 0x00010000
 #define WS_MINIMIZEBOX 0x00020000
 #define WS_THICKFRAME  0x00040000
-#define WS_SYSMENU     0x00080000
-#define WS_CAPTION     0x00C00000
-#define WS_VISIBLE     0x10000000
+#define WS_SYSMENU	   0x00080000
+#define WS_CAPTION	   0x00C00000
+#define WS_VISIBLE	   0x10000000
 
-#define WM_DESTROY        0x0002
-#define WM_SIZE           0x0005
-#define WM_SETFOCUS       0x0007
-#define WM_KILLFOCUS      0x0008
-#define WM_CLOSE          0x0010
-#define WM_QUIT           0x0012
+#define WM_DESTROY		  0x0002
+#define WM_SIZE			  0x0005
+#define WM_SETFOCUS		  0x0007
+#define WM_KILLFOCUS	  0x0008
+#define WM_CLOSE		  0x0010
+#define WM_QUIT			  0x0012
 #define WM_MOUSEACTIVATE  0x0021
-#define WM_INPUT          0x00FF
-#define WM_KEYDOWN        0x0100
-#define WM_KEYUP          0x0101
-#define WM_SYSKEYDOWN     0x0104
-#define WM_SYSKEYUP       0x0105
-#define WM_MOUSEMOVE      0x0200
-#define WM_LBUTTONDOWN    0x0201
-#define WM_LBUTTONUP      0x0202
-#define WM_SIZING         0x0214
+#define WM_INPUT		  0x00FF
+#define WM_KEYDOWN		  0x0100
+#define WM_KEYUP		  0x0101
+#define WM_SYSKEYDOWN	  0x0104
+#define WM_SYSKEYUP		  0x0105
+#define WM_MOUSEMOVE	  0x0200
+#define WM_LBUTTONDOWN	  0x0201
+#define WM_LBUTTONUP	  0x0202
+#define WM_SIZING		  0x0214
 #define WM_CAPTURECHANGED 0x0215
 
 #define PM_REMOVE 0x1
 
-#define PFD_TYPE_RGBA      0x00
-#define PFD_MAIN_PLANE     0x00
+#define PFD_TYPE_RGBA	   0x00
+#define PFD_MAIN_PLANE	   0x00
 #define PFD_DOUBLE_BUFFER  0x01
 #define PFD_DRAW_TO_WINDOW 0x04
 #define PFD_SUPPORT_OPENGL 0x20
 
-#define WGL_DRAW_TO_WINDOW_ARB    0x2001
-#define WGL_ACCELERATION_ARB      0x2003
-#define WGL_SUPPORT_OPENGL_ARB    0x2010
-#define WGL_DOUBLE_BUFFER_ARB     0x2011
-#define WGL_PIXEL_TYPE_ARB        0x2013
-#define WGL_COLOR_BITS_ARB        0x2014
-#define WGL_DEPTH_BITS_ARB        0x2022
-#define WGL_STENCIL_BITS_ARB      0x2023
+#define WGL_DRAW_TO_WINDOW_ARB	  0x2001
+#define WGL_ACCELERATION_ARB	  0x2003
+#define WGL_SUPPORT_OPENGL_ARB	  0x2010
+#define WGL_DOUBLE_BUFFER_ARB	  0x2011
+#define WGL_PIXEL_TYPE_ARB		  0x2013
+#define WGL_COLOR_BITS_ARB		  0x2014
+#define WGL_DEPTH_BITS_ARB		  0x2022
+#define WGL_STENCIL_BITS_ARB	  0x2023
 #define WGL_FULL_ACCELERATION_ARB 0x2027
-#define WGL_TYPE_RGBA_ARB         0x202B
-#define WGL_SAMPLE_BUFFERS_ARB    0x2041
-#define WGL_SAMPLES_ARB           0x2042
+#define WGL_TYPE_RGBA_ARB		  0x202B
+#define WGL_SAMPLE_BUFFERS_ARB	  0x2041
+#define WGL_SAMPLES_ARB			  0x2042
 
-#define WGL_CONTEXT_CORE_PROFILE_BIT_ARB       0x0001
-#define WGL_CONTEXT_DEBUG_BIT_ARB              0x0001
+#define WGL_CONTEXT_CORE_PROFILE_BIT_ARB	   0x0001
+#define WGL_CONTEXT_DEBUG_BIT_ARB			   0x0001
 #define WGL_CONTEXT_FORWARD_COMPATIBLE_BIT_ARB 0x0002
-#define WGL_CONTEXT_MAJOR_VERSION_ARB          0x2091
-#define WGL_CONTEXT_MINOR_VERSION_ARB          0x2092
-#define WGL_CONTEXT_LAYER_PLANE_ARB            0x2093
-#define WGL_CONTEXT_FLAGS_ARB                  0x2094
-#define WGL_CONTEXT_PROFILE_MASK_ARB           0x9126
+#define WGL_CONTEXT_MAJOR_VERSION_ARB		   0x2091
+#define WGL_CONTEXT_MINOR_VERSION_ARB		   0x2092
+#define WGL_CONTEXT_LAYER_PLANE_ARB			   0x2093
+#define WGL_CONTEXT_FLAGS_ARB				   0x2094
+#define WGL_CONTEXT_PROFILE_MASK_ARB		   0x9126
 
-#define STD_INPUT_HANDLE ((u32)-10)
-#define STD_OUTPUT_HANDLE ((u32)-11)
-#define STD_ERROR_HANDLE ((u32)-12)
+#define STD_INPUT_HANDLE  ((u32) - 10)
+#define STD_OUTPUT_HANDLE ((u32) - 11)
+#define STD_ERROR_HANDLE  ((u32) - 12)
 
 typedef enum win32_exception_disposition {
 	Win32Exception_ContinueExecution,
@@ -1123,6 +1123,7 @@ typedef struct win32_find_data_a {
 	c08				AlternateFileName[14];
 } win32_find_data_a;
 
+// clang-format off
 #define WIN32_FUNCS \
     IMPORT(Gdi32,    s32,                  ChoosePixelFormat,         win32_device_context DeviceContext, win32_pixel_format_descriptor *PixelFormatDescriptor) \
     IMPORT(User32,   b32,                  ClientToScreen,            win32_window Window, win32_point *Point) \
@@ -1177,6 +1178,7 @@ typedef struct win32_find_data_a {
     IMPORT(User32,   s64,                  SendMessageA,              win32_window Window, u32 Message, s64 WParam, s64 LParam) \
     IMPORT(User32,   b32,                  SetCursor,                 win32_cursor Cursor) \
     IMPORT(User32,   b32,                  SetCursorPos,              s32 X, s32 Y) \
+    IMPORT(Kernel32, b32,                  SetEnvironmentVariableW,   const c16 *Name, const c16 *Value) \
     IMPORT(Kernel32, void,                 SetLastError,              u32 ErrorCode) \
     IMPORT(Gdi32,    b32,                  SetPixelFormat,            win32_device_context DeviceContext, s32 Format, win32_pixel_format_descriptor *PixelFormatDescriptor) \
     IMPORT(User32,   b32,                  SetPropA,                  win32_window Window, c08 *Name, vptr Data) \
@@ -1200,14 +1202,15 @@ typedef struct win32_find_data_a {
     IMPORT(b08,                         ChoosePixelFormatARB,    win32_device_context DeviceContext, s32 *AttribListI, r32 *AttribListF, u32 MaxFormats, s32 *Formats, u32 *NumFormats) \
     IMPORT(win32_opengl_render_context, CreateContextAttribsARB, win32_device_context DeviceContext, win32_opengl_render_context ShareContext, s32 *AttribList) \
     IMPORT(b08,                         SwapIntervalEXT,         s32 Num)
+// clang-format on
 
-#define IMPORT(Module, ReturnType, Name, ...) \
-    typedef ReturnType func_Win32_##Name(__VA_ARGS__);
+#define IMPORT(Module, ReturnType, Name, ...)          \
+	typedef ReturnType func_Win32_##Name(__VA_ARGS__);
 #define X WIN32_FUNCS
 #include <x.h>
 
-#define IMPORT(ReturnType, Name, ...) \
-    typedef ReturnType func_WGL_##Name(__VA_ARGS__);
+#define IMPORT(ReturnType, Name, ...)                \
+	typedef ReturnType func_WGL_##Name(__VA_ARGS__);
 #define X WGL_FUNCS_TYPE_1 WGL_FUNCS_TYPE_2
 #include <x.h>
 

@@ -19,9 +19,13 @@ typedef struct array_list {
 #define ARRAY_LIST(Type) array_list
 
 #define ARRAY_LIST_FOREACH(...) _FOREACH(_ARRAY_LIST_FOREACH, 4, __VA_ARGS__)
-#define _ARRAY_LIST_FOREACH(List, value, Value, I) \
-	for (u32 I = 0; I < (List)->Count; I = (List)->Count) \
-		for (value Value; I < (List)->Count && (Value = *(value*) ArrayList_At(List, I), TRUE); I++)
+#define _ARRAY_LIST_FOREACH(List, value, Value, I)                            \
+	for (u32 I = 0; I < (List)->Count; I = (List)->Count)                     \
+		for (                                                                 \
+			value Value; I < (List)->Count                                    \
+						 && (Value = *(value *) ArrayList_At(List, I), TRUE); \
+			I++                                                               \
+		)
 
 typedef struct array_deque {
 	vptr Data;
@@ -32,9 +36,14 @@ typedef struct array_deque {
 } array_deque;
 
 #define ARRAY_DEQUE_FOREACH(...) _FOREACH(_ARRAY_DEQUE_FOREACH, 4, __VA_ARGS__)
-#define _ARRAY_DEQUE_FOREACH(I, value, Value, Deque) \
-	for (u32 I = 0; I < (Deque)->Count; I = (Deque)->Count) \
-		for (value Value; I < (Deque)->Count && (Value = *(value*) ArrayDeque_At(Deque, I), TRUE); I++)
+#define _ARRAY_DEQUE_FOREACH(I, value, Value, Deque)               \
+	for (u32 I = 0; I < (Deque)->Count; I = (Deque)->Count)        \
+		for (                                                      \
+			value Value;                                           \
+			I < (Deque)->Count                                     \
+			&& (Value = *(value *) ArrayDeque_At(Deque, I), TRUE); \
+			I++                                                    \
+		)
 
 typedef struct hashmap {
 	heap_handle *Data;
@@ -53,15 +62,32 @@ typedef struct hashmap {
 	hash_func Hash;
 } hashmap;
 
-#define HASH_VACANT  0
+#define HASH_VACANT	 0
 #define HASH_DELETED 1
 
-#define HASHMAP_FOREACH(I, Hash, key, Key, value, Value, Map) \
-	for (usize I = 0; I < (Map)->Capacity; I++) \
-		for (usize Hash = *(usize*) ((Map)->Data->Data + (Map)->EntrySize * I); Hash >= 2; ) \
-			for (key Key = *(key*) ((Map)->Data->Data + (Map)->EntrySize * I + sizeof(usize)); Hash; ) \
-				for (value Value = *(value*) ((Map)->Data->Data + (Map)->EntrySize * I + sizeof(usize) + (Map)->KeySize); Hash; Hash = 0)
+#define HASHMAP_FOREACH(I, Hash, key, Key, value, Value, Map)          \
+	for (usize I = 0; I < (Map)->Capacity; I++)                        \
+		for (                                                          \
+			usize Hash =                                               \
+				*(usize *) ((Map)->Data->Data + (Map)->EntrySize * I); \
+			Hash >= 2;                                                 \
+		)                                                              \
+			for (                                                      \
+				key Key = *(key *) ((Map)->Data->Data                  \
+									+ (Map)->EntrySize * I             \
+									+ sizeof(usize));                  \
+				Hash;                                                  \
+			)                                                          \
+				for (                                                  \
+					value Value = *(value *) ((Map)->Data->Data        \
+											  + (Map)->EntrySize * I   \
+											  + sizeof(usize)          \
+											  + (Map)->KeySize);       \
+					Hash;                                              \
+					Hash = 0                                           \
+				)
 
+// clang-format off
 #define SET_FUNCS \
 	EXPORT(vptr,        BinarySearchArray,     vptr *Array, u32 Start, u32 End, vptr Target, type Type, cmp_func Func, vptr Param, u32 *IndexOut) \
 	EXPORT(void,        QuickSort,             vptr Data, usize ElementSize, usize ElementCount, s08 (*Cmp)(vptr A, vptr B)) \
@@ -89,9 +115,11 @@ typedef struct hashmap {
 	EXPORT(hashmap,     HashMap_Init,          heap *Heap, u32 KeySize, u32 ValueSize) \
 	EXPORT(vptr,        HashMap_GetRef,        hashmap *Map, vptr Key) \
 	EXPORT(b08,         HashMap_Get,           hashmap *Map, vptr Key, vptr ValueOut) \
+	EXPORT(bool,        HashMap_Set,           hashmap *Map, void *Key, void *Value, void *StoredKeyOut, void *PrevValueOut) \
 	EXPORT(b08,         HashMap_Remove,        hashmap *Map, vptr Key, vptr KeyOut, vptr ValueOut) \
 	EXPORT(vptr,        HashMap_Add,           hashmap *Map, vptr Key, vptr Value) \
 	EXPORT(void,        HashMap_Free,          hashmap *Map)
+// clang-format on
 
 #endif
 
@@ -172,10 +200,10 @@ QuickSort(
 	s08 (*Cmp)(vptr A, vptr B)
 )
 {
-#define QSORT_SWAP(A, B) \
-	do { \
+#define QSORT_SWAP(A, B)                     \
+	do {                                     \
 		Mem_Cpy(Stack + SP, A, ElementSize); \
-		Mem_Cpy(A, B, ElementSize); \
+		Mem_Cpy(A, B, ElementSize);          \
 		Mem_Cpy(B, Stack + SP, ElementSize); \
 	} while (0)
 
@@ -596,6 +624,31 @@ HashMap_Get(hashmap *Map, vptr Key, vptr ValueOut)
 	vptr Value = HashMap_GetRef(Map, Key);
 	if (Value && ValueOut) Mem_Cpy(ValueOut, Value, Map->ValueSize);
 	return !!Value;
+}
+
+internal bool
+HashMap_Set(
+	hashmap *Map,
+	void	*Key,
+	void	*Value,
+	void	*StoredKeyOut,
+	void	*PrevValueOut
+)
+{
+	u08 *Entry = HashMap_GetRef(Map, Key);
+	if (!Entry) {
+		HashMap_Add(Map, Key, Value);
+		if (StoredKeyOut) Mem_Cpy(StoredKeyOut, Key, Map->KeySize);
+		if (PrevValueOut) Mem_Set(PrevValueOut, 0, Map->ValueSize);
+		return true;
+	}
+
+	// TODO: A Mem_Swap could be useful
+	Assert(ValueOut != Value);
+	if (StoredKeyOut) Mem_Cpy(StoredKeyOut, Entry - Map->KeySize, Map->KeySize);
+	if (PrevValueOut) Mem_Cpy(PrevValueOut, Entry, Map->ValueSize);
+	Mem_Cpy(Entry, Value, Map->ValueSize);
+	return false;
 }
 
 internal b08

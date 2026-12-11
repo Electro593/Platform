@@ -15,8 +15,8 @@ typedef void func_Module_Update(platform_state *State);
 typedef void func_Module_Deinit(platform_state *State);
 typedef void func_Module_Unload(platform_state *State);
 
-#define FONTS_DIR    "assets/fonts/"
-#define SHADERS_DIR  "assets/shaders/"
+#define FONTS_DIR	 "assets/fonts/"
+#define SHADERS_DIR	 "assets/shaders/"
 #define TEXTURES_DIR "assets/textures/"
 
 struct platform_module {
@@ -308,6 +308,7 @@ memcmp(vptr A, vptr B, usize Bytes)
 
 #pragma GCC diagnostic pop
 
+// clang-format off
 #define PLATFORM_SHARED_FUNCS \
 	EXPORT(void,             Platform_Exit,                  u32 ExitCode) \
 	EXPORT(void,             Platform_CreateWindow,          c08 *Name, u32 Width, u32 Height) \
@@ -316,11 +317,14 @@ memcmp(vptr A, vptr B, usize Bytes)
 	EXPORT(vptr,             Platform_AllocateMemory,        u64 Size) \
 	EXPORT(void,             Platform_CloseFile,             file_handle FileHandle) \
 	EXPORT(void,             Platform_FreeMemory,            vptr Base, u64 Size) \
+	EXPORT(string,           Platform_GetEnvParam,           string Name) \
 	EXPORT(u64,              Platform_GetFileLength,         file_handle FileHandle) \
 	EXPORT(b08,              Platform_GetFileTime,           c08 *FileName, datetime *CreationTime, datetime *LastAccessTime, datetime *LastWriteTime) \
 	EXPORT(usize,            Platform_GetPageSize,           void) \
 	EXPORT(timestamp,        Platform_GetTimestamp,          void) \
 	EXPORT(r64,              Platform_GetSecondsElapsed,     timestamp From, timestamp To) \
+	EXPORT(string,           Platform_SetEnvParam,           string Key, string Value) \
+	EXPORT(void,             Platform_SetProcEnvParam,       string Key, string Value) \
 	EXPORT(void,             Platform_UnloadModule,          platform_module *Module) \
 	EXPORT(b08,              Platform_ReloadModule,          platform_module *Module) \
 	EXPORT(platform_module*, Platform_LoadModule,            string Name) \
@@ -336,13 +340,13 @@ memcmp(vptr A, vptr B, usize Bytes)
 	EXPORT(void,             Platform_DestroyMutex,          mutex_handle *Mutex) \
 	EXPORT(void,             Platform_LockMutex,             mutex_handle *Mutex) \
 	EXPORT(void,             Platform_UnlockMutex,           mutex_handle *Mutex) \
-	EXPORT(string,           Platform_GetEnvParam,           string Name) \
 	EXPORT(s08,              Platform_CmpFileTime,           datetime A, datetime B) \
 	EXPORT(b08,              Platform_OpenFile,              file_handle *FileHandle, c08 *FileName, file_mode OpenMode) \
 	EXPORT(u64,              Platform_ReadFile,              file_handle FileHandle, vptr Dest, u64 Length, u64 Offset) \
 	EXPORT(void,             Platform_WriteConsole,          string Message) \
 	EXPORT(void,             Platform_WriteError,            string Message, u32 Exit) \
 	EXPORT(u64,              Platform_WriteFile,             file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
+// clang-format on
 
 #endif
 
@@ -392,13 +396,9 @@ typedef struct _platform_buf {
 	c08	 *Data;
 } _platform_buf;
 
-#define _BufInit(BUF, SIZE)      \
-	c08 _##BUF##Data[SIZE];      \
-	_platform_buf BUF = {        \
-		.Size     = 0,           \
-		.Capacity = (SIZE),      \
-		.Data     = _##BUF##Data \
-	};
+#define _BufInit(BUF, SIZE)                                                    \
+	c08			  _##BUF##Data[SIZE];                                          \
+	_platform_buf BUF = {.Size = 0, .Capacity = (SIZE), .Data = _##BUF##Data};
 
 inline internal string
 _BufToStr(_platform_buf *Buf)
@@ -529,7 +529,7 @@ Platform_ReloadModule(platform_module *Module)
 	if (Module->IsUtil) {
 		util_funcs Funcs = *(util_funcs *) Module->Funcs;
 #define EXPORT(R, N, ...) N = Funcs.N;
-#define X UTIL_FUNCS
+#define X				  UTIL_FUNCS
 #include <x.h>
 		_G.UtilIsLoaded = TRUE;
 	}
@@ -540,7 +540,7 @@ Platform_ReloadModule(platform_module *Module)
 internal platform_module *
 Platform_LoadModule(string Name)
 {
-	platform_module	 _UtilModule = { 0 };
+	platform_module	 _UtilModule = {0};
 	platform_module *Module;
 
 #ifdef _WIN32
@@ -613,11 +613,25 @@ Platform_LoadModule(string Name)
 }
 
 internal string
-Platform_GetEnvParam(string Name)
+Platform_GetEnvParam(string Key)
 {
 	string Value;
-	if (HashMap_Get(&_G.EnvTable, &Name, &Value)) return Value;
+	if (HashMap_Get(&_G.EnvTable, &Key, &Value)) return Value;
 	return EString();
+}
+
+internal string
+Platform_SetEnvParam(string Key, string Value)
+{
+	string StoredKey, OldValue;
+
+	if (Value.Text)
+		HashMap_Set(&_G.EnvTable, &Key, &Value, &StoredKey, &OldValue);
+	else if (!HashMap_Remove(&_G.EnvTable, &Key, &StoredKey, &OldValue))
+		return NString();
+
+	Platform_SetProcEnvParam(StoredKey, Value);
+	return OldValue;
 }
 
 #endif
