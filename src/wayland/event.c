@@ -59,36 +59,38 @@ GetArgSize(char C)
 
 static void
 GetArgData(
-	client					  *Client,
-	event					  *Event,
-	const wl_interface_method *Method,
-	usize					  *CI,
-	usize					  *WI,
-	usize					  *FI,
-	char					   C,
-	void					  *DataOut
+	client *Client,
+	event  *Event,
+	usize  *CI,
+	usize  *WI,
+	usize  *FI,
+	char	C,
+	void   *DataOut
 )
 {
+	wl_uint *Words = Event->Data;
+	wl_file *Files = (wl_file *) (Event->Data + Event->WordCount);
+
 	switch (C) {
 		case 'i':
-			wl_int Int = Event->Words[(*WI)++];
+			wl_int Int = Words[(*WI)++];
 			if (DataOut) *(wl_int *) DataOut = Int;
 			break;
 		case 'u':
-			wl_uint Uint = Event->Words[(*WI)++];
+			wl_uint Uint = Words[(*WI)++];
 			if (DataOut) *(wl_uint *) DataOut = Uint;
 			break;
 		case 'r':
-			wl_fixed Fixed = Event->Words[(*WI)++];
+			wl_fixed Fixed = Words[(*WI)++];
 			if (DataOut) *(wl_fixed *) DataOut = Fixed;
 			break;
 		case 'f':
-			wl_file File = Event->Files[(*FI)++];
+			wl_file File = Files[(*FI)++];
 			if (DataOut) *(wl_file *) DataOut = File;
 			break;
 		case 's':
-			usize StringLength = Event->Words[(*WI)++];
-			void *StringText   = &Event->Words[*WI];
+			usize StringLength = Words[(*WI)++];
+			void *StringText   = &Words[*WI];
 			*WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
 			if (DataOut) {
 				if (StringLength)
@@ -101,33 +103,34 @@ GetArgData(
 			}
 			break;
 		case 'a':
-			usize ArraySize = Event->Words[(*WI)++];
-			void *ArrayData = &Event->Words[*WI];
+			usize ArraySize = Words[(*WI)++];
+			void *ArrayData = &Words[*WI];
 			*WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
 			if (DataOut)
 				*(wl_array *) DataOut =
 					WlArray(ArraySize, ArraySize ? ArrayData : nullptr);
 			break;
 		case 'n':
-			const wl_interface *Interface = Method->Constructors[(*CI)++];
+			const wl_interface *Interface =
+				Event->Method->Constructors[(*CI)++];
 			if (!Interface) {
-				usize NameLength = Event->Words[(*WI)++];
+				usize NameLength = Words[(*WI)++];
 				*WI += ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
 				(*WI)++;
 			}
-			u32 NewId = Event->Words[(*WI)++];
+			u32 NewId = Words[(*WI)++];
 			if (DataOut)
 				*(wl_object **) DataOut = &GetObject(Client, NewId)->Wl;
 			break;
 		case 'o':
-			u32 ObjectId = Event->Words[(*WI)++];
+			u32 ObjectId = Words[(*WI)++];
 			if (DataOut) {
 				object *Object			= GetObject(Client, ObjectId);
 				*(wl_object **) DataOut = Object ? &Object->Wl : nullptr;
 			}
 			break;
 		case 'd':
-			u32 DestroyedId = Event->Words[(*WI)++];
+			u32 DestroyedId = Words[(*WI)++];
 			if (DataOut) {
 				object *Object			= GetObject(Client, DestroyedId);
 				*(wl_object **) DataOut = Object ? &Object->Wl : nullptr;
@@ -135,54 +138,57 @@ GetArgData(
 			break;
 		default: Assert(false);
 	}
-
-	if (*WI == 1) (*WI)++;
 }
 
 static void
 DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
 {
-	const wl_interface_method *Method =
-		&Event->Object->Wl.Interface->Events[Event->Opcode];
+	Assert(Client);
+	Assert(Event);
 
-	for (usize I = 0, CI = 0, WI = 0, FI = 0; I < Method->Format.Length; I++) {
-		char C = Method->Format.Text[I];
-		if (I < Method->Format.Length - 1 && Method->Format.Text[I + 1] == '?')
-			I++;
+	wl_uint *Words = Event->Data;
+	wl_file *Files = (wl_file *) (Event->Data + Event->WordCount);
 
+	string Format = Event->Method->Format;
+	for (usize I = 1, CI = 0, WI = 0, FI = 0; I < Format.Length; I++) {
+		char C = Format.Text[I];
+		if (I < Format.Length - 1 && Format.Text[I + 1] == '?') I++;
 		switch (C) {
 			case 'i': WI++; break;
 			case 'u': WI++; break;
 			case 'r': WI++; break;
 			case 'f':
-				if (!Handled) Sys_Close(Event->Files[FI++]);
+				if (!Handled) Sys_Close(Files[FI++]);
 				break;
 			case 's':
-				usize StringLength = Event->Words[WI++];
+				usize StringLength = Words[WI++];
 				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
 				break;
 			case 'a':
-				usize ArraySize = Event->Words[WI++];
+				usize ArraySize = Words[WI++];
 				WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
 				break;
 			case 'n':
-				const wl_interface *Interface = Method->Constructors[CI++];
+				const wl_interface *Interface =
+					Event->Method->Constructors[CI++];
 				if (!Interface) {
-					usize NameLength = Event->Words[WI++];
+					usize NameLength = Words[WI++];
 					WI +=
 						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
 					WI++;
 				}
-				u32 NewId = Event->Words[WI++];
-				if (!Handled) ReleaseObject(Client, NewId, true);
-				ReleaseObject(Client, NewId, false);
+				u32 NewId = Words[WI++];
+				if (NewId) {
+					if (!Handled) ReleaseObject(Client, NewId, true);
+					ReleaseObject(Client, NewId, false);
+				}
 				break;
 			case 'o':
-				u32 ObjectId = Event->Words[WI++];
+				u32 ObjectId = Words[WI++];
 				if (ObjectId) ReleaseObject(Client, ObjectId, false);
 				break;
 			case 'd':
-				u32 DestroyedId = Event->Words[WI++];
+				u32 DestroyedId = Words[WI++];
 				if (DestroyedId) {
 					if (Dispatched) ReleaseObject(Client, DestroyedId, true);
 					ReleaseObject(Client, DestroyedId, false);
@@ -190,12 +196,14 @@ DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
 				break;
 			default: Assert(false);
 		}
-
-		if (WI == 1) WI++;
 	}
 
-	Heap_FreeA(Event->Words);
-	Heap_FreeA(Event->Files);
+	if (Event->Object) {
+		if (Format.Text[0] == 'd' && Dispatched)
+			ReleaseObject(Client, Event->Object->Wl.Id, true);
+		ReleaseObject(Client, Event->Object->Wl.Id, false);
+	}
+
 	Heap_FreeA(Event);
 }
 
@@ -291,7 +299,7 @@ ReleaseQueue(queue *Queue, bool Destroy)
 				&Queue->Ref,
 				&Ref,
 				RefCount << 1 | Destroyed,
-				ATOMIC_FENCE_NONE
+				ATOMIC_FENCE_STORE
 			);
 		} else {
 			Success =
@@ -306,6 +314,7 @@ ReleaseQueue(queue *Queue, bool Destroy)
 					Queue->Next	 = Event->Next;
 					DestroyEvent(Client, Event, false, false);
 				}
+				Queue->Last = nullptr;
 				Platform_UnlockMutex(&Queue->EventLock);
 				WakeReaders(Client);
 				Destroy = false;
@@ -326,15 +335,17 @@ ReleaseQueue(queue *Queue, bool Destroy)
 #if defined(_X64)
 
 static usize
-GetCallHandlerStackSize(const wl_interface_method *Method)
+GetCallHandlerStackSize(event *Event)
 {
+	Assert(Event);
+
 	usize RegsSize	= 6 * sizeof(usize);
 	usize StackSize = RegsSize;
 
-	for (usize I = 0, RO = 0; I < Method->Format.Length; I++) {
-		char C = Method->Format.Text[I];
-		if (I < Method->Format.Length - 1 && Method->Format.Text[I + 1] == '?')
-			I++;
+	string Format = Event->Method->Format;
+	for (usize I = 0, RO = 0; I < Format.Length; I++) {
+		char C = Format.Text[I];
+		if (I < Format.Length - 1 && Format.Text[I + 1] == '?') I++;
 
 		usize ArgSize = ALIGN_UP(GetArgSize(C), sizeof(usize));
 		if (ArgSize <= 2 * sizeof(usize) && ArgSize + RO <= RegsSize)
@@ -345,25 +356,25 @@ GetCallHandlerStackSize(const wl_interface_method *Method)
 	return ALIGN_UP(StackSize, sizeof(usize)) | sizeof(usize);
 }
 
-used bool
-FillCallHandlerStack(
-	client					  *Client,
-	event					  *Event,
-	const wl_interface_method *Method,
-	void					  *Stack
-)
+used void
+FillCallHandlerStack(client *Client, event *Event, void *Stack)
 {
+	Assert(Client);
+	Assert(Event);
+	Assert(Stack);
+	Assert(Event->Object);
+
 	usize RegsSize = 6 * sizeof(usize);
 
+	string Format = Event->Method->Format;
 	for (
-		usize I = 0, CI = 0, WI = 0, FI = 0, RO = 0, SO = 0;
-		I < Method->Format.Length;
+		usize I = 0, CI = 0, WI = 0, FI = 0, RO = 0, SO = RegsSize;
+		I < Format.Length;
 		I++
 	)
 	{
-		char C = Method->Format.Text[I];
-		if (I < Method->Format.Length - 1 && Method->Format.Text[I + 1] == '?')
-			I++;
+		char C = Format.Text[I];
+		if (I < Format.Length - 1 && Format.Text[I + 1] == '?') I++;
 
 		usize  ArgSize = ALIGN_UP(GetArgSize(C), sizeof(usize));
 		usize *Data;
@@ -375,35 +386,26 @@ FillCallHandlerStack(
 			SO	 += ArgSize;
 		}
 
-		GetArgData(Client, Event, Method, &CI, &WI, &FI, C, Data);
-		if (WI == 2 && !*(wl_object **) Data) return false;
+		if (I) GetArgData(Client, Event, &CI, &WI, &FI, C, Data);
+		else *(wl_object **) Data = &Event->Object->Wl;
 	}
-
-	return true;
 }
 
-extern bool CallHandler(
-	client					  *Client,
-	event					  *Event,
-	const wl_interface_method *Method,
-	const void				  *Handler,
-	usize					   StackSize
-);
+extern bool
+CallHandler(client *Client, event *Event, const void *Handler, usize StackSize);
 
 __asm__(
-	".pushsection text					\n"
+	".pushsection .text					\n"
 	".global CallHandler				\n"
 	".hidden CallHandler				\n"
 	".type CallHandler, @function		\n"
 	"CallHandler:						\n"
 	"	push rbp						\n"
 	"	mov  rbp, rsp					\n"
-	"	push rcx						\n"
-	"	sub  rsp, r8					\n"
-	"	mov  rcx, rsp					\n"
+	"	push rdx						\n"
+	"	sub  rsp, rcx					\n"
+	"	mov  rdx, rsp					\n"
 	"	call FillCallHandlerStack		\n"
-	"	test al, al						\n"
-	"	jz   .return					\n"
 	"	pop  rdi						\n"
 	"	pop  rsi						\n"
 	"	pop  rdx						\n"
@@ -411,12 +413,10 @@ __asm__(
 	"	pop  r8							\n"
 	"	pop  r9							\n"
 	"	call [rbp - 8]					\n"
-	"	mov  eax, 1						\n"
-	".return:							\n"
 	"	leave							\n"
 	"	ret								\n"
 	".size CallHandler, . - CallHandler	\n"
-	".popsection text					\n"
+	".popsection						\n"
 );
 
 #endif
@@ -440,19 +440,27 @@ DispatchEvent(client *Client, event *Event)
 	Assert(Client);
 	Assert(Event);
 
-	const void *Handler = AtomicFetch(
-		&Event->Object->Wl.Events[Event->Opcode],
-		ATOMIC_FENCE_NONE
-	);
+	object *Object = Event->Object;
 
-	const wl_interface_method *Method =
-		&Event->Object->Wl.Interface->Events[Event->Opcode];
+	const void *Handler = nullptr;
+	if (Object) {
+		Handler = AtomicFetch(&Object->Wl.Events[Event->Opcode]);
+		if (!GetObject(Client, Object->Wl.Id) || !IsConnected(Client))
+			Handler = nullptr;
 
-	usize StackSize = GetCallHandlerStackSize(Method);
-	bool  Handled =
-		Handler && CallHandler(Client, Event, Method, Handler, StackSize);
+		if (Object->Wl.Id == MIN_CLIENT_OBJECT_ID) {
+			switch (Event->Opcode) {
+				case 0 : Disconnect(Client); break;
+				case 1 : FreeObjectId(Client, Event->Data[0]); break;
+				default: Assert(false);
+			}
+		}
 
-	DestroyEvent(Client, Event, true, Handled);
+		if (Handler)
+			CallHandler(Client, Event, Handler, GetCallHandlerStackSize(Event));
+	}
+
+	DestroyEvent(Client, Event, true, Handler);
 }
 
 bool

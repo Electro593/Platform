@@ -26,8 +26,8 @@
 #define CLIENT_CHUNK_COUNT			(32 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
 #define SERVER_CHUNK_COUNT			(24 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
 
-typedef struct client client;
-typedef struct queue  queue;
+struct client;
+struct queue;
 
 typedef usize object_ref;
 
@@ -46,28 +46,28 @@ typedef struct object {
 } object;
 
 typedef struct display_object {
-	client * const Client;
+	struct client * const Client;
 
 	object Object;
 } display_object;
 
-const object *ToObject(const wl_object *WlObject);
-object		 *ToObjectMut(wl_object *WlObject);
-client		 *ObjectClient(const object *Object);
+const object  *ToObject(const wl_object *WlObject);
+object		  *ToObjectMut(wl_object *WlObject);
+struct client *ObjectClient(const object *Object);
 
-wl_display *ClientDisplay(client *Client);
+wl_display *ClientDisplay(struct client *Client);
 
-void LinkQueue(object *Object, queue *Queue);
+void LinkQueue(object *Object, struct queue *Queue);
 
-u32	 AllocateObjectId(client *Client);
-void FreeObjectId(client *Client, u32 Id);
+u32	 AllocateObjectId(struct client *Client);
+void FreeObjectId(struct client *Client, u32 Id);
 
-void InitObjects(client *Client);
+void InitObjects(struct client *Client);
 
 // TODO: Display roundtrip
 
 object *CreateObject(
-	client			   *Client,
+	struct client	   *Client,
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
@@ -82,8 +82,8 @@ object *CreateChildObject(
 object *CreateShimObject(const object *Object);
 
 /// \pre The calling thread must have already acquired the object.
-object *GetObject(const client *Client, u32 Id);
+object *GetObject(const struct client *Client, u32 Id);
 
-object *AcquireObject(const client *Client, u32 Id);
-void	ReleaseObject(client *Client, u32 Id, bool Destroy);
+object *AcquireObject(const struct client *Client, u32 Id);
+void	ReleaseObject(struct client *Client, u32 Id, bool Destroy);
 void	DestroyObject(object *Object, bool FollowShim);

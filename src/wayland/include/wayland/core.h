@@ -50,7 +50,7 @@
 		AtomicStore(&WlCallback->Events->Done, DisplaySyncDone);                \
                                                                                 \
 		timeout Start = StartTimeout(Timeout);                                  \
-		if (Shim->Flush(Shim, Start))                                           \
+		if (Flush(Client, Start))                                               \
 			while (!Done && IsConnected(Client) && NextEvent(Queue, Start));    \
                                                                                 \
 		if (!Done) WlCallback->DestroyClient(WlCallback);                       \

@@ -21,14 +21,15 @@ typedef struct client client;
 typedef struct event {
 	struct event *Next;
 
-	object *Object;
-	u16		Opcode;
+	const wl_interface_method *Method;
 
+	object *Object;
+
+	u16 Opcode;
 	u16 WordCount;
 	u16 FileCount;
 
-	wl_uint *Words;
-	wl_file *Files;
+	wl_uint Data[];
 } event;
 
 typedef struct queue {

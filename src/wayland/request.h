@@ -9,8 +9,9 @@
 
 #pragma once
 
-#include "timeout.h"
+#include "client.h"
 #include "object.h"
+#include "timeout.h"
 
 #include <platform/linux/linux.h>
 #include <shared.h>
