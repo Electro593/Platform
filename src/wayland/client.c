@@ -40,6 +40,40 @@ IsSocketConnected(sys_fd Socket)
 }
 
 static s32
+PollSocketForRead(sys_fd Socket, timeout Timeout)
+{
+	if (Socket < 0) return -SYS_ECONNRESET;
+
+	while (true) {
+		s32 Remaining = Timeout.Milli;
+		if (Timeout.Milli > 0 && !TimeoutRemainingMilli(Timeout, &Remaining))
+			return -SYS_ETIMEDOUT;
+
+		sys_pollfd Poll = {
+			.FileDescriptor	 = Socket,
+			.RequestedEvents = SYS_POLLIN
+		};
+		s32 Result = Sys_Poll(&Poll, 1, Remaining);
+
+		if (Result == -SYS_EINTR) {
+			if (!Timeout.Milli) return -SYS_ETIMEDOUT;
+			continue;
+		}
+
+		if (Result < 0) return Result;
+
+		if (Poll.ReturnedEvents & (SYS_POLLERR | SYS_POLLNVAL))
+			return -SYS_ECONNRESET;
+
+		if (Poll.ReturnedEvents & SYS_POLLIN) return 0;
+
+		if (Poll.ReturnedEvents & SYS_POLLHUP) return -SYS_ECONNRESET;
+
+		return -SYS_ETIMEDOUT;
+	}
+}
+
+static s32
 PollSocketForWrite(sys_fd Socket, timeout Timeout)
 {
 	if (Socket < 0) return -SYS_ECONNRESET;
@@ -149,6 +183,82 @@ ConnectToSocket(void)
 	}
 
 	return -SYS_ENOENT;
+}
+
+static s32
+ReadFromSocket(
+	sys_fd Socket,
+	usize *WordsSize,
+	usize *FilesSize,
+	void  *Words,
+	void  *Files
+)
+{
+	if (Socket < 0) return -SYS_ECONNRESET;
+
+	Assert(WordsSize);
+	Assert(*WordsSize);
+	Assert(FilesSize);
+	Assert(Words);
+	Assert(Files);
+	Assert((usize) Files % sizeof(wl_file) == 0);
+	Assert(*FilesSize % sizeof(wl_file) == 0);
+
+	sys_cmsg   CMsg;
+	sys_msghdr Message = {
+		.IOVectors	   = &(sys_iovec){Words, *WordsSize},
+		.IOVectorCount = 1,
+		.Control	   = &CMsg,
+		.ControlSize   = sizeof(CMsg)
+	};
+
+	while (true) {
+		ssize Result = Sys_RecvMsg(
+			Socket,
+			&Message,
+			SYS_MSG_DONTWAIT | SYS_MSG_CMSG_CLOEXEC
+		);
+
+		if (Result == -SYS_EINTR) continue;
+		if (Result == -SYS_EAGAIN) return -SYS_EAGAIN;
+		if (Result == -SYS_EBADF || Result == -SYS_ECONNRESET)
+			return -SYS_ECONNRESET;
+
+		Assert(Result >= 0);
+		if (Result <= 0) return -SYS_ECONNRESET;
+
+		usize		 FileBytesRead = 0;
+		usize		 HeaderOffset  = 0;
+		sys_cmsghdr *Header		   = nullptr;
+		while (HeaderOffset < Message.ControlSize) {
+			sys_cmsghdr *ControlHeader =
+				(sys_cmsghdr *) ((u08 *) Message.Control + HeaderOffset);
+			HeaderOffset += ALIGN_UP(ControlHeader->Length, sizeof(usize));
+			if (ControlHeader->Type == SYS_SCM_RIGHTS) {
+				Header = ControlHeader;
+				break;
+			}
+		}
+
+		bool CTrunc = Message.Flags & SYS_MSG_CTRUNC;
+		Assert(!CTrunc);
+		if (Header) {
+			Assert(Header->Level == SYS_SOL_SOCKET);
+			FileBytesRead = Header->Length - sizeof(sys_cmsghdr);
+			Assert(FileBytesRead % sizeof(sys_fd) == 0);
+			if (FileBytesRead > *FilesSize || CTrunc) {
+				for (usize I = 0; I < FileBytesRead / sizeof(sys_fd); I++)
+					Sys_Close(((wl_file *) Header->Data)[I]);
+				return -SYS_ENOMEM;
+			}
+			Mem_Cpy(Files, Header->Data, FileBytesRead);
+		}
+		if (CTrunc) return -SYS_ENOMEM;
+
+		*WordsSize = Result;
+		*FilesSize = FileBytesRead;
+		return 0;
+	}
 }
 
 static s32
@@ -439,6 +549,69 @@ DestroyClient(client *Client)
 	Platform_FreeMemory(Client->Heap, Client->DataSize);
 }
 
+event *
+PollInternal(client *Client, timeout Timeout)
+{
+	Assert(Client);
+
+	while (true) {
+		// TODO
+		event *Event = nullptr;
+		if (Event) return Event;
+
+		if (Client->InWordsSize == Client->BufferSize) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_BUFFER_OVERFLOW,
+				"the server sent too much data before the next file descriptor"
+			);
+			return nullptr;
+		}
+
+		usize WordsSize = Client->BufferSize - Client->InWordsSize;
+		usize FilesSize = Client->BufferSize - Client->InFilesSize;
+		s32	  Result	= ReadFromSocket(
+			AtomicFetch(&Client->Socket),
+			&WordsSize,
+			&FilesSize,
+			Client->InWords + Client->InWordsBase + Client->InWordsSize,
+			Client->InFiles + Client->InFilesBase + Client->InFilesSize
+		);
+
+		if (!Result) {
+			Client->InWordsSize += WordsSize;
+			Client->InFilesSize += FilesSize;
+		}
+
+		if (Result == -SYS_ENOMEM) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_BUFFER_OVERFLOW,
+				"the server sent too many files before the next message"
+			);
+			return nullptr;
+		}
+
+		if (Result == -SYS_EAGAIN)
+			Result = PollSocketForRead(
+				AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE),
+				Timeout
+			);
+
+		if (Result == -SYS_ETIMEDOUT) return nullptr;
+
+		if (Result) {
+			if (Disconnect(Client))
+				ClientError(
+					Client,
+					WL_CLIENT_ERROR_DISCONNECTED,
+					"lost connection to the wayland server"
+				);
+			return nullptr;
+		}
+	}
+}
+
 s32
 FlushInternal(client *Client, timeout Timeout)
 {
@@ -479,7 +652,7 @@ FlushInternal(client *Client, timeout Timeout)
 				ClientError(
 					Client,
 					WL_CLIENT_ERROR_DISCONNECTED,
-					"lost client to the wayland server"
+					"lost connection to the wayland server"
 				);
 			return -SYS_ECONNRESET;
 		}

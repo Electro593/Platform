@@ -391,7 +391,7 @@ FillCallHandlerStack(client *Client, event *Event, void *Stack)
 	}
 }
 
-extern bool
+extern void
 CallHandler(client *Client, event *Event, const void *Handler, usize StackSize);
 
 __asm__(

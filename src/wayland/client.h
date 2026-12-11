@@ -62,6 +62,9 @@ void ClientErrorV(const object *Object, u32 Code, string Format, va_list Args);
 client *CreateClient(void);
 void	DestroyClient(client *Client);
 
+/// \pre Must be holding \ref client.InRef.
+event *PollInternal(client *Client, timeout Timeout);
+
 /// \pre Must be holding \ref client.OutLock.
 s32	 FlushInternal(client *Client, timeout Timeout);
 bool Flush(client *Client, timeout Timeout);
