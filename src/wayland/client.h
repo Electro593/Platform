@@ -10,6 +10,7 @@
 #pragma once
 
 #include "event.h"
+#include "queue.h"
 #include "object.h"
 #include "timeout.h"
 
@@ -35,6 +36,7 @@ typedef struct client {
 	const wl_interface **RegisteredInterfaces;
 
 	atomic usize QueueCount;
+	queue *DefaultQueue;
 
 	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;

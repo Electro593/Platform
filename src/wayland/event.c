@@ -280,7 +280,7 @@ ReadEventHeader(client *Client)
 			WordsSizeNeeded,
 			2 * sizeof(wl_uint)
 		);
-		ReleaseObject(Client, ObjectId, false);
+		if (Object) ReleaseObject(Client, ObjectId, false);
 		return false;
 	}
 
@@ -294,7 +294,7 @@ ReadEventHeader(client *Client)
 			WordsSizeNeeded,
 			sizeof(wl_uint)
 		);
-		ReleaseObject(Client, ObjectId, false);
+		if (Object) ReleaseObject(Client, ObjectId, false);
 		return false;
 	}
 
@@ -305,11 +305,9 @@ ReadEventHeader(client *Client)
 			Object,
 			WL_CLIENT_ERROR_BAD_EVENT,
 			"object only has %u events",
-			Opcode,
-			Interface->Name,
 			Interface->EventCount
 		);
-		ReleaseObject(Client, ObjectId, false);
+		if (Object) ReleaseObject(Client, ObjectId, false);
 		return false;
 	}
 
@@ -334,7 +332,7 @@ ReadEventHeader(client *Client)
 			"failed to allocate %zu bytes for event",
 			EventSize
 		);
-		ReleaseObject(Client, ObjectId, false);
+		if (Object) ReleaseObject(Client, ObjectId, false);
 		return false;
 	}
 
@@ -417,8 +415,8 @@ ReadEvent(client *Client)
 			case 'r': WI++; break;
 			case 'f': break;
 			case 's':
-				if (WI >= Event->WordCount) break;
-				usize StringLength = Words[WI++];
+				if (++WI > Event->WordCount) break;
+				usize StringLength = Words[WI - 1];
 				void *StringText   = &Words[WI];
 				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
 				if (WI > Event->WordCount) break;
@@ -457,8 +455,8 @@ ReadEvent(client *Client)
 				}
 				break;
 			case 'a':
-				if (WI >= Event->WordCount) break;
-				usize ArraySize = Words[WI++];
+				if (++WI > Event->WordCount) break;
+				usize ArraySize = Words[WI - 1];
 				WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
 				break;
 			case 'n':
@@ -466,8 +464,8 @@ ReadEvent(client *Client)
 					Event->Interface->Events[Event->Opcode].Constructors[CI++];
 				u32 Version = 0;
 				if (!Interface) {
-					if (WI >= Event->WordCount) break;
-					usize NameLength = Words[WI++];
+					if (++WI > Event->WordCount) break;
+					usize NameLength = Words[WI - 1];
 					void *NameText	 = &Words[WI];
 					WI +=
 						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
@@ -504,13 +502,13 @@ ReadEvent(client *Client)
 					}
 
 					AI++;
-					if (WI >= Event->WordCount) break;
-					Version = Words[WI++];
+					if (++WI > Event->WordCount) break;
+					Version = Words[WI - 1];
 					AI++;
 				}
 
-				if (WI >= Event->WordCount) break;
-				u32		NewId	  = Words[WI++];
+				if (++WI > Event->WordCount) break;
+				u32		NewId	  = Words[WI - 1];
 				object *NewObject = CreateChildObject(
 					Object ? Object : &Client->Display->Object,
 					Interface,
@@ -525,8 +523,8 @@ ReadEvent(client *Client)
 				}
 				break;
 			case 'o':
-				if (WI >= Event->WordCount) break;
-				u32 ObjectId = Words[WI++];
+				if (++WI > Event->WordCount) break;
+				u32 ObjectId = Words[WI - 1];
 				if (!Nullable && !ObjectId) {
 					EventArgError(
 						Client,
@@ -541,8 +539,8 @@ ReadEvent(client *Client)
 					Words[WI - 1] = 0;
 				break;
 			case 'd':
-				if (WI >= Event->WordCount) break;
-				u32 DestroyedId = Words[WI++];
+				if (++WI > Event->WordCount) break;
+				u32 DestroyedId = Words[WI - 1];
 				if (!Nullable && !DestroyedId) {
 					EventArgError(
 						Client,
@@ -742,8 +740,9 @@ HandleEvent(client *Client, event *Event)
 
 	const void *Handler = nullptr;
 	if (Event->ObjectId) {
-		object *Object = GetObject(Client, Event->ObjectId);
-		if (Object && IsConnected(Client))
+		bool	IsDisplay = Event->ObjectId == MIN_CLIENT_OBJECT_ID;
+		object *Object	  = GetObject(Client, Event->ObjectId);
+		if (Object && (IsConnected(Client) || IsDisplay))
 			Handler = AtomicFetch(&Object->Wl.Events[Event->Opcode]);
 
 		if (Handler) {

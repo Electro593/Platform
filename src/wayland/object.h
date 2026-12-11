@@ -64,7 +64,7 @@ void LinkQueue(object *Object, struct queue *Queue);
 u32	 AllocateObjectId(struct client *Client);
 void FreeObjectId(struct client *Client, u32 Id);
 
-void InitObjects(struct client *Client);
+display_object *CreateDisplayObject(struct client *Client);
 
 object *CreateChildObject(
 	const object	   *Parent,

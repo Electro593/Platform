@@ -422,6 +422,8 @@ ClientErrorV(
 )
 {
 	Disconnect(Client);
+	if (!Client->Display) return;
+
 	wl_display *WlDisplay = ClientDisplay(Client);
 
 	void (*Error)(wl_display *, const wl_object *, u32, string) =
@@ -444,7 +446,13 @@ ClientError(client *Client, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ClientErrorV(Client, &Client->Display->Object, Code, CString(Format), Args);
+	ClientErrorV(
+		Client,
+		Client->Display ? &Client->Display->Object : nullptr,
+		Code,
+		CString(Format),
+		Args
+	);
 	VA_End(Args);
 }
 
@@ -503,25 +511,25 @@ CreateClient(void)
 		|| !Client->InFiles
 		|| !Client->OutWords
 		|| !Client->OutFiles)
-	{
-		Sys_MUnmap(Data, DataSize);
-		Sys_Close(Socket);
-		return nullptr;
-	}
+		goto cleanup;
 
 	Platform_CreateMutex(&Client->RegistrationLock);
 	Platform_CreateMutex(&Client->IdLock);
 	Platform_CreateMutex(&Client->OutLock);
-	InitObjects(Client);
 
-	if (!Client->Display) {
-		Sys_MUnmap(Data, DataSize);
-		Sys_Close(Socket);
-		return nullptr;
-	}
+	Client->DefaultQueue = CreateQueue(Client);
+	if (!Client->DefaultQueue) goto cleanup;
+
+	Client->Display = CreateDisplayObject(Client);
+	if (!Client->Display) goto cleanup;
 
 	AtomicFence(ATOMIC_FENCE_STORE);
 	return Client;
+
+cleanup:
+	Sys_MUnmap(Data, DataSize);
+	Sys_Close(Socket);
+	return nullptr;
 }
 
 void
@@ -557,6 +565,7 @@ DestroyClient(client *Client)
 		ToQueue(AtomicExchange(&Client->Display->Object.Wl.Queue, nullptr)),
 		false
 	);
+	ReleaseQueue(Client->DefaultQueue, true);
 
 	// TODO: Can I make this re-callable?
 	u32 QueueCount = AtomicFetch(&Client->QueueCount, ATOMIC_FENCE_FETCH);

@@ -77,12 +77,7 @@ CreateQueue(client *Client)
 			"failed to allocate %zu bytes for queue",
 			sizeof(QueueDefn)
 		);
-		wl_queue *WlQueue =
-			AtomicFetch(&Client->Display->Object.Wl.Queue, ATOMIC_FENCE_NONE);
-		if (!WlQueue) return nullptr;
-		Queue = WlQueue ? ToQueue(WlQueue) : nullptr;
-		AcquireQueue(Queue);
-		return Queue;
+		return nullptr;
 	}
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
 

@@ -19,6 +19,8 @@ DisplaySyncDone(wl_callback *This, u32 Data)
 	*(bool *) This->UserData = true;
 }
 
+// TODO: Connect by fd or socket name
+
 wl_display *
 WlDisplay(void)
 {

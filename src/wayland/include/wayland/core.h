@@ -33,6 +33,12 @@
 		DestroyObject(ToObjectMut((wl_object *) This), false);               \
 	})
 
+// TODO: Debug callback
+// Could be useful to split out the error callback from internal too
+
+// TODO: Expose manual poll
+
+// TODO: LastError builtin
 /// The error callback on client errors is not re-entrant!
 #define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
 	Def(WlDisplay, wl_display)                                                 \
@@ -50,8 +56,13 @@
 		Shim->LinkQueue(Shim, WlQueue);                                        \
                                                                                \
 		wl_callback *WlCallback = Shim->Requests->Sync(Shim);                  \
-		bool		 Done		= false;                                       \
-		WlCallback->UserData	= &Done;                                       \
+		if (!WlCallback) {                                                     \
+			Shim->DestroyClient(Shim);                                         \
+			WlQueue->Destroy(WlQueue);                                         \
+			return false;                                                      \
+		}                                                                      \
+		bool Done			 = false;                                          \
+		WlCallback->UserData = &Done;                                          \
 		AtomicStore(&WlCallback->Events->Done, DisplaySyncDone);               \
                                                                                \
 		timeout Start = StartTimeout(Timeout);                                 \

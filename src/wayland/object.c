@@ -194,8 +194,8 @@ GetInterfaceOffset(client *Client, const wl_interface *Interface)
 		if (Client->RegisteredInterfaces[I] == Interface) return I << 2 | 2;
 
 	usize Offset =
-		((usize) Interface >> 5) & MASK(_WORD_SIZE - REFCOUNT_BITS - 2);
-	if (Offset == ((usize) Interface >> 5)) return Offset;
+		((usize) Interface >> 5) & MASK(_WORD_SIZE - REFCOUNT_BITS - 4);
+	if (Offset == ((usize) Interface >> 5)) return Offset << 2;
 
 	return 0;
 }
@@ -205,7 +205,7 @@ GetUnpackedInterface(client *Client, usize Offset)
 {
 	if (Offset & 1) return WL_INTERFACES_START + (Offset >> 1);
 	if (Offset & 2) return Client->RegisteredInterfaces[Offset >> 2];
-	return (const wl_interface *) (Offset >> 2 << 5);
+	return (const wl_interface *) (Offset << 3);
 }
 
 u32
@@ -377,7 +377,6 @@ InitializeObject(
 
 	void *Data =
 		Heap_AllocateA(Client->Heap, ObjectSize + BuiltinsSize + EventsSize);
-	if (IsDisplay) Client->Display = Data;
 	if (!Data) {
 		ClientError(
 			Client,
@@ -490,7 +489,7 @@ CreateShimObject(const object *Object)
 	object	 *Base	  = AcquireObject(Client, Object->Wl.Id, nullptr);
 	wl_queue *WlQueue = AtomicFetch(&Object->Wl.Queue);
 
-	return InitializeObject(
+	object *Shim = InitializeObject(
 		Client,
 		Base ? Object->Wl.Id : 0,
 		Object->Wl.Version,
@@ -498,10 +497,13 @@ CreateShimObject(const object *Object)
 		WlQueue,
 		Base
 	);
+
+	if (!Shim && Base) ReleaseObject(Client, Object->Wl.Id, false);
+	return Shim;
 }
 
-void
-InitObjects(client *Client)
+display_object *
+CreateDisplayObject(client *Client)
 {
 	Assert(Client);
 	Platform_LockMutex(&Client->IdLock);
@@ -515,7 +517,7 @@ InitObjects(client *Client)
 			sizeof(object_id_range)
 		);
 		Platform_UnlockMutex(&Client->IdLock);
-		return;
+		return nullptr;
 	}
 
 	*Client->FreeIds = (object_id_range){
@@ -526,16 +528,17 @@ InitObjects(client *Client)
 
 	Platform_UnlockMutex(&Client->IdLock);
 
-	queue *Queue = CreateQueue(Client);
-	if (!Queue) return;
-
-	CreateObject(
+	object *Object = CreateObject(
 		Client,
 		MIN_CLIENT_OBJECT_ID,
 		0,
 		WlDisplayInterface,
-		&Queue->Wl
+		&Client->DefaultQueue->Wl
 	);
+	if (!Object) return nullptr;
+
+	return (display_object *) ((u08 *) Object
+							   - OFFSET_OF(display_object, Object));
 }
 
 object *

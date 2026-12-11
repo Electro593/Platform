@@ -9,7 +9,6 @@
 
 #pragma once
 
-#include "client.h"
 #include "event.h"
 #include "timeout.h"
 
@@ -17,8 +16,10 @@
 #include <shared.h>
 #include <wayland.h>
 
+struct client;
+
 typedef struct queue {
-	client * const Client;
+	struct client *Client;
 
 	atomic usize Ref;
 
@@ -31,7 +32,7 @@ typedef struct queue {
 
 queue *ToQueue(wl_queue *WlQueue);
 
-queue *CreateQueue(client *Client);
+queue *CreateQueue(struct client *Client);
 void   AcquireQueue(queue *Queue);
 void   ReleaseQueue(queue *Queue, bool Destroy);
 
