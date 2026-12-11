@@ -183,12 +183,12 @@ static void
 EventError(
 	client		   *Client,
 	event		   *Event,
+	object		   *Object,
 	wl_client_error Code,
 	char		   *Format,
 	...
 )
 {
-	object *Object = GetObject(Client, Event->ObjectId);
 	va_list Args;
 	VA_Start(Args, Format);
 	Stack_Push();
@@ -255,13 +255,14 @@ ReadEventHeader(client *Client)
 	u16 WordsSizeNeeded = Words[1] >> 16;
 
 	const wl_interface *Interface;
-	object			   *Object = AcquireObject(Client, Words[0], &Interface);
+	object			   *Object = AcquireObject(Client, ObjectId, &Interface);
 
 	event ErrorEvent = {.ObjectId = ObjectId, .Opcode = Opcode};
 	if (!Interface) {
 		EventError(
 			Client,
 			&ErrorEvent,
+			Object,
 			WL_CLIENT_ERROR_BAD_EVENT,
 			"object does not exist",
 			ObjectId
@@ -273,11 +274,13 @@ ReadEventHeader(client *Client)
 		EventError(
 			Client,
 			&ErrorEvent,
+			Object,
 			WL_CLIENT_ERROR_BAD_EVENT,
 			"event size %u must be at least %u bytes",
 			WordsSizeNeeded,
 			2 * sizeof(wl_uint)
 		);
+		ReleaseObject(Client, ObjectId, false);
 		return false;
 	}
 
@@ -285,11 +288,13 @@ ReadEventHeader(client *Client)
 		EventError(
 			Client,
 			&ErrorEvent,
+			Object,
 			WL_CLIENT_ERROR_BAD_EVENT,
 			"event size %u must be aligned to %u bytes",
 			WordsSizeNeeded,
 			sizeof(wl_uint)
 		);
+		ReleaseObject(Client, ObjectId, false);
 		return false;
 	}
 
@@ -297,12 +302,14 @@ ReadEventHeader(client *Client)
 		EventError(
 			Client,
 			&ErrorEvent,
+			Object,
 			WL_CLIENT_ERROR_BAD_EVENT,
 			"object only has %u events",
 			Opcode,
 			Interface->Name,
 			Interface->EventCount
 		);
+		ReleaseObject(Client, ObjectId, false);
 		return false;
 	}
 
@@ -327,6 +334,7 @@ ReadEventHeader(client *Client)
 			"failed to allocate %zu bytes for event",
 			EventSize
 		);
+		ReleaseObject(Client, ObjectId, false);
 		return false;
 	}
 
@@ -416,7 +424,7 @@ ReadEvent(client *Client)
 				if (WI > Event->WordCount) break;
 
 				string String = NString();
-				if (String.Length)
+				if (StringLength)
 					String = CLEString(
 						StringText,
 						StringLength - 1,
@@ -509,9 +517,12 @@ ReadEvent(client *Client)
 					Version,
 					NewId
 				);
-				if (!NewObject) break;
-				NewObject = AcquireObject(Client, NewId, nullptr);
-				Assert(NewObject);
+				if (NewObject) {
+					NewObject = AcquireObject(Client, NewId, nullptr);
+					Assert(NewObject);
+				} else {
+					Words[WI - 1] = 0;
+				}
 				break;
 			case 'o':
 				if (WI >= Event->WordCount) break;
@@ -558,6 +569,14 @@ ReadEvent(client *Client)
 				Event->WordCount * sizeof(wl_uint)
 			);
 			goto cleanup;
+		}
+	}
+
+	if (Event->ObjectId == MIN_CLIENT_OBJECT_ID) {
+		switch (Event->Opcode) {
+			case 0 : Disconnect(Client); break;
+			case 1 : FreeObjectId(Client, Event->Data[0]); break;
+			default: Assert(false);
 		}
 	}
 
@@ -625,6 +644,8 @@ cleanup:
 	usize	 FilesNeeded = Client->EventFileBytesNeeded / sizeof(wl_file);
 	for (usize I = 0; I < Event->FileCount - FilesNeeded; I++)
 		Sys_Close(Files[I]);
+
+	Heap_FreeA(Event);
 
 	Client->PartialEvent   = nullptr;
 	Client->BadEventBuffer = true;
@@ -724,14 +745,6 @@ HandleEvent(client *Client, event *Event)
 		object *Object = GetObject(Client, Event->ObjectId);
 		if (Object && IsConnected(Client))
 			Handler = AtomicFetch(&Object->Wl.Events[Event->Opcode]);
-
-		if (Event->ObjectId == MIN_CLIENT_OBJECT_ID) {
-			switch (Event->Opcode) {
-				case 0 : Disconnect(Client); break;
-				case 1 : FreeObjectId(Client, Event->Data[0]); break;
-				default: Assert(false);
-			}
-		}
 
 		if (Handler) {
 			usize StackSize = GetCallHandlerStackSize(Event);

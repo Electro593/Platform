@@ -194,8 +194,8 @@ GetInterfaceOffset(client *Client, const wl_interface *Interface)
 		if (Client->RegisteredInterfaces[I] == Interface) return I << 2 | 2;
 
 	usize Offset =
-		((usize) Interface >> 3) & MASK(_WORD_SIZE - REFCOUNT_BITS - 2);
-	if (Offset == ((usize) Interface >> 2 << 5)) return Offset;
+		((usize) Interface >> 5) & MASK(_WORD_SIZE - REFCOUNT_BITS - 2);
+	if (Offset == ((usize) Interface >> 5)) return Offset;
 
 	return 0;
 }
@@ -514,6 +514,7 @@ InitObjects(client *Client)
 			"failed to allocate %zu bytes for object id range",
 			sizeof(object_id_range)
 		);
+		Platform_UnlockMutex(&Client->IdLock);
 		return;
 	}
 
@@ -526,6 +527,7 @@ InitObjects(client *Client)
 	Platform_UnlockMutex(&Client->IdLock);
 
 	queue *Queue = CreateQueue(Client);
+	if (!Queue) return;
 
 	CreateObject(
 		Client,

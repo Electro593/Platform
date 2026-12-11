@@ -30,6 +30,7 @@ typedef struct client {
 
 	atomic sys_fd Socket;
 
+	mutex_handle		 RegistrationLock;
 	atomic usize		 RegisteredInterfaceCount;
 	const wl_interface **RegisteredInterfaces;
 

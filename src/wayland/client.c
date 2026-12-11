@@ -509,6 +509,7 @@ CreateClient(void)
 		return nullptr;
 	}
 
+	Platform_CreateMutex(&Client->RegistrationLock);
 	Platform_CreateMutex(&Client->IdLock);
 	Platform_CreateMutex(&Client->OutLock);
 	InitObjects(Client);
@@ -572,6 +573,7 @@ DestroyClient(client *Client)
 
 	Platform_DestroyMutex(&Client->OutLock);
 	Platform_DestroyMutex(&Client->IdLock);
+	Platform_DestroyMutex(&Client->RegistrationLock);
 
 	Sys_Close(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);
 
@@ -583,36 +585,32 @@ void
 RegisterInterface(client *Client, const wl_interface *Interface)
 {
 	Assert(Interface);
+	Platform_LockMutex(&Client->RegistrationLock);
 
+	if (FindInterface(Client, Interface->Name)) {
+		Platform_UnlockMutex(&Client->RegistrationLock);
+		return;
+	}
+
+	usize Count = AtomicFetch(&Client->RegisteredInterfaceCount);
 	usize MaxInterfaces =
 		Client->BufferSize / sizeof(Client->RegisteredInterfaces[0]);
 
-	usize Count =
-		AtomicFetch(&Client->RegisteredInterfaceCount, ATOMIC_FENCE_NONE);
-	while (true) {
-		if (Count == MaxInterfaces) {
-			ClientError(
-				Client,
-				WL_CLIENT_ERROR_TOO_MANY_INTERFACES,
-				"cannot register more than %zu custom interfaces",
-				MaxInterfaces
-			);
-			return;
-		}
-
-		bool Success = AtomicCompareExchange(
-			&Client->RegisteredInterfaceCount,
-			&Count,
-			Count + 1,
-			ATOMIC_FENCE_NONE
+	if (Count == MaxInterfaces) {
+		ClientError(
+			Client,
+			WL_CLIENT_ERROR_TOO_MANY_INTERFACES,
+			"cannot register more than %zu custom interfaces",
+			MaxInterfaces
 		);
-
-		if (Success) {
-			Client->RegisteredInterfaces[Count] = Interface;
-			AtomicFence(ATOMIC_FENCE_STORE);
-			return;
-		}
+		Platform_UnlockMutex(&Client->RegistrationLock);
+		return;
 	}
+
+	Client->RegisteredInterfaces[Count] = Interface;
+	AtomicFetchAdd(&Client->RegisteredInterfaceCount, 1, ATOMIC_FENCE_STORE);
+
+	Platform_UnlockMutex(&Client->RegistrationLock);
 }
 
 const wl_interface *
