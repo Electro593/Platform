@@ -46,7 +46,7 @@ WlArrayClone(heap *Heap, wl_array Array)
 	if (!Array.Size) return WlArray(0, nullptr);
 	u32 *Data =
 		Heap ? Heap_AllocateA(Heap, Array.Size) : Stack_Allocate(Array.Size);
-	Mem_Cpy(Data, Array.Data, Array.Size);
+	if (Data) Mem_Cpy(Data, Array.Data, Array.Size);
 	return WlArray(Array.Size, Data);
 }
 

@@ -28,7 +28,7 @@ typedef struct client {
 
 	atomic sys_fd Socket;
 
-	atomic u32					RegisteredInterfaceCount;
+	atomic usize				RegisteredInterfaceCount;
 	const wl_interface * const *RegisteredInterfaces;
 
 	atomic usize QueueCount;
@@ -36,6 +36,7 @@ typedef struct client {
 	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;
 	display_object		   *Display;
+	// TODO: Consider reserve + commit on write here
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
@@ -66,6 +67,7 @@ bool IsConnected(const client *Client);
 bool Disconnect(client *Client);
 
 void ClientErrorV(const object *Object, u32 Code, string Format, va_list Args);
+void ClientError(client *Client, wl_client_error Code, char *Format, ...);
 
 client *CreateClient(void);
 void	DestroyClient(client *Client);

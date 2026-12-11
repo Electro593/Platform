@@ -142,7 +142,7 @@ PackRef(unpacked_ref Unpacked)
 	Assert(Unpacked.Offset <= MASK(_WORD_SIZE - REFCOUNT_BITS - 2));
 	Assert(Unpacked.RefCount <= MASK(REFCOUNT_BITS));
 
-	return (Unpacked.Offset << (REFCOUNT_BITS - 2))
+	return (Unpacked.Offset << (REFCOUNT_BITS + 2))
 		 | ((usize) Unpacked.Released << (REFCOUNT_BITS + 1))
 		 | ((usize) Unpacked.Destroyed << REFCOUNT_BITS)
 		 | Unpacked.RefCount;
@@ -184,16 +184,19 @@ GetUnpackedObject(const client *Client, unpacked_ref Unpacked)
 static usize
 GetInterfaceOffset(client *Client, const wl_interface *Interface)
 {
-	if (WL_INTERFACES_START <= Interface && Interface <= WL_INTERFACES_STOP)
-		return ((usize) Interface - (usize) WL_INTERFACES_START) >> 4 | 0b0;
+	if (WL_INTERFACES_START <= Interface && Interface < WL_INTERFACES_STOP)
+		return ((usize) Interface - (usize) WL_INTERFACES_START) >> 4 | 1;
 
 	usize InterfaceCount =
 		AtomicFetch(&Client->RegisteredInterfaceCount, ATOMIC_FENCE_NONE);
 	for (usize I = 0; I < InterfaceCount; I++)
-		if (Client->RegisteredInterfaces[I] == Interface) return I << 2 | 0b01;
+		if (Client->RegisteredInterfaces[I] == Interface) return I << 2 | 2;
 
-	return (((usize) Interface >> 3) & MASK(_WORD_SIZE - REFCOUNT_BITS - 2))
-		 | 0b11;
+	usize Offset =
+		((usize) Interface >> 3) & MASK(_WORD_SIZE - REFCOUNT_BITS - 2);
+	if (Offset == (Offset >> 2 << 5)) return Offset;
+
+	return 0;
 }
 
 static const wl_interface *
@@ -245,6 +248,15 @@ FreeObjectIdImmediately(client *Client, u32 Id)
 	if (!*Range || Id < (*Range)->Start - 1) {
 		object_id_range *NewRange =
 			Heap_AllocateA(Client->Heap, sizeof(*NewRange));
+		if (!NewRange) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_NO_MEMORY,
+				"failed to allocate %zu bytes for object id range",
+				sizeof(*NewRange)
+			);
+			return;
+		}
 
 		*NewRange = (object_id_range){*Range, Id, Id};
 		*Range	  = NewRange;
@@ -294,7 +306,7 @@ FreeObjectId(client *Client, u32 Id)
 		);
 
 		if (Success) {
-			if (!Ref) FreeObjectIdImmediately(Client, Id);
+			if (!Unpacked.RefCount) FreeObjectIdImmediately(Client, Id);
 			return;
 		}
 	}
@@ -319,6 +331,17 @@ RegisterObject(client *Client, const object *Object)
 			// TODO: Allow large allocs
 			usize Size = ChunkSize * sizeof(Chunk[0]);
 			Chunk	   = Heap_AllocateA(Client->Heap, Size);
+			if (!Chunk) {
+				ClientError(
+					Client,
+					WL_CLIENT_ERROR_NO_MEMORY,
+					"failed to allocate %zu bytes for object ref chunk",
+					Size
+				);
+				Platform_UnlockMutex(&Client->IdLock);
+				return;
+			}
+
 			Mem_Set(Chunk, 0, Size);
 			atomic object_ref *OldChunk =
 				AtomicExchange(&Client->ObjectRefChunks[ChunkId], Chunk);
@@ -407,8 +430,7 @@ CreateObject(
 
 	if (Id) RegisterObject(Client, Object);
 
-	usize Offset = GetInterfaceOffset(Client, Interface);
-	if (Interface != GetUnpackedInterface(Client, Offset))
+	if (!GetInterfaceOffset(Client, Interface))
 		ObjectError(
 			Object,
 			WL_CLIENT_ERROR_UNREGISTERED_INTERFACE,
@@ -470,7 +492,17 @@ InitObjects(client *Client)
 	Assert(Client);
 	Platform_LockMutex(&Client->IdLock);
 
-	Client->FreeIds	 = Heap_AllocateA(Client->Heap, sizeof(object_id_range));
+	Client->FreeIds = Heap_AllocateA(Client->Heap, sizeof(object_id_range));
+	if (!Client->FreeIds) {
+		ClientError(
+			Client,
+			WL_CLIENT_ERROR_NO_MEMORY,
+			"failed to allocate %zu bytes for object id range",
+			sizeof(object_id_range)
+		);
+		return;
+	}
+
 	*Client->FreeIds = (object_id_range){
 		nullptr,
 		MIN_CLIENT_OBJECT_ID + 1,

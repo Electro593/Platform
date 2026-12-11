@@ -205,6 +205,8 @@ WriteFilesAndValidateV(request *Request, va_list Args)
 				WC++;
 				break;
 
+				// TODO: If this fails (full buffer), I could write remaining
+				// files later
 			case 'f': WriteFile(Request, VA_Next(Args, wl_file)); break;
 
 			case 's':

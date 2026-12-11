@@ -434,7 +434,7 @@ ClientErrorV(const object *Object, u32 Code, string Format, va_list Args)
 	}
 }
 
-static void
+void
 ClientError(client *Client, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
@@ -452,7 +452,7 @@ CreateClient(void)
 	usize PageSize = Platform_GetPageSize();
 
 	usize HeapSize = 16 * 1024 * 1024;
-	usize DataSize = HeapSize + 8 * PageSize;
+	usize DataSize = HeapSize + 9 * PageSize;
 	void *Data	   = Platform_AllocateMemory(DataSize);
 	if (!Data) {
 		Sys_Close(Socket);
@@ -463,34 +463,37 @@ CreateClient(void)
 	heap *Heap = Heap_Init(Data, HeapSize);
 
 	client *Client = Heap_AllocateA(Heap, sizeof(client));
-	*Client		   = (client){
-		.DataSize	= DataSize,
-		.Heap		= Heap,
-		.BufferSize = PageSize,
-		.Socket		= Socket,
-		.InWords	= CreateRingBuffer(
-			(u08 *) Data + HeapSize + 0 * PageSize,
-			PageSize,
-			1
-		),
-		.InFiles = CreateRingBuffer(
-			(u08 *) Data + HeapSize + 2 * PageSize,
-			PageSize,
-			1
-		),
-		.OutWords = CreateRingBuffer(
-			(u08 *) Data + HeapSize + 4 * PageSize,
-			PageSize,
-			1
-		),
-		.OutFiles = CreateRingBuffer(
-			(u08 *) Data + HeapSize + 6 * PageSize,
-			PageSize,
-			1
-		)
-	};
+	if (Client)
+		*Client = (client){
+			.DataSize			  = DataSize,
+			.Heap				  = Heap,
+			.BufferSize			  = PageSize,
+			.Socket				  = Socket,
+			.RegisteredInterfaces = (void *) (u08 *) Data + HeapSize,
+			.InWords			  = CreateRingBuffer(
+				(u08 *) Data + HeapSize + 1 * PageSize,
+				PageSize,
+				1
+			),
+			.InFiles = CreateRingBuffer(
+				(u08 *) Data + HeapSize + 3 * PageSize,
+				PageSize,
+				1
+			),
+			.OutWords = CreateRingBuffer(
+				(u08 *) Data + HeapSize + 5 * PageSize,
+				PageSize,
+				1
+			),
+			.OutFiles = CreateRingBuffer(
+				(u08 *) Data + HeapSize + 7 * PageSize,
+				PageSize,
+				1
+			)
+		};
 
-	if (!Client->InWords
+	if (!Client
+		|| !Client->InWords
 		|| !Client->InFiles
 		|| !Client->OutWords
 		|| !Client->OutFiles)

@@ -21,8 +21,8 @@
 
 #if defined(__GNUC__) || defined(__clang__)
 
-#define POP_WARNINGS()	pragma("GCC diagnostic pop")
 #define PUSH_WARNINGS() pragma("GCC diagnostic push")
+#define POP_WARNINGS()	pragma("GCC diagnostic pop")
 #define CLEAR_DEPRECATION_WARNING()                                \
 	pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
 
@@ -42,15 +42,15 @@
 
 #elif defined(_MSC_VER)
 
-#define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
-#define POP_WARNINGS()				pragma("warning(pop)")
 #define PUSH_WARNINGS()				pragma("warning(push)")
+#define POP_WARNINGS()				pragma("warning(pop)")
+#define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
 
 #define section(Name) __declspec(allocate(#Name "$m"))
 #define DECLARE_SECTION(Name, ...)                       \
-	pragma("section(\" #Name " $a\", " #__VA_ARGS__ ")") \
-	pragma("section(\" #Name " $m\", " #__VA_ARGS__ ")") \
-	pragma("section(\" #Name " $z\", " #__VA_ARGS__ ")")
+	pragma("section(\"" #Name "$a\", " #__VA_ARGS__ ")") \
+	pragma("section(\"" #Name "$m\", " #__VA_ARGS__ ")") \
+	pragma("section(\"" #Name "$z\", " #__VA_ARGS__ ")")
 #define DEFINE_SECTION(Name, Type)                                          \
 	__declspec(allocate(#Name "$a")) const Type SECTION_START(Name)[] = {}; \
 	__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};

@@ -220,6 +220,18 @@ CreateQueue(client *Client)
 	};
 
 	queue *Queue = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));
+	if (!Queue) {
+		ClientError(
+			Client,
+			WL_CLIENT_ERROR_NO_MEMORY,
+			"failed to allocate %zu bytes for queue",
+			sizeof(QueueDefn)
+		);
+		return AtomicFetch(
+			&Client->Display->Object.Wl.Queue,
+			ATOMIC_FENCE_NONE
+		);
+	}
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
 
 	Platform_CreateMutex(&Queue->EventLock);
@@ -337,11 +349,209 @@ ReleaseQueue(queue *Queue, bool Destroy)
 event *
 ReadEvent(client *Client)
 {
-	Assert(Client);
+	event *Event = Client->PartialEvent;
 
-	// TODO
+	if (!Event) {
+		if (Client->InWordsSize < 2 * sizeof(wl_uint)) return nullptr;
 
-	return nullptr;
+		wl_uint *Words = (wl_uint *) (Client->InWords + Client->InWordsBase);
+		Assert((usize) Words % sizeof(wl_uint) == 0);
+
+		u32 ObjectId		= Words[0];
+		u16 Opcode			= Words[1] & 0xFFFF;
+		u16 WordsSizeNeeded = Words[1] >> 16;
+		if (WordsSizeNeeded < 2 * sizeof(wl_uint)) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_BAD_EVENT,
+				"event size %u must be at least %u bytes",
+				WordsSizeNeeded,
+				2 * sizeof(wl_uint)
+			);
+			return nullptr;
+		}
+		if (WordsSizeNeeded % sizeof(wl_uint)) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_BAD_EVENT,
+				"event size %u must be aligned to %u bytes",
+				WordsSizeNeeded,
+				sizeof(wl_uint)
+			);
+			return nullptr;
+		}
+
+		const wl_interface *Interface;
+		object *Object = AcquireObject(Client, Words[0], &Interface);
+		if (!Interface) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_BAD_EVENT,
+				"object %u does not exist",
+				ObjectId
+			);
+			return nullptr;
+		}
+		if (!Object) ObjectId = 0;
+
+		if (Opcode >= Interface->EventCount) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_BAD_EVENT,
+				"event has opcode %d, but %s has only %d events",
+				Opcode,
+				Interface->Name,
+				Interface->EventCount
+			);
+			return nullptr;
+		}
+		const wl_interface_method *Method = &Interface->Events[Opcode];
+
+		usize FileCount = 0;
+		for (usize I = 0; I < Method->Format.Length; I++)
+			if (Method->Format.Text[I] == 'f') FileCount++;
+		usize FilesSizeNeeded = FileCount * sizeof(wl_file);
+
+		Client->InWordsSize -= 2 * sizeof(wl_uint);
+		Client->InWordsBase += 2 * sizeof(wl_uint);
+		Client->InWordsBase &= Client->BufferSize - 1;
+		WordsSizeNeeded		-= 2 * sizeof(wl_uint);
+		u16 WordCount		 = WordsSizeNeeded / sizeof(wl_uint);
+
+		usize EventSize = sizeof(event) + WordsSizeNeeded + FilesSizeNeeded;
+		Event			= Heap_AllocateA(Client->Heap, EventSize);
+		if (!Event) {
+			ClientError(
+				Client,
+				WL_CLIENT_ERROR_NO_MEMORY,
+				"failed to allocate %zu bytes for event",
+				EventSize
+			);
+			return nullptr;
+		}
+
+		*Event = (event){
+			nullptr,
+			Method,
+			ObjectId,
+			Opcode,
+			WordCount,
+			FileCount,
+		};
+
+		Client->PartialEvent		 = Event;
+		Client->EventWordBytesNeeded = WordsSizeNeeded;
+		Client->EventFileBytesNeeded = FilesSizeNeeded;
+	}
+
+	wl_uint *Words = Event->Data;
+	wl_file *Files = (wl_file *) (Event->Data + Event->WordCount);
+	static_assert(sizeof(Words[0]) == sizeof(Files[0]));
+
+	if (Client->EventWordBytesNeeded || Client->EventFileBytesNeeded) {
+		usize WordBytesToCopy = Client->EventWordBytesNeeded;
+		usize FileBytesToCopy = Client->EventFileBytesNeeded;
+		if (WordBytesToCopy > Client->InWordsSize)
+			WordBytesToCopy = Client->InWordsSize;
+		if (FileBytesToCopy > Client->InFilesSize)
+			FileBytesToCopy = Client->InFilesSize;
+
+		Mem_Cpy(
+			(u08 *) (Words + Event->WordCount) - Client->EventWordBytesNeeded,
+			Client->InWords + Client->InWordsBase,
+			WordBytesToCopy
+		);
+		Mem_Cpy(
+			(u08 *) (Files + Event->FileCount) - Client->EventFileBytesNeeded,
+			Client->InFiles + Client->InFilesBase,
+			FileBytesToCopy
+		);
+
+		Client->InWordsSize -= WordBytesToCopy;
+		Client->InFilesSize -= FileBytesToCopy;
+		Client->InWordsBase += WordBytesToCopy;
+		Client->InFilesBase += FileBytesToCopy;
+		Client->InWordsBase &= Client->BufferSize - 1;
+		Client->InFilesBase &= Client->BufferSize - 1;
+
+		Client->EventWordBytesNeeded -= WordBytesToCopy;
+		Client->EventFileBytesNeeded -= FileBytesToCopy;
+		if (Client->EventWordBytesNeeded || Client->EventFileBytesNeeded)
+			return nullptr;
+	}
+
+	object *Object = GetObject(Client, Event->ObjectId);
+
+	string Format = Event->Method->Format;
+	for (usize I = 1, CI = 0, WI = 0; I < Format.Length; I++) {
+		char C		  = Format.Text[I];
+		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
+		if (Nullable) I++;
+		switch (C) {
+			case 'i': WI++; break;
+			case 'u': WI++; break;
+			case 'r': WI++; break;
+			case 'f': break;
+			case 's':
+				usize StringLength = Words[WI++];
+				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
+				break;
+			case 'a':
+				usize ArraySize = Words[WI++];
+				WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
+				break;
+			case 'n':
+				const wl_interface *Interface =
+					Event->Method->Constructors[CI++];
+				u32 Version = 0;
+				if (!Interface) {
+					usize  NameLength = Words[WI++];
+					string Name =
+						CLEString(&Words[WI], NameLength, STRING_ENCODING_UTF8);
+					Interface = FindInterface(Client, Name);
+					WI +=
+						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
+					Version = Words[WI++];
+
+					if (!Interface) {
+						ClientError(
+							Client,
+							WL_CLIENT_ERROR_UNREGISTERED_INTERFACE,
+							"unregistered interface %s was requested by an "
+							"anonymous event constructor",
+							Name
+						);
+						Words[WI] = 0;
+						break;
+					}
+				}
+
+				u32 NewId = Words[WI++];
+				CreateChildObject(
+					Object ? Object : &Client->Display->Object,
+					Interface,
+					Version,
+					NewId
+				);
+				object *NewObject = AcquireObject(Client, NewId, nullptr);
+				Assert(NewObject);
+				break;
+			case 'o':
+				u32 ObjectId = Words[WI++];
+				if (ObjectId && !AcquireObject(Client, ObjectId, nullptr))
+					Words[WI - 1] = 0;
+				break;
+			case 'd':
+				u32 DestroyedId = Words[WI++];
+				if (DestroyedId && !AcquireObject(Client, DestroyedId, nullptr))
+					Words[WI - 1] = 0;
+				break;
+			default: Assert(false);
+		}
+	}
+
+	Client->PartialEvent = nullptr;
+	return Event;
 }
 
 #if defined(_X64)
@@ -529,6 +739,8 @@ NextEvent(queue *Queue, timeout Timeout)
 				if (Object) {
 					queue *Target = ToQueue(AtomicFetch(&Object->Wl.Queue));
 
+					// TODO: How can I prevent this from being destroyed
+					// before acquisition? Is this a problem elsewhere?
 					AcquireQueue(Target);
 					Platform_LockMutex(&Target->EventLock);
 					if (!(AtomicFetch(&Target->Ref, ATOMIC_FENCE_NONE) & 1)) {
