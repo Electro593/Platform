@@ -28,9 +28,15 @@ RequestError(request *Request, wl_client_error Code, char *Format, ...)
 	VA_Start(Args, Format);
 	Stack_Push();
 	ClientErrorV(
+		Request->Client,
 		Request->Object,
 		Code,
-		FStringL("in request %s: %s", Request->Method->Name, CString(Format)),
+		FStringL(
+			"in %s.Requests->%s: %s",
+			Request->Object->Wl.Interface->Name,
+			Request->Method->Name,
+			CString(Format)
+		),
 		Args
 	);
 	Stack_Pop();
@@ -44,10 +50,12 @@ RequestArgError(request *Request, wl_client_error Code, char *Format, ...)
 	VA_Start(Args, Format);
 	Stack_Push();
 	ClientErrorV(
+		Request->Client,
 		Request->Object,
 		Code,
 		FStringL(
-			"in request %s, argument %zu: %s",
+			"in %s.Requests->%s, argument %zu: %s",
+			Request->Object->Wl.Interface->Name,
 			Request->Method->Name,
 			Request->ArgIndex + 1,
 			CString(Format)

@@ -11,6 +11,7 @@
 
 #include "event.h"
 #include "object.h"
+#include "queue.h"
 #include "timeout.h"
 
 #include <platform/linux/linux.h>
@@ -411,11 +412,14 @@ Disconnect(client *Client)
 }
 
 void
-ClientErrorV(const object *Object, u32 Code, string Format, va_list Args)
+ClientErrorV(
+	client		 *Client,
+	const object *Object,
+	u32			  Code,
+	string		  Format,
+	va_list		  Args
+)
 {
-	Assert(Object);
-	client *Client = ObjectClient(Object);
-
 	Disconnect(Client);
 	wl_display *WlDisplay = ClientDisplay(Client);
 
@@ -439,7 +443,7 @@ ClientError(client *Client, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ClientErrorV(&Client->Display->Object, Code, CString(Format), Args);
+	ClientErrorV(Client, &Client->Display->Object, Code, CString(Format), Args);
 	VA_End(Args);
 }
 

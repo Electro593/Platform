@@ -66,7 +66,13 @@ void WakeReaders(client *Client);
 bool IsConnected(const client *Client);
 bool Disconnect(client *Client);
 
-void ClientErrorV(const object *Object, u32 Code, string Format, va_list Args);
+void ClientErrorV(
+	client		 *Client,
+	const object *Object,
+	u32			  Code,
+	string		  Format,
+	va_list		  Args
+);
 void ClientError(client *Client, wl_client_error Code, char *Format, ...);
 
 client *CreateClient(void);

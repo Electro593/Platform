@@ -9,19 +9,15 @@
 
 #pragma once
 
-#include "object.h"
-#include "timeout.h"
-
-#include <platform/shared.h>
 #include <shared.h>
 #include <wayland.h>
 
-typedef struct client client;
+struct client;
 
 typedef struct event {
 	struct event *Next;
 
-	const wl_interface_method *Method;
+	const wl_interface *Interface;
 
 	u32 ObjectId;
 	u16 Opcode;
@@ -32,23 +28,13 @@ typedef struct event {
 	wl_uint Data[];
 } event;
 
-typedef struct queue {
-	client * const Client;
+void DestroyEvent(
+	struct client *Client,
+	event		  *Event,
+	bool		   Dispatched,
+	bool		   Handled
+);
 
-	atomic usize Ref;
+event *ReadEvent(struct client *Client);
 
-	mutex_handle EventLock;
-	event		*Next;
-	event		*Last;
-
-	wl_queue Wl;
-} queue;
-
-queue *ToQueue(wl_queue *WlQueue);
-
-queue *CreateQueue(client *Client);
-void   AcquireQueue(queue *Queue);
-void   ReleaseQueue(queue *Queue, bool Destroy);
-
-event *ReadEvent(client *Client);
-bool   NextEvent(queue *Queue, timeout Timeout);
+void HandleEvent(struct client *Client, event *Event);

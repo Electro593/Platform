@@ -10,7 +10,7 @@
 #include "object.h"
 
 #include "client.h"
-#include "event.h"
+#include "queue.h"
 
 #include <platform/platform.h>
 #include <shared.h>
@@ -75,7 +75,7 @@ ObjectError(const object *Object, wl_client_error Code, char *Format, ...)
 {
 	va_list Args;
 	VA_Start(Args, Format);
-	ClientErrorV(Object, Code, CString(Format), Args);
+	ClientErrorV(ObjectClient(Object), Object, Code, CString(Format), Args);
 	VA_End(Args);
 }
 
@@ -202,8 +202,8 @@ GetInterfaceOffset(client *Client, const wl_interface *Interface)
 static const wl_interface *
 GetUnpackedInterface(client *Client, usize Offset)
 {
-	if (!(Offset & 1)) return WL_INTERFACES_START + (Offset >> 1);
-	if (!(Offset & 2)) return Client->RegisteredInterfaces[Offset >> 2];
+	if (Offset & 1) return WL_INTERFACES_START + (Offset >> 1);
+	if (Offset & 2) return Client->RegisteredInterfaces[Offset >> 2];
 	return (const wl_interface *) (Offset >> 2 << 5);
 }
 

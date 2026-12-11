@@ -10,10 +10,8 @@
 #include "event.h"
 
 #include "client.h"
-#include "timeout.h"
 
 #include <platform/linux/linux.h>
-#include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
@@ -21,24 +19,6 @@
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/object.h>
-
-queue *
-ToQueue(wl_queue *WlQueue)
-{
-	Assert(WlQueue);
-	return (queue *) ((u08 *) WlQueue - OFFSET_OF(queue, Wl));
-}
-
-static bool
-WlQueueNext(wl_queue *This, s32 Timeout)
-{ return This && NextEvent(ToQueue(This), StartTimeout(Timeout)); }
-
-static void
-WlQueueDestroy(wl_queue *This)
-{
-	if (!This) return;
-	ReleaseQueue(ToQueue(This), true);
-}
 
 static usize
 GetArgSize(char C)
@@ -112,7 +92,7 @@ GetArgData(
 			break;
 		case 'n':
 			const wl_interface *Interface =
-				Event->Method->Constructors[(*CI)++];
+				Event->Interface->Events[Event->Opcode].Constructors[(*CI)++];
 			if (!Interface) {
 				usize NameLength = Words[(*WI)++];
 				*WI += ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
@@ -142,7 +122,7 @@ GetArgData(
 	if (!*WI) (*WI)++;
 }
 
-static void
+void
 DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
 {
 	Assert(Client);
@@ -151,7 +131,7 @@ DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
 	wl_uint *Words = Event->Data;
 	wl_file *Files = (wl_file *) (Event->Data + Event->WordCount);
 
-	string Format = Event->Method->Format;
+	string Format = Event->Interface->Events[Event->Opcode].Format;
 	for (usize I = 1, CI = 0, WI = 0, FI = 0; I < Format.Length; I++) {
 		char C = Format.Text[I];
 		if (I < Format.Length - 1 && Format.Text[I + 1] == '?') I++;
@@ -172,7 +152,7 @@ DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
 				break;
 			case 'n':
 				const wl_interface *Interface =
-					Event->Method->Constructors[CI++];
+					Event->Interface->Events[Event->Opcode].Constructors[CI++];
 				if (!Interface) {
 					usize NameLength = Words[WI++];
 					WI +=
@@ -209,284 +189,241 @@ DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
 	Heap_FreeA(Event);
 }
 
-queue *
-CreateQueue(client *Client)
-{
-	Assert(Client);
-	queue QueueDefn = {
-		.Client = Client,
-		.Ref	= 1 << 1 | 0,
-		.Wl		= {WlQueueNext, WlQueueDestroy}
-	};
-
-	queue *Queue = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));
-	if (!Queue) {
-		ClientError(
-			Client,
-			WL_CLIENT_ERROR_NO_MEMORY,
-			"failed to allocate %zu bytes for queue",
-			sizeof(QueueDefn)
-		);
-		return AtomicFetch(
-			&Client->Display->Object.Wl.Queue,
-			ATOMIC_FENCE_NONE
-		);
-	}
-	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
-
-	Platform_CreateMutex(&Queue->EventLock);
-	AtomicAddFetch(&Client->QueueCount, 1, ATOMIC_FENCE_NONE);
-	return Queue;
-}
-
 static void
-QueueError(queue *Queue, wl_client_error Code, char *Format, ...)
+EventError(
+	client		   *Client,
+	event		   *Event,
+	wl_client_error Code,
+	char		   *Format,
+	...
+)
 {
-	Assert(Queue);
+	object *Object = GetObject(Client, Event->ObjectId);
 	va_list Args;
 	VA_Start(Args, Format);
 	Stack_Push();
 	ClientErrorV(
-		&Queue->Client->Display->Object,
+		Client,
+		Object,
 		Code,
-		FStringL("in queue at %p: %s", &Queue->Wl, CString(Format)),
+		FStringL(
+			"in event for object %u, opcode %u: %s",
+			Event->ObjectId,
+			Event->Opcode,
+			Event->Interface->Events[Event->Opcode].Name,
+			CString(Format)
+		),
 		Args
 	);
 	Stack_Pop();
 	VA_End(Args);
 }
 
-void
-AcquireQueue(queue *Queue)
+static void
+EventArgError(
+	client		   *Client,
+	event		   *Event,
+	usize			ArgIndex,
+	wl_client_error Code,
+	char		   *Format,
+	...
+)
 {
-	Assert(Queue);
-
-	usize Ref = AtomicFetch(&Queue->Ref, ATOMIC_FENCE_NONE);
-	while (true) {
-		usize RefCount	= Ref >> 1;
-		bool  Destroyed = Ref & 1;
-		Assert(RefCount);
-
-		if (RefCount == ((usize) -1 >> 1)) {
-			QueueError(
-				Queue,
-				WL_CLIENT_ERROR_TOO_MANY_REFS,
-				"queue cannot have more than %u linked objects",
-				(usize) -1 >> 1
-			);
-			return;
-		}
-		RefCount++;
-
-		bool Success = AtomicCompareExchange(
-			&Queue->Ref,
-			&Ref,
-			RefCount << 1 | Destroyed,
-			ATOMIC_FENCE_NONE
-		);
-		if (Success) return;
-	}
+	object *Object = GetObject(Client, Event->ObjectId);
+	va_list Args;
+	VA_Start(Args, Format);
+	Stack_Push();
+	ClientErrorV(
+		Client,
+		Object,
+		Code,
+		FStringL(
+			"in %s.Events->%s, argument %zu: %s",
+			Event->Interface->Name,
+			Event->Interface->Events[Event->Opcode].Name,
+			ArgIndex + 1,
+			CString(Format)
+		),
+		Args
+	);
+	Stack_Pop();
+	VA_End(Args);
 }
 
-void
-ReleaseQueue(queue *Queue, bool Destroy)
-{
-	Assert(Queue);
-	client *Client = Queue->Client;
-
-	usize Ref = AtomicFetch(&Queue->Ref, ATOMIC_FENCE_NONE);
-	while (true) {
-		usize RefCount	= Ref >> 1;
-		bool  Destroyed = Ref & 1;
-		Assert(RefCount);
-
-		if (Destroy) {
-			if (Destroyed) return;
-			Destroyed = true;
-		} else {
-			RefCount--;
-		}
-
-		bool Success;
-		if (RefCount) {
-			Success = AtomicCompareExchange(
-				&Queue->Ref,
-				&Ref,
-				RefCount << 1 | Destroyed,
-				ATOMIC_FENCE_STORE
-			);
-		} else {
-			Success =
-				AtomicCompareExchange(&Queue->Ref, &Ref, 0, ATOMIC_FENCE_FETCH);
-		}
-
-		if (Success) {
-			if (Destroy) {
-				Platform_LockMutex(&Queue->EventLock);
-				while (Queue->Next) {
-					event *Event = Queue->Next;
-					Queue->Next	 = Event->Next;
-					DestroyEvent(Client, Event, false, false);
-				}
-				Queue->Last = nullptr;
-				Platform_UnlockMutex(&Queue->EventLock);
-				WakeReaders(Client);
-				Destroy = false;
-				continue;
-			}
-
-			if (!RefCount) {
-				Assert(Destroyed);
-				Platform_DestroyMutex(&Queue->EventLock);
-				Heap_FreeA(Queue);
-				AtomicSubFetch(&Client->QueueCount, 1, ATOMIC_FENCE_STORE);
-			}
-			return;
-		}
-	}
-}
-
-event *
-ReadEvent(client *Client)
+static bool
+ReadEventHeader(client *Client)
 {
 	event *Event = Client->PartialEvent;
+	if (Event) return true;
 
-	if (!Event) {
-		if (Client->InWordsSize < 2 * sizeof(wl_uint)) return nullptr;
+	if (Client->InWordsSize < 2 * sizeof(wl_uint)) return false;
 
-		wl_uint *Words = (wl_uint *) (Client->InWords + Client->InWordsBase);
-		Assert((usize) Words % sizeof(wl_uint) == 0);
+	wl_uint *Words = (wl_uint *) (Client->InWords + Client->InWordsBase);
+	Assert((usize) Words % sizeof(wl_uint) == 0);
 
-		u32 ObjectId		= Words[0];
-		u16 Opcode			= Words[1] & 0xFFFF;
-		u16 WordsSizeNeeded = Words[1] >> 16;
-		if (WordsSizeNeeded < 2 * sizeof(wl_uint)) {
-			ClientError(
-				Client,
-				WL_CLIENT_ERROR_BAD_EVENT,
-				"event size %u must be at least %u bytes",
-				WordsSizeNeeded,
-				2 * sizeof(wl_uint)
-			);
-			return nullptr;
-		}
-		if (WordsSizeNeeded % sizeof(wl_uint)) {
-			ClientError(
-				Client,
-				WL_CLIENT_ERROR_BAD_EVENT,
-				"event size %u must be aligned to %u bytes",
-				WordsSizeNeeded,
-				sizeof(wl_uint)
-			);
-			return nullptr;
-		}
+	u32 ObjectId		= Words[0];
+	u16 Opcode			= Words[1] & 0xFFFF;
+	u16 WordsSizeNeeded = Words[1] >> 16;
 
-		const wl_interface *Interface;
-		object *Object = AcquireObject(Client, Words[0], &Interface);
-		if (!Interface) {
-			ClientError(
-				Client,
-				WL_CLIENT_ERROR_BAD_EVENT,
-				"object %u does not exist",
-				ObjectId
-			);
-			return nullptr;
-		}
-		if (!Object) ObjectId = 0;
+	const wl_interface *Interface;
+	object			   *Object = AcquireObject(Client, Words[0], &Interface);
 
-		if (Opcode >= Interface->EventCount) {
-			ClientError(
-				Client,
-				WL_CLIENT_ERROR_BAD_EVENT,
-				"event has opcode %d, but %s has only %d events",
-				Opcode,
-				Interface->Name,
-				Interface->EventCount
-			);
-			return nullptr;
-		}
-		const wl_interface_method *Method = &Interface->Events[Opcode];
-
-		usize FileCount = 0;
-		for (usize I = 0; I < Method->Format.Length; I++)
-			if (Method->Format.Text[I] == 'f') FileCount++;
-		usize FilesSizeNeeded = FileCount * sizeof(wl_file);
-
-		Client->InWordsSize -= 2 * sizeof(wl_uint);
-		Client->InWordsBase += 2 * sizeof(wl_uint);
-		Client->InWordsBase &= Client->BufferSize - 1;
-		WordsSizeNeeded		-= 2 * sizeof(wl_uint);
-		u16 WordCount		 = WordsSizeNeeded / sizeof(wl_uint);
-
-		usize EventSize = sizeof(event) + WordsSizeNeeded + FilesSizeNeeded;
-		Event			= Heap_AllocateA(Client->Heap, EventSize);
-		if (!Event) {
-			ClientError(
-				Client,
-				WL_CLIENT_ERROR_NO_MEMORY,
-				"failed to allocate %zu bytes for event",
-				EventSize
-			);
-			return nullptr;
-		}
-
-		*Event = (event){
-			nullptr,
-			Method,
-			ObjectId,
-			Opcode,
-			WordCount,
-			FileCount,
-		};
-
-		Client->PartialEvent		 = Event;
-		Client->EventWordBytesNeeded = WordsSizeNeeded;
-		Client->EventFileBytesNeeded = FilesSizeNeeded;
+	event ErrorEvent = {.ObjectId = ObjectId, .Opcode = Opcode};
+	if (!Interface) {
+		EventError(
+			Client,
+			&ErrorEvent,
+			WL_CLIENT_ERROR_BAD_EVENT,
+			"object does not exist",
+			ObjectId
+		);
+		return false;
 	}
+
+	if (WordsSizeNeeded < 2 * sizeof(wl_uint)) {
+		EventError(
+			Client,
+			&ErrorEvent,
+			WL_CLIENT_ERROR_BAD_EVENT,
+			"event size %u must be at least %u bytes",
+			WordsSizeNeeded,
+			2 * sizeof(wl_uint)
+		);
+		return false;
+	}
+
+	if (WordsSizeNeeded % sizeof(wl_uint)) {
+		EventError(
+			Client,
+			&ErrorEvent,
+			WL_CLIENT_ERROR_BAD_EVENT,
+			"event size %u must be aligned to %u bytes",
+			WordsSizeNeeded,
+			sizeof(wl_uint)
+		);
+		return false;
+	}
+
+	if (Opcode >= Interface->EventCount) {
+		EventError(
+			Client,
+			&ErrorEvent,
+			WL_CLIENT_ERROR_BAD_EVENT,
+			"object only has %u events",
+			Opcode,
+			Interface->Name,
+			Interface->EventCount
+		);
+		return false;
+	}
+
+	usize  FileCount = 0;
+	string Format	 = Interface->Events[Opcode].Format;
+	for (usize I = 0; I < Format.Length; I++)
+		if (Format.Text[I] == 'f') FileCount++;
+	usize FilesSizeNeeded = FileCount * sizeof(wl_file);
+
+	Client->InWordsSize -= 2 * sizeof(wl_uint);
+	Client->InWordsBase += 2 * sizeof(wl_uint);
+	Client->InWordsBase &= Client->BufferSize - 1;
+	WordsSizeNeeded		-= 2 * sizeof(wl_uint);
+	u16 WordCount		 = WordsSizeNeeded / sizeof(wl_uint);
+
+	usize EventSize = sizeof(event) + WordsSizeNeeded + FilesSizeNeeded;
+	Event			= Heap_AllocateA(Client->Heap, EventSize);
+	if (!Event) {
+		ClientError(
+			Client,
+			WL_CLIENT_ERROR_NO_MEMORY,
+			"failed to allocate %zu bytes for event",
+			EventSize
+		);
+		return false;
+	}
+
+	*Event = (event){
+		nullptr,
+		Interface,
+		Object ? ObjectId : 0,
+		Opcode,
+		WordCount,
+		FileCount,
+	};
+
+	Client->PartialEvent		 = Event;
+	Client->EventWordBytesNeeded = WordsSizeNeeded;
+	Client->EventFileBytesNeeded = FilesSizeNeeded;
+	return true;
+}
+
+static bool
+ReadEventData(client *Client)
+{
+	event *Event = Client->PartialEvent;
 
 	wl_uint *Words = Event->Data;
 	wl_file *Files = (wl_file *) (Event->Data + Event->WordCount);
 	static_assert(sizeof(Words[0]) == sizeof(Files[0]));
 
-	if (Client->EventWordBytesNeeded || Client->EventFileBytesNeeded) {
-		usize WordBytesToCopy = Client->EventWordBytesNeeded;
-		usize FileBytesToCopy = Client->EventFileBytesNeeded;
-		if (WordBytesToCopy > Client->InWordsSize)
-			WordBytesToCopy = Client->InWordsSize;
-		if (FileBytesToCopy > Client->InFilesSize)
-			FileBytesToCopy = Client->InFilesSize;
+	usize WordBytesToCopy = Client->EventWordBytesNeeded;
+	usize FileBytesToCopy = Client->EventFileBytesNeeded;
+	if (WordBytesToCopy > Client->InWordsSize)
+		WordBytesToCopy = Client->InWordsSize;
+	if (FileBytesToCopy > Client->InFilesSize)
+		FileBytesToCopy = Client->InFilesSize;
 
-		Mem_Cpy(
-			(u08 *) (Words + Event->WordCount) - Client->EventWordBytesNeeded,
-			Client->InWords + Client->InWordsBase,
-			WordBytesToCopy
-		);
-		Mem_Cpy(
-			(u08 *) (Files + Event->FileCount) - Client->EventFileBytesNeeded,
-			Client->InFiles + Client->InFilesBase,
-			FileBytesToCopy
-		);
+	Mem_Cpy(
+		(u08 *) (Words + Event->WordCount) - Client->EventWordBytesNeeded,
+		Client->InWords + Client->InWordsBase,
+		WordBytesToCopy
+	);
+	Mem_Cpy(
+		(u08 *) (Files + Event->FileCount) - Client->EventFileBytesNeeded,
+		Client->InFiles + Client->InFilesBase,
+		FileBytesToCopy
+	);
 
-		Client->InWordsSize -= WordBytesToCopy;
-		Client->InFilesSize -= FileBytesToCopy;
-		Client->InWordsBase += WordBytesToCopy;
-		Client->InFilesBase += FileBytesToCopy;
-		Client->InWordsBase &= Client->BufferSize - 1;
-		Client->InFilesBase &= Client->BufferSize - 1;
+	Client->InWordsSize -= WordBytesToCopy;
+	Client->InFilesSize -= FileBytesToCopy;
+	Client->InWordsBase += WordBytesToCopy;
+	Client->InFilesBase += FileBytesToCopy;
+	Client->InWordsBase &= Client->BufferSize - 1;
+	Client->InFilesBase &= Client->BufferSize - 1;
 
-		Client->EventWordBytesNeeded -= WordBytesToCopy;
-		Client->EventFileBytesNeeded -= FileBytesToCopy;
-		if (Client->EventWordBytesNeeded || Client->EventFileBytesNeeded)
-			return nullptr;
-	}
+	Client->EventWordBytesNeeded -= WordBytesToCopy;
+	Client->EventFileBytesNeeded -= FileBytesToCopy;
 
-	object *Object = GetObject(Client, Event->ObjectId);
+	return !Client->EventWordBytesNeeded && !Client->EventFileBytesNeeded;
+}
 
-	string Format = Event->Method->Format;
-	for (usize I = 1, CI = 0, WI = 0; I < Format.Length; I++) {
+event *
+ReadEvent(client *Client)
+{
+	if (!ReadEventHeader(Client)) return nullptr;
+	if (!ReadEventData(Client)) return nullptr;
+
+	event	*Event	= Client->PartialEvent;
+	object	*Object = GetObject(Client, Event->ObjectId);
+	wl_uint *Words	= Event->Data;
+
+	string Format = Event->Interface->Events[Event->Opcode].Format;
+	for (usize I = 1, CI = 0, WI = 0, AI = 0; I < Format.Length; I++, AI++) {
 		char C		  = Format.Text[I];
 		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
 		if (Nullable) I++;
+
+		if (WI >= Event->WordCount) {
+			EventArgError(
+				Client,
+				Event,
+				AI,
+				WL_CLIENT_ERROR_BAD_EVENT,
+				"event data is larger than its size of %u bytes",
+				Event->WordCount * sizeof(wl_uint)
+			);
+			return nullptr;
+		}
+
 		switch (C) {
 			case 'i': WI++; break;
 			case 'u': WI++; break;
@@ -494,7 +431,42 @@ ReadEvent(client *Client)
 			case 'f': break;
 			case 's':
 				usize StringLength = Words[WI++];
+				void *StringText   = &Words[WI];
 				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
+				if (WI >= Event->WordCount) break;
+
+				string String = NString();
+				if (String.Length)
+					String = CLEString(
+						StringText,
+						StringLength - 1,
+						STRING_ENCODING_UTF8
+					);
+
+				if (!String.Text && !Nullable) {
+					EventArgError(
+						Client,
+						Event,
+						AI,
+						WL_CLIENT_ERROR_BAD_EVENT,
+						"string cannot be null"
+					);
+					return nullptr;
+				}
+
+				usize NullByteIndex = String_FindCharFromLeft(String, 0);
+				if (NullByteIndex != USIZE_MAX) {
+					EventArgError(
+						Client,
+						Event,
+						AI,
+						WL_CLIENT_ERROR_BAD_EVENT,
+						"string has an interior null byte at index %zu in %s",
+						NullByteIndex,
+						String
+					);
+					return nullptr;
+				}
 				break;
 			case 'a':
 				usize ArraySize = Words[WI++];
@@ -502,27 +474,47 @@ ReadEvent(client *Client)
 				break;
 			case 'n':
 				const wl_interface *Interface =
-					Event->Method->Constructors[CI++];
+					Event->Interface->Events[Event->Opcode].Constructors[CI++];
 				u32 Version = 0;
 				if (!Interface) {
-					usize  NameLength = Words[WI++];
-					string Name =
-						CLEString(&Words[WI], NameLength, STRING_ENCODING_UTF8);
-					Interface = FindInterface(Client, Name);
+					usize NameLength = Words[WI++];
+					void *NameText	 = &Words[WI];
 					WI +=
 						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
+					if (WI >= Event->WordCount) break;
+					AI++;
 					Version = Words[WI++];
+					if (WI >= Event->WordCount) break;
+					AI++;
+
+					if (!NameLength) {
+						EventArgError(
+							Client,
+							Event,
+							AI - 2,
+							WL_CLIENT_ERROR_BAD_EVENT,
+							"interface name cannot be null"
+						);
+						return nullptr;
+					}
+
+					string Name = CLEString(
+						NameText,
+						NameLength - 1,
+						STRING_ENCODING_UTF8
+					);
+					Interface = FindInterface(Client, Name);
 
 					if (!Interface) {
-						ClientError(
+						EventArgError(
 							Client,
+							Event,
+							AI - 2,
 							WL_CLIENT_ERROR_UNREGISTERED_INTERFACE,
-							"unregistered interface %s was requested by an "
-							"anonymous event constructor",
+							"interface %s must be registered",
 							Name
 						);
-						Words[WI] = 0;
-						break;
+						return nullptr;
 					}
 				}
 
@@ -538,11 +530,31 @@ ReadEvent(client *Client)
 				break;
 			case 'o':
 				u32 ObjectId = Words[WI++];
+				if (!Nullable && !ObjectId) {
+					EventArgError(
+						Client,
+						Event,
+						AI,
+						WL_CLIENT_ERROR_BAD_EVENT,
+						"object cannot be null"
+					);
+					return nullptr;
+				}
 				if (ObjectId && !AcquireObject(Client, ObjectId, nullptr))
 					Words[WI - 1] = 0;
 				break;
 			case 'd':
 				u32 DestroyedId = Words[WI++];
+				if (!Nullable && !DestroyedId) {
+					EventArgError(
+						Client,
+						Event,
+						AI,
+						WL_CLIENT_ERROR_BAD_EVENT,
+						"destroyed object cannot be null"
+					);
+					return nullptr;
+				}
 				if (DestroyedId && !AcquireObject(Client, DestroyedId, nullptr))
 					Words[WI - 1] = 0;
 				break;
@@ -562,7 +574,7 @@ GetCallHandlerStackSize(event *Event)
 	usize RegsSize	= 6 * sizeof(usize);
 	usize StackSize = RegsSize;
 
-	string Format = Event->Method->Format;
+	string Format = Event->Interface->Events[Event->Opcode].Format;
 	for (usize I = 0, RO = 0; I < Format.Length; I++) {
 		char C = Format.Text[I];
 		if (I < Format.Length - 1 && Format.Text[I + 1] == '?') I++;
@@ -581,7 +593,7 @@ FillCallHandlerStack(client *Client, event *Event, void *Stack)
 {
 	usize RegsSize = 6 * sizeof(usize);
 
-	string Format = Event->Method->Format;
+	string Format = Event->Interface->Events[Event->Opcode].Format;
 	for (
 		usize I = 0, CI = 0, WI = 0, FI = 0, RO = 0, SO = RegsSize;
 		I < Format.Length;
@@ -635,21 +647,8 @@ __asm__(
 
 #endif
 
-static event *
-PopEvent(queue *Queue)
-{
-	Platform_LockMutex(&Queue->EventLock);
-	event *Event = Queue->Next;
-	if (Event) {
-		Queue->Next = Event->Next;
-		if (Event == Queue->Last) Queue->Last = nullptr;
-	}
-	Platform_UnlockMutex(&Queue->EventLock);
-	return Event;
-}
-
-static void
-DispatchEvent(client *Client, event *Event)
+void
+HandleEvent(client *Client, event *Event)
 {
 	Assert(Client);
 	Assert(Event);
@@ -675,111 +674,4 @@ DispatchEvent(client *Client, event *Event)
 	}
 
 	DestroyEvent(Client, Event, true, Handler);
-}
-
-bool
-NextEvent(queue *Queue, timeout Timeout)
-{
-	client *Client = Queue->Client;
-
-	while (true) {
-		u32 InRef = AtomicFetch(&Client->InSerial);
-
-		if (AtomicFetch(&Queue->Ref) & 1) return false;
-
-		event *Event = PopEvent(Queue);
-		if (Event) {
-			DispatchEvent(Client, Event);
-			return true;
-		}
-
-		if (!IsConnected(Client)) return false;
-
-		sys_timespec Remaining;
-		if (Timeout.Milli > 0 && !TimeoutRemainingTimespec(Timeout, &Remaining))
-			return false;
-
-		if (InRef & 1) {
-			if (!Timeout.Milli) return false;
-
-			s32 Result = Sys_Futex(
-				&Queue->Client->InSerial,
-				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
-				InRef,
-				Timeout.Milli > 0 ? &Remaining : nullptr,
-				nullptr,
-				0
-			);
-
-			Assert(
-				Result == 0
-				|| Result == -SYS_ETIMEDOUT
-				|| Result == -SYS_EINTR
-				|| Result == -SYS_EAGAIN
-			);
-			continue;
-		}
-
-		while (true) {
-			bool Success = AtomicCompareExchange(
-				&Client->InSerial,
-				&InRef,
-				InRef | 1,
-				ATOMIC_FENCE_FETCH
-			);
-			if (!Success) {
-				if (InRef & 1) break;
-				continue;
-			}
-
-			event *Event = PopEvent(Queue);
-			while (!Event && (Event = PollInternal(Client, Timeout))) {
-				event  *Queued = nullptr;
-				object *Object = GetObject(Client, Event->ObjectId);
-				if (Object) {
-					queue *Target = ToQueue(AtomicFetch(&Object->Wl.Queue));
-
-					// TODO: How can I prevent this from being destroyed
-					// before acquisition? Is this a problem elsewhere?
-					AcquireQueue(Target);
-					Platform_LockMutex(&Target->EventLock);
-					if (!(AtomicFetch(&Target->Ref, ATOMIC_FENCE_NONE) & 1)) {
-						if (Target->Next) Target->Last->Next = Event;
-						else Target->Next = Event;
-						Target->Last = Event;
-						Queued		 = Event;
-					}
-					Platform_UnlockMutex(&Target->EventLock);
-					ReleaseQueue(Target, false);
-				}
-
-				if (Queued) {
-					Event = PopEvent(Queue);
-					if (!Event) WakeReaders(Client);
-				} else {
-					DestroyEvent(Client, Event, false, false);
-					Event = nullptr;
-				}
-			}
-
-			AtomicAddFetch(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
-			s32 Result = Sys_Futex(
-				&Client->InSerial,
-				SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
-				S32_MAX,
-				nullptr,
-				nullptr,
-				0
-			);
-			Assert(Result >= 0);
-
-			if (Event) {
-				DispatchEvent(Client, Event);
-				return true;
-			}
-
-			if (!Timeout.Milli) return false;
-			break;
-		}
-	}
 }
