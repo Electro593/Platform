@@ -9,7 +9,10 @@
 
 #include "protocol.h"
 
+#include <platform/linux/linux.h>
 #include <shared.h>
+#include <util/memory.h>
+#include <util/string.h>
 #include <wayland/core.h>
 
 void
@@ -19,12 +22,26 @@ DisplaySyncDone(wl_callback *This, u32 Data)
 	*(bool *) This->UserData = true;
 }
 
-// TODO: Connect by fd or socket name
+wl_display *
+WlDisplay(heap *Heap)
+{
+	client *Client = CreateClient(Heap, -1, NString());
+	if (!Client) return nullptr;
+	return (wl_display *) &Client->Display->Object.Wl;
+}
 
 wl_display *
-WlDisplay(void)
+WlDisplayFromFd(heap *Heap, sys_fd SocketFd)
 {
-	client *Client = CreateClient();
+	client *Client = CreateClient(Heap, SocketFd, NString());
+	if (!Client) return nullptr;
+	return (wl_display *) &Client->Display->Object.Wl;
+}
+
+wl_display *
+WlDisplayFromName(heap *Heap, string SocketName)
+{
+	client *Client = CreateClient(Heap, -1, SocketName);
 	if (!Client) return nullptr;
 	return (wl_display *) &Client->Display->Object.Wl;
 }

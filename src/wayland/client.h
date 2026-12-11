@@ -24,9 +24,10 @@
 
 typedef struct client {
 	usize DataSize;
+	void *Data;
 
-	// TODO: Could allow passing an allocator into CreateDisplay
 	heap *Heap;
+
 	usize BufferSize;
 
 	atomic sys_fd Socket;
@@ -86,7 +87,7 @@ bool TryLockIn(client *Client, u32 *Serial);
 bool WaitOnIn(client *Client, u32 Serial, timeout Timeout);
 void UnlockIn(client *Client);
 
-client *CreateClient(void);
+client *CreateClient(heap *Heap, sys_fd SocketFd, string SocketName);
 void	DestroyClient(client *Client);
 void	FreeClient(client *Client);
 

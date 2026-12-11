@@ -291,6 +291,9 @@ typedef struct fstring_format_list {
 	})
 
 #define STR CStringL
+#define STR8 CStringL_UTF8
+#define STR16 CStringL_UTF16
+#define STR32 CStringL_UTF32
 
 /// @brief Constructs a Unicode UTF-8 string from a literal C string. Note that
 /// this does not include the null terminator.

@@ -323,7 +323,7 @@ memcmp(vptr A, vptr B, usize Bytes)
 	EXPORT(usize,            Platform_GetPageSize,           void) \
 	EXPORT(timestamp,        Platform_GetTimestamp,          void) \
 	EXPORT(r64,              Platform_GetSecondsElapsed,     timestamp From, timestamp To) \
-	EXPORT(string,           Platform_SetEnvParam,           string Key, string Value) \
+	EXPORT(void,             Platform_SetEnvParam,           string Key, string Value) \
 	EXPORT(void,             Platform_SetProcEnvParam,       string Key, string Value) \
 	EXPORT(void,             Platform_UnloadModule,          platform_module *Module) \
 	EXPORT(b08,              Platform_ReloadModule,          platform_module *Module) \
@@ -620,18 +620,42 @@ Platform_GetEnvParam(string Key)
 	return EString();
 }
 
-internal string
+internal void
 Platform_SetEnvParam(string Key, string Value)
 {
 	string StoredKey, OldValue;
 
-	if (Value.Text)
-		HashMap_Set(&_G.EnvTable, &Key, &Value, &StoredKey, &OldValue);
-	else if (!HashMap_Remove(&_G.EnvTable, &Key, &StoredKey, &OldValue))
-		return NString();
+	if (Value.Text) {
+		// TODO: Proper string copy function
+		string KeyCopy = Key;
+		if (Key.Text) {
+			KeyCopy.Text = Heap_AllocateA(_G.Heap, Key.Length);
+			Mem_Cpy(KeyCopy.Text, Key.Text, Key.Length);
+		}
 
-	Platform_SetProcEnvParam(StoredKey, Value);
-	return OldValue;
+		string ValueCopy = Value;
+		if (Value.Text) {
+			ValueCopy.Text = Heap_AllocateA(_G.Heap, Value.Length);
+			Mem_Cpy(ValueCopy.Text, Value.Text, Value.Length);
+		}
+
+		bool Added = HashMap_Set(
+			&_G.EnvTable,
+			&KeyCopy,
+			&ValueCopy,
+			&StoredKey,
+			&OldValue
+		);
+		if (!Added) {
+			Heap_FreeA(KeyCopy.Text);
+			Heap_FreeA(OldValue.Text);
+		}
+	} else if (HashMap_Remove(&_G.EnvTable, &Key, &StoredKey, &OldValue)) {
+		Heap_FreeA(StoredKey.Text);
+		Heap_FreeA(OldValue.Text);
+	}
+
+	Platform_SetProcEnvParam(Key, Value);
 }
 
 #endif

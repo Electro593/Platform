@@ -146,43 +146,54 @@ ConnectToSocketByName(string Name)
 }
 
 static sys_fd
-ConnectToSocket(void)
+ConnectToSocket(sys_fd Fd, string Name)
 {
-	sys_fd Socket;
-	string WaylandSocket = Platform_GetEnvParam(STR("WAYLAND_SOCKET"));
+	Stack_Push();
 
-	if (WaylandSocket.Length)
-		Platform_SetEnvParam(STR("WAYLAND_SOCKET"), NString());
+	if (Fd >= 0 && IsSocketConnected(Fd)) goto success;
+	else goto error;
 
-	if (String_TryParseS32(WaylandSocket, &Socket) && IsSocketConnected(Socket))
-		return Socket;
-
-	string XdgRuntimeDir  = Platform_GetEnvParam(STR("XDG_RUNTIME_DIR"));
-	string WaylandDisplay = Platform_GetEnvParam(STR("WAYLAND_DISPLAY"));
-	if (WaylandDisplay.Length) {
-		if (WaylandDisplay.Text[0] == '/') {
-			Stack_Push();
-			Socket = ConnectToSocketByName(WaylandDisplay);
-			Stack_Pop();
-			if (Socket >= 0) return Socket;
+	string XdgRuntimeDir = Platform_GetEnvParam(STR("XDG_RUNTIME_DIR"));
+	if (Name.Text) {
+		if (Name.Text[0] == '/') {
+			Fd = ConnectToSocketByName(Name);
+			if (Fd >= 0) goto success;
 		} else if (XdgRuntimeDir.Length) {
-			Stack_Push();
-			Socket = ConnectToSocketByName(
-				FStringL("%s/%s", XdgRuntimeDir, WaylandDisplay)
-			);
-			Stack_Pop();
-			if (Socket >= 0) return Socket;
+			Fd = ConnectToSocketByName(FStringL("%s/%s", XdgRuntimeDir, Name));
+			if (Fd >= 0) goto success;
+		}
+		goto error;
+	}
+
+	string WaylandSocket = Platform_GetEnvParam(STR("WAYLAND_SOCKET"));
+	if (String_TryParseS32(WaylandSocket, &Fd) && IsSocketConnected(Fd)) {
+		Platform_SetProcEnvParam(STR("WAYLAND_SOCKET"), NString());
+		goto success;
+	}
+
+	Name = Platform_GetEnvParam(STR("WAYLAND_DISPLAY"));
+	if (Name.Length) {
+		if (Name.Text[0] == '/') {
+			Fd = ConnectToSocketByName(Name);
+			if (Fd >= 0) goto success;
+		} else if (XdgRuntimeDir.Length) {
+			Fd = ConnectToSocketByName(FStringL("%s/%s", XdgRuntimeDir, Name));
+			if (Fd >= 0) goto success;
 		}
 	}
 
 	if (XdgRuntimeDir.Length) {
-		Stack_Push();
-		Socket = ConnectToSocketByName(FStringL("%s/wayland-0", XdgRuntimeDir));
-		Stack_Pop();
-		if (Socket >= 0) return Socket;
+		Fd = ConnectToSocketByName(FStringL("%s/wayland-0", XdgRuntimeDir));
+		if (Fd >= 0) goto success;
 	}
 
+error:
+	Stack_Pop();
 	return -SYS_ENOENT;
+
+success:
+	Stack_Pop();
+	return Fd;
 }
 
 static s32
@@ -525,14 +536,14 @@ UnlockIn(client *Client)
 }
 
 client *
-CreateClient(void)
+CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 {
-	sys_fd Socket = ConnectToSocket();
+	sys_fd Socket = ConnectToSocket(SocketFd, SocketName);
 	if (Socket < 0) return nullptr;
 
 	usize PageSize = Platform_GetPageSize();
 
-	usize HeapSize = 16 * 1024 * 1024;
+	usize HeapSize = Heap ? 0 : 16 * 1024 * 1024;
 	usize DataSize = HeapSize + 9 * PageSize;
 	void *Data	   = Platform_AllocateMemory(DataSize);
 	if (!Data) {
@@ -540,13 +551,14 @@ CreateClient(void)
 		return nullptr;
 	}
 
-	// TODO: Auto-sizing heap
-	heap *Heap = Heap_Init(Data, HeapSize);
+	// FUTURE: Auto-sizing heap
+	if (!Heap) Heap = Heap_Init(Data, HeapSize);
 
 	client *Client = Heap_AllocateA(Heap, sizeof(client));
 	if (Client)
 		*Client = (client){
 			.DataSize			  = DataSize,
+			.Data				  = Data,
 			.Heap				  = Heap,
 			.BufferSize			  = PageSize,
 			.Socket				  = Socket,
@@ -598,6 +610,7 @@ CreateClient(void)
 	return Client;
 
 cleanup:
+	Heap_FreeA(Client);
 	Sys_MUnmap(Data, DataSize);
 	Sys_Close(Socket);
 	return nullptr;
@@ -658,8 +671,22 @@ FreeClient(client *Client)
 	Platform_DestroyMutex(&Client->QueueLock);
 	Platform_DestroyMutex(&Client->RegistrationLock);
 
-	// TODO: Heap size helper
-	Platform_FreeMemory(Client->Heap, Client->DataSize);
+	// TODO: Free objects
+
+	object_id_range *Range = Client->FreeIds;
+	while (Range) {
+		object_id_range *Next = Range->Next;
+		Heap_FreeA(Range);
+		Range = Next;
+	}
+
+	for (usize I = 0; I < CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT; I++)
+		Heap_FreeA(AtomicFetch(Client->ObjectRefChunks[I], ATOMIC_FENCE_NONE));
+
+	Heap_FreeA(Client->Display);
+	Heap_FreeA(Client);
+
+	Platform_FreeMemory(Client->Data, Client->DataSize);
 }
 
 void

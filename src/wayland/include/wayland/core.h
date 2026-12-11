@@ -11,8 +11,11 @@
 
 #include "../../macro.h"
 
+#include <platform/linux/linux.h>
 #include <shared.h>
 #include <util/intrin.h>
+#include <util/memory.h>
+#include <util/string.h>
 
 #undef WL_BUILTINS
 #define WL_BUILTINS(Btn, C)                                                  \
@@ -726,4 +729,6 @@ WL_DEFINE_HEADER(WL_SUBCOMPOSITOR)
 WL_DEFINE_HEADER(WL_SUBSURFACE)
 WL_DEFINE_HEADER(WL_FIXES)
 
-exported wl_display *WlDisplay(void);
+exported wl_display *WlDisplay(heap *Heap);
+exported wl_display *WlDisplayFromFd(heap *Heap, sys_fd SocketFd);
+exported wl_display *WlDisplayFromName(heap *Heap, string SocketName);

@@ -405,7 +405,8 @@ Platform_GetSecondsElapsed(timestamp From, timestamp To)
 
 internal void
 Platform_SetProcEnvParam(string Key, string Value)
-{ /* Nothing to do here */ }
+{ /* Nothing to do here */
+}
 
 internal s08
 Platform_CmpFileTime(datetime A, datetime B)
@@ -496,12 +497,22 @@ Platform_SetupEnvTable(usize EnvCount, c08 **EnvParams)
 	for (usize I = 0; I < EnvCount; I++) {
 		c08 *Param = EnvParams[I];
 
-		usize  KeySize = Mem_BytesUntil((u08 *) Param, '=');
-		string Key	   = CLEString(Param, KeySize, STRING_ENCODING_ASCII);
+		usize KeySize = Mem_BytesUntil((u08 *) Param, '=');
+		void *KeyText = nullptr;
+		if (KeySize) {
+			KeyText = Heap_AllocateA(_G.Heap, KeySize);
+			Mem_Cpy(KeyText, Param, KeySize);
+		}
+		string Key = CLEString(KeyText, KeySize, STRING_ENCODING_ASCII);
 
-		usize  ValueSize = Mem_BytesUntil((u08 *) Param + KeySize + 1, '\0');
-		string Value =
-			CLEString(Param + KeySize + 1, ValueSize, STRING_ENCODING_ASCII);
+		// TODO: It may not actually be UTF8
+		usize ValueSize = Mem_BytesUntil((u08 *) Param + KeySize + 1, '\0');
+		void *ValueText = nullptr;
+		if (ValueSize) {
+			Heap_AllocateA(_G.Heap, ValueSize);
+			Mem_Cpy(ValueText, (u08 *) Param + KeySize + 1, ValueSize);
+		}
+		string Value = CLEString(ValueText, ValueSize, STRING_ENCODING_UTF8);
 
 		HashMap_Add(&_G.EnvTable, &Key, &Value);
 	}

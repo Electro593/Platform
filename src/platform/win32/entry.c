@@ -556,10 +556,11 @@ Platform_GetSecondsElapsed(timestamp From, timestamp To)
 internal void
 Platform_SetProcEnvParam(string Key, string Value)
 {
+	if (!Key.Text || !Key.Length) return;
 	Stack_Push();
 	bool Success = Win32_SetEnvironmentVariableW(
-		Key,
-		Value.Text ? nullptr : FString(CStringL_UTF16("%s\0"), Value)
+		FString(STR16("%s\0"), Key),
+		Value.Text ? nullptr : FString(STR16("%s\0"), Value)
 	);
 	Assert(Success);
 	Stack_Pop();
@@ -891,14 +892,24 @@ Platform_SetupEnvTable(void)
 	while (*C) {
 		c16 *Key = C;
 		while (*C != L'=') C++;
-		usize  KeyLen = (usize) C - (usize) Key;
-		string KeyStr = CLEString(Key, KeyLen, STRING_ENCODING_UTF16);
+		usize KeyLen  = (usize) C - (usize) Key;
+		void *KeyText = nullptr;
+		if (KeyLen) {
+			Heap_AllocateA(_G.Heap, KeyLen);
+			Mem_Cpy(KeyText, Key, KeyLen);
+		}
+		string KeyStr = CLEString(KeyText, KeyLen, STRING_ENCODING_UTF16);
 		C++;
 
 		c16 *Value = C;
 		while (*C) C++;
-		usize  ValueLen = (usize) C - (usize) Value;
-		string ValueStr = CLEString(Value, ValueLen, STRING_ENCODING_UTF16);
+		usize ValueLen	= (usize) C - (usize) Value;
+		void *ValueText = nullptr;
+		if (ValueLen) {
+			Heap_AllocateA(_G.Heap, ValueLen);
+			Mem_Cpy(ValueText, Value, ValueLen);
+		}
+		string ValueStr = CLEString(ValueText, ValueLen, STRING_ENCODING_UTF16);
 		C++;
 
 		HashMap_Add(&_G.EnvTable, &KeyStr, &ValueStr);

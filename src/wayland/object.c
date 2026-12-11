@@ -21,7 +21,8 @@
 #include <wayland/core.h>
 #include <wayland/macro.h>
 
-#define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
+#define REFCOUNT_BITS	 (_WORD_SIZE == 64 ? 15 : 7)
+#define OBJECT_ALIGN_EXP (_WORD_SIZE == 64 ? 3 : 2)
 
 typedef struct unpacked_ref {
 	usize Offset;
@@ -68,8 +69,8 @@ ClientDisplay(client *Client)
 	return (wl_display *) &Client->Display->Object.Wl;
 }
 
-// TODO: Make these const char * restrict
-// TODO: Custom format attribute plugin to handle %s
+// FUTURE: Make these const char * restrict
+// FUTURE: Custom format attribute plugin to handle %s
 static void
 ObjectError(const object *Object, wl_client_error Code, char *Format, ...)
 {
@@ -200,23 +201,15 @@ UnpackRef(object_ref Ref)
 static object_ref
 NewObjectRef(const client *Client, const object *Object)
 {
-	Assert(Client);
-	Assert(Object);
-	return PackRef((unpacked_ref){
-		((usize) Object - (usize) Client->Heap) >> ALLOC_ALIGN_EXP,
-		false,
-		false,
-		1
-	});
+	usize Offset = ((usize) Object - (usize) Client->Heap) >> OBJECT_ALIGN_EXP;
+	return PackRef((unpacked_ref){Offset, false, false, 1});
 }
 
 static object *
 GetUnpackedObject(const client *Client, unpacked_ref Unpacked)
 {
-	// TODO: Heap cannot be larger than this max offset
-	Assert(Client);
 	return (object *) ((u08 *) Client->Heap
-					   + (Unpacked.Offset << ALLOC_ALIGN_EXP));
+					   + (Unpacked.Offset << OBJECT_ALIGN_EXP));
 }
 
 static usize
@@ -352,7 +345,7 @@ FreeObjectId(client *Client, u32 Id)
 	}
 }
 
-static void
+static bool
 RegisterObject(client *Client, const object *Object)
 {
 	Assert(Client);
@@ -368,7 +361,7 @@ RegisterObject(client *Client, const object *Object)
 		Platform_LockMutex(&Client->IdLock);
 		Chunk = ObjectRefChunk(Client, ChunkId);
 		if (!Chunk) {
-			// TODO: Allow large allocs
+			// FUTURE: Allow large allocs
 			usize Size = ChunkSize * sizeof(Chunk[0]);
 			Chunk	   = Heap_AllocateA(Client->Heap, Size);
 			if (!Chunk) {
@@ -379,7 +372,7 @@ RegisterObject(client *Client, const object *Object)
 					Size
 				);
 				Platform_UnlockMutex(&Client->IdLock);
-				return;
+				return false;
 			}
 
 			Mem_Set(Chunk, 0, Size);
@@ -390,9 +383,23 @@ RegisterObject(client *Client, const object *Object)
 		Platform_UnlockMutex(&Client->IdLock);
 	}
 
-	object_ref Ref = NewObjectRef(Client, Object);
+	object_ref Ref	  = NewObjectRef(Client, Object);
+	object	  *Stored = GetUnpackedObject(Client, UnpackRef(Ref));
+	// FUTURE: Arbitrary allocators will need a way to get the base
+	if (Stored != Object) {
+		ClientError(
+			Client,
+			WL_CLIENT_ERROR_NO_MEMORY,
+			"the object at %p is more than %#x bytes away from the heap's base",
+			Object,
+			MASK(_WORD_SIZE - REFCOUNT_BITS - 2 + OBJECT_ALIGN_EXP)
+		);
+		return false;
+	}
+
 	object_ref Old = AtomicExchange(&Chunk[ChunkOffset], Ref);
 	Assert(!Old || Id >= MIN_SERVER_OBJECT_ID);
+	return true;
 }
 
 static object *
@@ -471,7 +478,10 @@ CreateObject(
 		InitializeObject(Client, Id, Version, Interface, Queue, false);
 	if (!Object) return nullptr;
 
-	if (Id) RegisterObject(Client, Object);
+	if (Id && !RegisterObject(Client, Object) && Id != MIN_CLIENT_OBJECT_ID) {
+		Heap_FreeA(Object);
+		return nullptr;
+	}
 
 	if (!GetInterfaceOffset(Client, Interface))
 		ObjectError(
