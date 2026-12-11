@@ -35,6 +35,7 @@ typedef struct client {
 	atomic usize		 RegisteredInterfaceCount;
 	const wl_interface **RegisteredInterfaces;
 
+	mutex_handle QueueLock;
 	atomic usize QueueCount;
 	queue *DefaultQueue;
 

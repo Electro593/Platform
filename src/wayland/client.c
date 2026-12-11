@@ -514,6 +514,7 @@ CreateClient(void)
 		goto cleanup;
 
 	Platform_CreateMutex(&Client->RegistrationLock);
+	Platform_CreateMutex(&Client->QueueLock);
 	Platform_CreateMutex(&Client->IdLock);
 	Platform_CreateMutex(&Client->OutLock);
 
@@ -561,14 +562,10 @@ DestroyClient(client *Client)
 		Client->PartialEvent = nullptr;
 	}
 
-	ReleaseQueue(
-		ToQueue(AtomicExchange(&Client->Display->Object.Wl.Queue, nullptr)),
-		false
-	);
 	ReleaseQueue(Client->DefaultQueue, true);
 
 	// TODO: Can I make this re-callable?
-	u32 QueueCount = AtomicFetch(&Client->QueueCount, ATOMIC_FENCE_FETCH);
+	usize QueueCount = AtomicFetch(&Client->QueueCount, ATOMIC_FENCE_FETCH);
 	if (QueueCount) {
 		ClientError(
 			Client,
@@ -582,6 +579,7 @@ DestroyClient(client *Client)
 
 	Platform_DestroyMutex(&Client->OutLock);
 	Platform_DestroyMutex(&Client->IdLock);
+	Platform_DestroyMutex(&Client->QueueLock);
 	Platform_DestroyMutex(&Client->RegistrationLock);
 
 	Sys_Close(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);

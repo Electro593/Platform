@@ -77,7 +77,8 @@ CreateQueue(client *Client)
 			"failed to allocate %zu bytes for queue",
 			sizeof(QueueDefn)
 		);
-		return nullptr;
+		AcquireQueue(Client->DefaultQueue);
+		return Client->DefaultQueue;
 	}
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
 
@@ -249,11 +250,7 @@ NextEvent(queue *Queue, timeout Timeout)
 				event  *Queued = nullptr;
 				object *Object = GetObject(Client, Event->ObjectId);
 				if (Object) {
-					queue *Target = ToQueue(AtomicFetch(&Object->Wl.Queue));
-
-					// TODO: How can I prevent this from being destroyed
-					// before acquisition? Is this a problem elsewhere?
-					AcquireQueue(Target);
+					queue *Target = AcquireObjectQueue(Object);
 					Platform_LockMutex(&Target->EventLock);
 					if (!(AtomicFetch(&Target->Ref, ATOMIC_FENCE_NONE) & 1)) {
 						if (Target->Next) Target->Last->Next = Event;

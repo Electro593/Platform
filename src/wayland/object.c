@@ -79,11 +79,42 @@ ObjectError(const object *Object, wl_client_error Code, char *Format, ...)
 	VA_End(Args);
 }
 
+queue *
+AcquireObjectQueue(const object *Object)
+{
+	client *Client = ObjectClient(Object);
+	Platform_LockMutex(&Client->QueueLock);
+
+	queue	 *Queue	  = nullptr;
+	wl_queue *WlQueue = AtomicFetch(&Object->Wl.Queue, ATOMIC_FENCE_NONE);
+	if (WlQueue) {
+		Queue = ToQueue(WlQueue);
+		AcquireQueue(Queue);
+	}
+
+	Platform_UnlockMutex(&Client->QueueLock);
+	return Queue;
+}
+
+void
+ReleaseObjectQueue(object *Object)
+{
+	client *Client = ObjectClient(Object);
+	Platform_LockMutex(&Client->QueueLock);
+
+	wl_queue *WlQueue =
+		AtomicExchange(&Object->Wl.Queue, nullptr, ATOMIC_FENCE_NONE);
+	if (WlQueue) ReleaseQueue(ToQueue(WlQueue), false);
+
+	Platform_UnlockMutex(&Client->QueueLock);
+}
+
 void
 LinkQueue(object *Object, queue *Queue)
 {
-	Assert(Object);
-	if (Queue && ObjectClient(Object) != Queue->Client) {
+	client *Client = ObjectClient(Object);
+
+	if (Queue && ObjectClient(Object) != Client) {
 		ObjectError(
 			Object,
 			WL_CLIENT_ERROR_CROSSED_DISPLAYS,
@@ -93,9 +124,16 @@ LinkQueue(object *Object, queue *Queue)
 		);
 		Queue = nullptr;
 	}
-	if (!Queue) Queue = ToQueue(AtomicFetch(&Object->Wl.Display->Queue));
+
+	if (!Queue) Queue = Client->DefaultQueue;
 	AcquireQueue(Queue);
-	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, &Queue->Wl)), false);
+
+	Platform_LockMutex(&Client->QueueLock);
+	wl_queue *OldQueue =
+		AtomicExchange(&Object->Wl.Queue, &Queue->Wl, ATOMIC_FENCE_STORE);
+	Platform_UnlockMutex(&Client->QueueLock);
+
+	if (OldQueue) ReleaseQueue(ToQueue(OldQueue), false);
 }
 
 static usize
@@ -363,12 +401,12 @@ InitializeObject(
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
-	wl_queue		   *WlQueue,
+	queue			   *Queue,
 	bool				IsShim
 )
 {
 	bool IsDisplay = Id == MIN_CLIENT_OBJECT_ID && !IsShim;
-	AcquireQueue(ToQueue(WlQueue));
+	if (!Queue) AcquireQueue(Queue = Client->DefaultQueue);
 
 	usize ObjectSize   = IsDisplay ? sizeof(display_object) : sizeof(object);
 	usize BuiltinsSize = Interface->BuiltinCount * sizeof(Interface->VTable[0]);
@@ -384,7 +422,7 @@ InitializeObject(
 			"failed to allocate %zu bytes for object",
 			ObjectSize + BuiltinsSize + EventsSize
 		);
-		ReleaseQueue(ToQueue(WlQueue), false);
+		ReleaseQueue(Queue, false);
 		return nullptr;
 	}
 
@@ -400,7 +438,7 @@ InitializeObject(
 			Interface,
 			IsDisplay ? (wl_display *) &Object->Wl
 					  : Client->Display->Object.Wl.Display,
-			WlQueue,
+			&Queue->Wl,
 			nullptr,
 			Interface->VTable + Interface->BuiltinCount,
 			Events,
@@ -422,7 +460,7 @@ static void
 DestroyRawObject(object *Object)
 {
 	Assert(Object);
-	ReleaseQueue(ToQueue(AtomicExchange(&Object->Wl.Queue, nullptr)), false);
+	ReleaseObjectQueue(Object);
 	Heap_FreeA(Object);
 }
 
@@ -432,13 +470,13 @@ CreateObject(
 	u32					Id,
 	u32					Version,
 	const wl_interface *Interface,
-	wl_queue		   *WlQueue
+	queue			   *Queue
 )
 {
 	Assert(Interface);
 
 	object *Object =
-		InitializeObject(Client, Id, Version, Interface, WlQueue, false);
+		InitializeObject(Client, Id, Version, Interface, Queue, false);
 	if (!Object) return nullptr;
 
 	if (Id) RegisterObject(Client, Object);
@@ -471,13 +509,13 @@ CreateChildObject(
 )
 {
 	Assert(Parent);
-	client	 *Client  = ObjectClient(Parent);
-	wl_queue *WlQueue = AtomicFetch(&Parent->Wl.Queue);
+	client *Client = ObjectClient(Parent);
+	queue  *Queue  = AcquireObjectQueue(Parent);
 
 	if (!Id) Id = AllocateObjectId(Client);
 	if (!Version) Version = Parent->Wl.Version;
 
-	return CreateObject(Client, Id, Version, Interface, WlQueue);
+	return CreateObject(Client, Id, Version, Interface, Queue);
 }
 
 object *
@@ -486,15 +524,15 @@ CreateShimObject(const object *Object)
 	Assert(Object);
 	client *Client = ObjectClient(Object);
 
-	object	 *Base	  = AcquireObject(Client, Object->Wl.Id, nullptr);
-	wl_queue *WlQueue = AtomicFetch(&Object->Wl.Queue);
+	object *Base  = AcquireObject(Client, Object->Wl.Id, nullptr);
+	queue  *Queue = AcquireObjectQueue(Object);
 
 	object *Shim = InitializeObject(
 		Client,
 		Base ? Object->Wl.Id : 0,
 		Object->Wl.Version,
 		Object->Wl.Interface,
-		WlQueue,
+		Queue,
 		Base
 	);
 
@@ -533,7 +571,7 @@ CreateDisplayObject(client *Client)
 		MIN_CLIENT_OBJECT_ID,
 		0,
 		WlDisplayInterface,
-		&Client->DefaultQueue->Wl
+		nullptr
 	);
 	if (!Object) return nullptr;
 
@@ -647,7 +685,7 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 				Assert(Unpacked.Destroyed);
 
 				if (Id == MIN_CLIENT_OBJECT_ID) {
-					ReleaseQueue(ToQueue(AtomicFetch(&Object->Wl.Queue)), true);
+					ReleaseObjectQueue(&Client->Display->Object);
 					DestroyClient(Client);
 				} else {
 					DestroyRawObject(Object);
