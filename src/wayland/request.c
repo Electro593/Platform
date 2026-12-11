@@ -117,10 +117,14 @@ WriteWord(request *Request, wl_uint Word)
 { WriteWords(Request, sizeof(Word), &Word); }
 
 static void
-WriteFile(request *Request, wl_file File)
+WriteFile(request *Request, wl_file File, bool AllowOverflow)
 {
 	Assert(Request);
 	client *Client = Request->Client;
+
+	if (Request->FilesOverflowed) return;
+	Request->FileCount++;
+	if (Request->FileCountToSkip >= Request->FileCount) return;
 
 	sys_fd Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
 	if (Result < 0) {
@@ -133,27 +137,25 @@ WriteFile(request *Request, wl_file File)
 		return;
 	}
 
-	if (!IsConnected(Client)) {
-		Sys_Close(Result);
-		return;
-	}
+	if (!IsConnected(Client)) goto error;
 
 	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)
 		&& FlushInternal(Client, Request->Timeout) == -SYS_ECONNRESET)
-	{
-		Sys_Close(Result);
-		return;
-	}
+		goto error;
 
 	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)) {
+		if (AllowOverflow) {
+			Request->FilesOverflowed = Request->FileCount;
+			goto error;
+		}
+
 		RequestArgError(
 			Request,
 			WL_CLIENT_ERROR_BUFFER_OVERFLOW,
 			"could not make room in the output buffer for file descriptor %d",
 			File
 		);
-		Sys_Close(Result);
-		return;
+		goto error;
 	}
 
 	u08 *Files = Client->OutFiles + Client->OutFilesBase + Client->OutFilesSize;
@@ -161,6 +163,11 @@ WriteFile(request *Request, wl_file File)
 
 	*(wl_file *) Files	  = Result;
 	Client->OutFilesSize += sizeof(wl_file);
+	return;
+
+error:
+	Sys_Close(Result);
+	return;
 }
 
 static usize
@@ -214,9 +221,7 @@ WriteFilesAndValidateV(request *Request, va_list Args)
 				WC++;
 				break;
 
-				// TODO: If this fails (full buffer), I could write remaining
-				// files later
-			case 'f': WriteFile(Request, VA_Next(Args, wl_file)); break;
+			case 'f': WriteFile(Request, VA_Next(Args, wl_file), true); break;
 
 			case 's':
 				string String = VA_Next(Args, string);
@@ -404,6 +409,12 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 	usize WordCount = WriteFilesAndValidateV(&Request, ArgsCopy);
 	VA_End(ArgsCopy);
 
+	if (Request.FilesOverflowed) {
+		Request.FilesOverflowed = false;
+		Request.FileCountToSkip = Request.FileCount - 1;
+		Request.FileCount		= 0;
+	}
+
 	WriteWord(&Request, Object->Wl.Id);
 	WriteWord(&Request, (WordCount * sizeof(wl_uint)) << 16 | Opcode);
 
@@ -417,7 +428,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 			case 'i': WriteWord(&Request, VA_Next(Args, wl_int)); break;
 			case 'u': WriteWord(&Request, VA_Next(Args, wl_uint)); break;
 			case 'r': WriteWord(&Request, VA_Next(Args, wl_fixed)); break;
-			case 'f': VA_Next(Args, wl_file); break;
+			case 'f': WriteFile(&Request, VA_Next(Args, wl_file), false); break;
 
 			case 's':
 				string String = VA_Next(Args, string);

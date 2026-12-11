@@ -26,6 +26,10 @@ typedef struct request {
 
 	const wl_interface_method *Method;
 
+	usize FileCount;
+	usize FileCountToSkip;
+	bool FilesOverflowed;
+
 	timeout Timeout;
 	usize	ArgIndex;
 } request;
