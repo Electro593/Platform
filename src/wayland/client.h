@@ -82,6 +82,9 @@ void ClientErrorV(
 );
 void ClientError(client *Client, wl_client_error Code, char *Format, ...);
 
+bool LockIn(client *Client, timeout Timeout);
+void UnlockIn(client *Client);
+
 client *CreateClient(void);
 void	DestroyClient(client *Client);
 void	FreeClient(client *Client);

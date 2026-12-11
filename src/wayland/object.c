@@ -131,6 +131,10 @@ LinkQueue(object *Object, queue *Queue)
 	Platform_LockMutex(&Client->QueueLock);
 	wl_queue *OldQueue =
 		AtomicExchange(&Object->Wl.Queue, &Queue->Wl, ATOMIC_FENCE_STORE);
+	if (!OldQueue) {
+		AtomicStore(&Object->Wl.Queue, nullptr, ATOMIC_FENCE_NONE);
+		ReleaseQueue(Queue, false);
+	}
 	Platform_UnlockMutex(&Client->QueueLock);
 
 	if (OldQueue) ReleaseQueue(ToQueue(OldQueue), false);
@@ -688,9 +692,12 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 			if (!Unpacked.RefCount) {
 				Assert(Unpacked.Destroyed);
 				if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);
-				Heap_FreeA(Object);
-				if (Id == MIN_CLIENT_OBJECT_ID)
+				if (Id == MIN_CLIENT_OBJECT_ID) {
+					Heap_FreeA(Client->Display);
 					ReleaseQueue(Client->DefaultQueue, false);
+				} else {
+					Heap_FreeA(Object);
+				}
 			}
 			return;
 		}

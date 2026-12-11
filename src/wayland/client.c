@@ -456,6 +456,61 @@ ClientError(client *Client, wl_client_error Code, char *Format, ...)
 	VA_End(Args);
 }
 
+bool
+LockIn(client *Client, timeout Timeout)
+{
+	while (true) {
+		u32 InRef = AtomicFetch(&Client->InSerial);
+
+		sys_timespec Remaining;
+		if (Timeout.Milli > 0 && !TimeoutRemainingTimespec(Timeout, &Remaining))
+			return false;
+
+		if (InRef & 1) {
+			s32 Result = Sys_Futex(
+				&Client->InSerial,
+				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
+				InRef,
+				Timeout.Milli > 0 ? &Remaining : nullptr,
+				nullptr,
+				0
+			);
+
+			Assert(
+				Result == 0
+				|| Result == -SYS_ETIMEDOUT
+				|| Result == -SYS_EINTR
+				|| Result == -SYS_EAGAIN
+			);
+			continue;
+		}
+
+		bool Success = AtomicCompareExchange(
+			&Client->InSerial,
+			&InRef,
+			InRef | 1,
+			ATOMIC_FENCE_FETCH
+		);
+
+		if (Success) return true;
+	}
+}
+
+void
+UnlockIn(client *Client)
+{
+	AtomicAddFetch(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
+	s32 Result = Sys_Futex(
+		&Client->InSerial,
+		SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
+		S32_MAX,
+		nullptr,
+		nullptr,
+		0
+	);
+	Assert(!Result);
+}
+
 client *
 CreateClient(void)
 {
@@ -540,45 +595,12 @@ DestroyClient(client *Client)
 {
 	Disconnect(Client);
 
-	Platform_LockMutex(&Client->RegistrationLock);
-	Platform_LockMutex(&Client->QueueLock);
-	Platform_LockMutex(&Client->IdLock);
-	Platform_LockMutex(&Client->OutLock);
-
-	u32 InRef = AtomicFetch(&Client->InSerial);
-	while (true) {
-		if (InRef & 1) {
-			Sys_Futex(
-				&Client->InSerial,
-				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
-				InRef,
-				nullptr,
-				nullptr,
-				0
-			);
-			continue;
-		}
-
-		bool Success = AtomicCompareExchange(
-			&Client->InSerial,
-			&InRef,
-			InRef | 1,
-			ATOMIC_FENCE_FETCH
-		);
-		if (Success) break;
-	}
-
+	LockIn(Client, StartTimeout(-1));
 	Assert(Client->InFilesBase % sizeof(sys_fd) == 0);
 	Assert(Client->InFilesSize % sizeof(sys_fd) == 0);
 	for (usize I = 0; I < Client->InFilesSize / sizeof(sys_fd); I++)
 		Sys_Close(((sys_fd *) (Client->InFiles + Client->InFilesBase))[I]);
 	Client->InFilesSize = 0;
-
-	Assert(Client->OutFilesBase % sizeof(sys_fd) == 0);
-	Assert(Client->OutFilesSize % sizeof(sys_fd) == 0);
-	for (usize I = 0; I < Client->OutFilesSize / sizeof(sys_fd); I++)
-		Sys_Close(((sys_fd *) (Client->OutFiles + Client->OutFilesBase))[I]);
-	Client->OutFilesSize = 0;
 
 	if (Client->PartialEvent) {
 		event *Event = Client->PartialEvent;
@@ -591,6 +613,15 @@ DestroyClient(client *Client)
 
 		Client->PartialEvent = nullptr;
 	}
+	UnlockIn(Client);
+
+	Platform_LockMutex(&Client->OutLock);
+	Assert(Client->OutFilesBase % sizeof(sys_fd) == 0);
+	Assert(Client->OutFilesSize % sizeof(sys_fd) == 0);
+	for (usize I = 0; I < Client->OutFilesSize / sizeof(sys_fd); I++)
+		Sys_Close(((sys_fd *) (Client->OutFiles + Client->OutFilesBase))[I]);
+	Client->OutFilesSize = 0;
+	Platform_UnlockMutex(&Client->OutLock);
 
 	usize QueueCount = AtomicSubFetch(&Client->QueueCount, 1);
 	if (QueueCount > 1)

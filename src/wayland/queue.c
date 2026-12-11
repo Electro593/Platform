@@ -14,12 +14,10 @@
 #include "object.h"
 #include "timeout.h"
 
-#include <platform/linux/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
-#include <util/scalar.h>
 #include <util/string.h>
 #include <wayland.h>
 
@@ -195,8 +193,6 @@ NextEvent(queue *Queue, timeout Timeout)
 	client *Client = Queue->Client;
 
 	while (true) {
-		u32 InRef = AtomicFetch(&Client->InSerial);
-
 		if (AtomicFetch(&Queue->Ref) & 1) return false;
 
 		event *Event = PopEvent(Queue);
@@ -206,46 +202,15 @@ NextEvent(queue *Queue, timeout Timeout)
 		}
 
 		if (!IsConnected(Client)) return false;
-
-		sys_timespec Remaining;
-		if (Timeout.Milli > 0 && !TimeoutRemainingTimespec(Timeout, &Remaining))
-			return false;
-
-		if (InRef & 1) {
-			if (!Timeout.Milli) return false;
-
-			s32 Result = Sys_Futex(
-				&Queue->Client->InSerial,
-				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
-				InRef,
-				Timeout.Milli > 0 ? &Remaining : nullptr,
-				nullptr,
-				0
-			);
-
-			Assert(
-				Result == 0
-				|| Result == -SYS_ETIMEDOUT
-				|| Result == -SYS_EINTR
-				|| Result == -SYS_EAGAIN
-			);
-			continue;
-		}
-
-		bool Success = AtomicCompareExchange(
-			&Client->InSerial,
-			&InRef,
-			InRef | 1,
-			ATOMIC_FENCE_FETCH
-		);
-		if (!Success) continue;
+		if (!LockIn(Client, Timeout)) return false;
 
 		Event = PopEvent(Queue);
 		while (!Event && (Event = PollInternal(Client, Timeout))) {
 			event  *Queued = nullptr;
+			queue  *Target = nullptr;
 			object *Object = GetObject(Client, Event->ObjectId);
-			if (Object) {
-				queue *Target = AcquireObjectQueue(Object);
+			if (Object) Target = AcquireObjectQueue(Object);
+			if (Target) {
 				Platform_LockMutex(&Target->EventLock);
 				if (!(AtomicFetch(&Target->Ref, ATOMIC_FENCE_NONE) & 1)) {
 					if (Target->Next) Target->Last->Next = Event;
@@ -266,16 +231,7 @@ NextEvent(queue *Queue, timeout Timeout)
 			}
 		}
 
-		AtomicAddFetch(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
-		s32 Result = Sys_Futex(
-			&Client->InSerial,
-			SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
-			S32_MAX,
-			nullptr,
-			nullptr,
-			0
-		);
-		Assert(Result >= 0);
+		UnlockIn(Client);
 
 		if (Event) {
 			HandleEvent(Client, Event);
