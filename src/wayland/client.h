@@ -19,6 +19,7 @@
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/string.h>
+#include <wayland.h>
 
 typedef struct client {
 	usize DataSize;
@@ -26,6 +27,9 @@ typedef struct client {
 	usize BufferSize;
 
 	atomic sys_fd Socket;
+
+	atomic u32					RegisteredInterfaceCount;
+	const wl_interface * const *RegisteredInterfaces;
 
 	atomic usize QueueCount;
 
@@ -65,6 +69,9 @@ void ClientErrorV(const object *Object, u32 Code, string Format, va_list Args);
 
 client *CreateClient(void);
 void	DestroyClient(client *Client);
+
+void RegisterInterface(client *Client, const wl_interface *Interface);
+const wl_interface *FindInterface(client *Client, string Name);
 
 /// \pre Must be holding \ref client.InRef.
 event *PollInternal(client *Client, timeout Timeout);

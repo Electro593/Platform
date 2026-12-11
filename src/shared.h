@@ -16,23 +16,48 @@
 
 #define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
 
+#define SECTION_START(Name) __start_##Name
+#define SECTION_END(Name)	__stop_##Name
+
 #if defined(__GNUC__) || defined(__clang__)
+
 #define POP_WARNINGS()	pragma("GCC diagnostic pop")
 #define PUSH_WARNINGS() pragma("GCC diagnostic push")
 #define CLEAR_DEPRECATION_WARNING()                                \
 	pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
+
+#define section(Name) [[gnu::section(#Name)]]
+#define DECLARE_SECTION(Name, ...)
+#define DEFINE_SECTION(Name, Type)           \
+	extern const Type SECTION_START(Name)[]; \
+	extern const Type SECTION_END(Name)[];
+
 #define exported [[gnu::visibility("default")]]
+
 #if defined(__clang__)
 #define used [[gnu::used]]
 #else
 #define used [[gnu::used, gnu::externally_visible]]
 #endif
+
 #elif defined(_MSC_VER)
+
 #define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
 #define POP_WARNINGS()				pragma("warning(pop)")
 #define PUSH_WARNINGS()				pragma("warning(push)")
-#define exported					__declspec(dllexport)
+
+#define section(Name) __declspec(allocate(#Name "$m"))
+#define DECLARE_SECTION(Name, ...)                       \
+	pragma("section(\" #Name " $a\", " #__VA_ARGS__ ")") \
+	pragma("section(\" #Name " $m\", " #__VA_ARGS__ ")") \
+	pragma("section(\" #Name " $z\", " #__VA_ARGS__ ")")
+#define DEFINE_SECTION(Name, Type)                                          \
+	__declspec(allocate(#Name "$a")) const Type SECTION_START(Name)[] = {}; \
+	__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};
+
+#define exported __declspec(dllexport)
 #define used
+
 #endif
 
 typedef signed char	  s08;

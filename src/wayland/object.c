@@ -11,7 +11,6 @@
 
 #include "client.h"
 #include "event.h"
-#include "request.h"
 
 #include <platform/platform.h>
 #include <shared.h>
@@ -20,9 +19,9 @@
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
+#include <wayland/macro.h>
 
 #define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
-#define OFFSET_SHIFT  (REFCOUNT_BITS + 2 - ALLOC_ALIGN_EXP)
 
 typedef struct unpacked_ref {
 	usize Offset;
@@ -140,12 +139,10 @@ ObjectRefChunk(const client *Client, usize ChunkId)
 static object_ref
 PackRef(unpacked_ref Unpacked)
 {
-	// TODO: Heap cannot be larger than this max offset
-	Assert(Unpacked.Offset <= MASK(_WORD_SIZE - OFFSET_SHIFT));
-	Assert(!(Unpacked.Offset & MASK(ALLOC_ALIGN_EXP)));
+	Assert(Unpacked.Offset <= MASK(_WORD_SIZE - REFCOUNT_BITS - 2));
 	Assert(Unpacked.RefCount <= MASK(REFCOUNT_BITS));
 
-	return (Unpacked.Offset << OFFSET_SHIFT)
+	return (Unpacked.Offset << (REFCOUNT_BITS - 2))
 		 | ((usize) Unpacked.Released << (REFCOUNT_BITS + 1))
 		 | ((usize) Unpacked.Destroyed << REFCOUNT_BITS)
 		 | Unpacked.RefCount;
@@ -155,7 +152,7 @@ static unpacked_ref
 UnpackRef(object_ref Ref)
 {
 	return (unpacked_ref){
-		(Ref >> OFFSET_SHIFT) & ~MASK(ALLOC_ALIGN_EXP),
+		Ref >> (REFCOUNT_BITS + 2),
 		(Ref >> (REFCOUNT_BITS + 1)) & 1,
 		(Ref >> REFCOUNT_BITS) & 1,
 		Ref & MASK(REFCOUNT_BITS)
@@ -167,16 +164,44 @@ NewObjectRef(const client *Client, const object *Object)
 {
 	Assert(Client);
 	Assert(Object);
-	return PackRef(
-		(unpacked_ref){(usize) Object - (usize) Client->Heap, false, false, 1}
-	);
+	return PackRef((unpacked_ref){
+		((usize) Object - (usize) Client->Heap) >> ALLOC_ALIGN_EXP,
+		false,
+		false,
+		1
+	});
 }
 
 static object *
 GetUnpackedObject(const client *Client, unpacked_ref Unpacked)
 {
+	// TODO: Heap cannot be larger than this max offset
 	Assert(Client);
-	return (object *) ((u08 *) Client->Heap + Unpacked.Offset);
+	return (object *) ((u08 *) Client->Heap
+					   + (Unpacked.Offset << ALLOC_ALIGN_EXP));
+}
+
+static usize
+GetInterfaceOffset(client *Client, const wl_interface *Interface)
+{
+	if (WL_INTERFACES_START <= Interface && Interface <= WL_INTERFACES_STOP)
+		return ((usize) Interface - (usize) WL_INTERFACES_START) >> 4 | 0b0;
+
+	usize InterfaceCount =
+		AtomicFetch(&Client->RegisteredInterfaceCount, ATOMIC_FENCE_NONE);
+	for (usize I = 0; I < InterfaceCount; I++)
+		if (Client->RegisteredInterfaces[I] == Interface) return I << 2 | 0b01;
+
+	return (((usize) Interface >> 3) & MASK(_WORD_SIZE - REFCOUNT_BITS - 2))
+		 | 0b11;
+}
+
+static const wl_interface *
+GetUnpackedInterface(client *Client, usize Offset)
+{
+	if (!(Offset & 1)) return WL_INTERFACES_START + (Offset >> 1);
+	if (!(Offset & 2)) return Client->RegisteredInterfaces[Offset >> 2];
+	return (const wl_interface *) (Offset >> 2 << 5);
 }
 
 u32
@@ -255,11 +280,7 @@ FreeObjectId(client *Client, u32 Id)
 
 	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
-		if (!Ref) {
-			AtomicFence(ATOMIC_FENCE_FETCH);
-			FreeObjectIdImmediately(Client, Id);
-			return;
-		}
+		Assert(Ref);
 
 		unpacked_ref Unpacked = UnpackRef(Ref);
 		Assert(!Unpacked.Released);
@@ -268,10 +289,14 @@ FreeObjectId(client *Client, u32 Id)
 		bool Success = AtomicCompareExchange(
 			&Chunk[ChunkOffset],
 			&Ref,
-			PackRef(Unpacked),
-			ATOMIC_FENCE_NONE
+			Unpacked.RefCount ? PackRef(Unpacked) : 0,
+			Unpacked.RefCount ? ATOMIC_FENCE_NONE : ATOMIC_FENCE_FETCH
 		);
-		if (Success) return;
+
+		if (Success) {
+			if (!Ref) FreeObjectIdImmediately(Client, Id);
+			return;
+		}
 	}
 }
 
@@ -304,7 +329,7 @@ RegisterObject(client *Client, const object *Object)
 
 	object_ref Ref = NewObjectRef(Client, Object);
 	object_ref Old = AtomicExchange(&Chunk[ChunkOffset], Ref);
-	Assert(!Old);
+	Assert(!Old || Id >= MIN_SERVER_OBJECT_ID);
 }
 
 static object *
@@ -322,13 +347,14 @@ InitializeObject(
 
 	usize ObjectSize   = IsDisplay ? sizeof(display_object) : sizeof(object);
 	usize BuiltinsSize = Interface->BuiltinCount * sizeof(Interface->VTable[0]);
-	usize EventsSize   = Interface->EventCount * sizeof(Interface->VTable[0]);
+	usize EventsSize =
+		IsShim ? 0 : Interface->EventCount * sizeof(Interface->VTable[0]);
 
 	void *Data =
 		Heap_AllocateA(Client->Heap, ObjectSize + BuiltinsSize + EventsSize);
 	object *Object	 = IsDisplay ? &((display_object *) Data)->Object : Data;
 	void   *Builtins = Object->Wl.Builtins;
-	void   *Events	 = (u08 *) Builtins + BuiltinsSize;
+	void   *Events	 = IsShim ? nullptr : (u08 *) Builtins + BuiltinsSize;
 
 	object Defn = {
 		IsShim,
@@ -351,7 +377,7 @@ InitializeObject(
 		ObjectSize
 	);
 	Mem_Cpy(Builtins, Interface->VTable, BuiltinsSize);
-	Mem_Set(Events, 0, EventsSize);
+	if (!IsShim) Mem_Set(Events, 0, EventsSize);
 
 	if (IsDisplay) Client->Display = Data;
 	return Object;
@@ -380,6 +406,15 @@ CreateObject(
 		InitializeObject(Client, Id, Version, Interface, WlQueue, false);
 
 	if (Id) RegisterObject(Client, Object);
+
+	usize Offset = GetInterfaceOffset(Client, Interface);
+	if (Interface != GetUnpackedInterface(Client, Offset))
+		ObjectError(
+			Object,
+			WL_CLIENT_ERROR_UNREGISTERED_INTERFACE,
+			"interface %s must be registered before use",
+			Interface->Name
+		);
 
 	if (Interface->MaxVersion && Version > Interface->MaxVersion)
 		ObjectError(
@@ -416,7 +451,7 @@ CreateShimObject(const object *Object)
 	Assert(Object);
 	client *Client = ObjectClient(Object);
 
-	object	 *Base	  = AcquireObject(Client, Object->Wl.Id);
+	object	 *Base	  = AcquireObject(Client, Object->Wl.Id, nullptr);
 	wl_queue *WlQueue = AtomicFetch(&Object->Wl.Queue);
 
 	return InitializeObject(
@@ -476,7 +511,7 @@ GetObject(const client *Client, u32 Id)
 }
 
 object *
-AcquireObject(const client *Client, u32 Id)
+AcquireObject(client *Client, u32 Id, const wl_interface **InterfaceOut)
 {
 	Assert(Client);
 
@@ -484,14 +519,18 @@ AcquireObject(const client *Client, u32 Id)
 	usize ChunkOffset = ObjectRefChunkOffset(Id);
 
 	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
+	if (InterfaceOut) *InterfaceOut = nullptr;
 	if (!Chunk) return nullptr;
 
 	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
-		if (!Ref) return nullptr;
-
 		unpacked_ref Unpacked = UnpackRef(Ref);
-		if (Unpacked.Destroyed) return nullptr;
+		if (!Unpacked.RefCount) {
+			if (Ref && InterfaceOut)
+				*InterfaceOut = GetUnpackedInterface(Client, Unpacked.Offset);
+			return nullptr;
+		}
+		if (Unpacked.Destroyed && !InterfaceOut) return nullptr;
 		if (Unpacked.RefCount == MASK(REFCOUNT_BITS)) {
 			AtomicFence(ATOMIC_FENCE_FETCH);
 			ObjectError(
@@ -511,7 +550,16 @@ AcquireObject(const client *Client, u32 Id)
 			PackRef(Unpacked),
 			ATOMIC_FENCE_FETCH
 		);
-		if (Success) return GetUnpackedObject(Client, Unpacked);
+
+		if (Success) {
+			object *Object = GetUnpackedObject(Client, Unpacked);
+			if (InterfaceOut) *InterfaceOut = Object->Wl.Interface;
+			if (Unpacked.Destroyed) {
+				ReleaseObject(Client, Id, false);
+				return nullptr;
+			}
+			return Object;
+		}
 	}
 }
 
@@ -526,32 +574,22 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 
 	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
-		if (Destroy && !Ref) return;
-		Assert(Ref);
-
 		unpacked_ref Unpacked = UnpackRef(Ref);
+		if (Destroy && (!Unpacked.RefCount || Unpacked.Destroyed)) return;
 		Assert(Unpacked.RefCount);
-		if (Destroy && Unpacked.Destroyed) return;
 		Unpacked.Destroyed |= Destroy;
 		Unpacked.RefCount--;
 
 		object *Object = GetUnpackedObject(Client, Unpacked);
+		if (!Unpacked.RefCount && !Unpacked.Released)
+			Unpacked.Offset = GetInterfaceOffset(Client, Object->Wl.Interface);
 
-		bool Success;
-		if (Unpacked.RefCount)
-			Success = AtomicCompareExchange(
-				&Chunk[ChunkOffset],
-				&Ref,
-				PackRef(Unpacked),
-				ATOMIC_FENCE_STORE
-			);
-		else
-			Success = AtomicCompareExchange(
-				&Chunk[ChunkOffset],
-				&Ref,
-				0,
-				ATOMIC_FENCE_FETCH
-			);
+		bool Success = AtomicCompareExchange(
+			&Chunk[ChunkOffset],
+			&Ref,
+			!Unpacked.RefCount && Unpacked.Released ? 0 : PackRef(Unpacked),
+			Unpacked.RefCount ? ATOMIC_FENCE_STORE : ATOMIC_FENCE_FULL
+		);
 
 		if (Success) {
 			if (!Unpacked.RefCount) {
@@ -561,8 +599,8 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 					ReleaseQueue(ToQueue(AtomicFetch(&Object->Wl.Queue)), true);
 					DestroyClient(Client);
 				} else {
-					if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);
 					DestroyRawObject(Object);
+					if (Unpacked.Released) FreeObjectIdImmediately(Client, Id);
 				}
 			}
 			return;

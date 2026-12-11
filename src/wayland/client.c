@@ -564,6 +564,19 @@ DestroyClient(client *Client)
 	Platform_FreeMemory(Client->Heap, Client->DataSize);
 }
 
+void
+RegisterInterface(client *Client, const wl_interface *Interface)
+{
+	// TODO
+}
+
+const wl_interface *
+FindInterface(client *Client, string Name)
+{
+	// TODO
+	return nullptr;
+}
+
 event *
 PollInternal(client *Client, timeout Timeout)
 {

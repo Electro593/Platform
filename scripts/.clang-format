@@ -45,6 +45,8 @@ AttributeMacros:
   - deprecated
   - exported
   - external
+  - pragma
+  - section
   - used
   - global
   - persist

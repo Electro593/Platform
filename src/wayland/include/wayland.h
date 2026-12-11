@@ -23,6 +23,7 @@ typedef enum wl_client_error {
 	WL_CLIENT_ERROR_NOT_ALL_QUEUES_DESTROYED,
 	WL_CLIENT_ERROR_TOO_MANY_OBJECTS,
 	WL_CLIENT_ERROR_TOO_MANY_REFS,
+	WL_CLIENT_ERROR_UNREGISTERED_INTERFACE,
 	WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
 	WL_CLIENT_ERROR_REQUEST_TOO_LARGE,
 	WL_CLIENT_ERROR_INVALID_ARGUMENT,
@@ -52,8 +53,8 @@ typedef struct wl_interface_method {
 } wl_interface_method;
 
 typedef struct wl_interface {
-	const string Name;
-	const u32	 MaxVersion;
+	alignas(32) const string Name;
+	const u32 MaxVersion;
 
 	const u16 BuiltinCount;
 	const u16 RequestCount;

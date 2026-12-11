@@ -51,6 +51,8 @@ typedef struct display_object {
 	object Object;
 } display_object;
 
+WL_DEFINE_SECTION()
+
 const object  *ToObject(const wl_object *WlObject);
 object		  *ToObjectMut(wl_object *WlObject);
 struct client *ObjectClient(const object *Object);
@@ -63,8 +65,6 @@ u32	 AllocateObjectId(struct client *Client);
 void FreeObjectId(struct client *Client, u32 Id);
 
 void InitObjects(struct client *Client);
-
-// TODO: Display roundtrip
 
 object *CreateObject(
 	struct client	   *Client,
@@ -84,6 +84,7 @@ object *CreateShimObject(const object *Object);
 /// \pre The calling thread must have already acquired the object.
 object *GetObject(const struct client *Client, u32 Id);
 
-object *AcquireObject(const struct client *Client, u32 Id);
-void	ReleaseObject(struct client *Client, u32 Id, bool Destroy);
-void	DestroyObject(object *Object, bool FollowShim);
+object *
+AcquireObject(struct client *Client, u32 Id, const wl_interface **InterfaceOut);
+void ReleaseObject(struct client *Client, u32 Id, bool Destroy);
+void DestroyObject(object *Object, bool FollowShim);
