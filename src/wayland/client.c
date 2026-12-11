@@ -11,6 +11,7 @@
 
 #include "event.h"
 #include "object.h"
+#include "timeout.h"
 
 #include <platform/linux/linux.h>
 #include <platform/platform.h>
@@ -39,17 +40,25 @@ IsSocketConnected(sys_fd Socket)
 }
 
 static s32
-PollSocketForWrite(sys_fd Socket, s32 Timeout)
+PollSocketForWrite(sys_fd Socket, timeout Timeout)
 {
 	if (Socket < 0) return -SYS_ECONNRESET;
 
 	while (true) {
+		s32 Remaining = Timeout.Milli;
+		if (Timeout.Milli > 0 && !TimeoutRemainingMilli(Timeout, &Remaining))
+			return -SYS_ETIMEDOUT;
+
 		sys_pollfd Poll = {
 			.FileDescriptor	 = Socket,
 			.RequestedEvents = SYS_POLLOUT
 		};
-		s32 Result = Sys_Poll(&Poll, 1, Timeout);
-		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
+		s32 Result = Sys_Poll(&Poll, 1, Remaining);
+
+		if (Result == -SYS_EINTR) {
+			if (!Timeout.Milli) return -SYS_ETIMEDOUT;
+			continue;
+		}
 
 		if (Result < 0) return Result;
 
@@ -82,7 +91,7 @@ ConnectToSocketByName(string Name)
 		Sys_Connect(Socket, (sys_sockaddr *) &Address, sizeof(Address));
 	if (Result == 0) return Socket;
 	if (Result == -SYS_EAGAIN || Result == -SYS_EINPROGRESS) {
-		if (!PollSocketForWrite(Socket, 100)) {
+		if (!PollSocketForWrite(Socket, StartTimeout(100))) {
 			s32			Error;
 			sys_socklen ErrorLen = sizeof(Error);
 			Result				 = Sys_GetSockOpt(
@@ -145,10 +154,10 @@ ConnectToSocket(void)
 static s32
 WriteToSocket(
 	sys_fd Socket,
-	void  *Words,
-	void  *Files,
 	usize *WordsSize,
-	usize *FilesSize
+	usize *FilesSize,
+	void  *Words,
+	void  *Files
 )
 {
 	if (Socket < 0) return -SYS_ECONNRESET;
@@ -200,7 +209,7 @@ WriteToSocket(
 			|| Result == -SYS_ECONNRESET)
 			return -SYS_ECONNRESET;
 
-		Assert(Result >= 0);
+		Assert(Result > 0);
 		if (Result <= 0) return -SYS_ECONNRESET;
 
 		for (usize I = 0; I < FileCount; I++) Sys_Close(((wl_file *) Files)[I]);
@@ -250,9 +259,9 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 	return Buffer1;
 
 cleanup:
-	if (!Buffer2 || (usize) Buffer2 < (usize) -SYS_MAX_ERRNO)
+	if (Buffer2 && (usize) Buffer2 < (usize) -SYS_MAX_ERRNO)
 		Sys_MUnmap(Buffer2, BufferSize);
-	if (!Buffer1 || (usize) Buffer1 < (usize) -SYS_MAX_ERRNO)
+	if (Buffer1 && (usize) Buffer1 < (usize) -SYS_MAX_ERRNO)
 		Sys_MUnmap(Buffer1, BufferSize);
 	Sys_Close(Fd);
 	return nullptr;
@@ -368,7 +377,7 @@ CreateClient(void)
 			(u08 *) Data + HeapSize + 6 * PageSize,
 			PageSize,
 			1
-		),
+		)
 	};
 
 	if (!Client->InWords
@@ -394,13 +403,13 @@ DestroyClient(client *Client)
 {
 	Disconnect(Client);
 
-	Assert(Client->InFilesBase % sizeof(wl_uint) == 0);
-	Assert(Client->InFilesSize % sizeof(wl_uint) == 0);
+	Assert(Client->InFilesBase % sizeof(wl_file) == 0);
+	Assert(Client->InFilesSize % sizeof(wl_file) == 0);
 	for (usize I = 0; I < Client->InFilesSize / sizeof(sys_fd); I++)
 		Sys_Close(((wl_file *) (Client->InFiles + Client->InFilesBase))[I]);
 
-	Assert(Client->OutFilesBase % sizeof(wl_uint) == 0);
-	Assert(Client->OutFilesSize % sizeof(wl_uint) == 0);
+	Assert(Client->OutFilesBase % sizeof(wl_file) == 0);
+	Assert(Client->OutFilesSize % sizeof(wl_file) == 0);
 	for (usize I = 0; I < Client->OutFilesSize / sizeof(sys_fd); I++)
 		Sys_Close(((wl_file *) (Client->OutFiles + Client->OutFilesBase))[I]);
 
@@ -431,7 +440,7 @@ DestroyClient(client *Client)
 }
 
 s32
-FlushInternal(client *Client, s32 Timeout)
+FlushInternal(client *Client, timeout Timeout)
 {
 	Assert(Client);
 
@@ -442,10 +451,10 @@ FlushInternal(client *Client, s32 Timeout)
 		usize FilesSize = Client->OutFilesSize;
 		s32	  Result	= WriteToSocket(
 			AtomicFetch(&Client->Socket),
-			Client->OutWords + Client->OutWordsBase,
-			Client->OutFiles + Client->OutFilesBase,
 			&WordsSize,
-			&FilesSize
+			&FilesSize,
+			Client->OutWords + Client->OutWordsBase,
+			Client->OutFiles + Client->OutFilesBase
 		);
 
 		if (!Result) {
@@ -478,7 +487,7 @@ FlushInternal(client *Client, s32 Timeout)
 }
 
 bool
-Flush(client *Client, s32 Timeout)
+Flush(client *Client, timeout Timeout)
 {
 	Assert(Client);
 	Platform_LockMutex(&Client->OutLock);

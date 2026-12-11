@@ -11,6 +11,7 @@
 
 #include "event.h"
 #include "object.h"
+#include "timeout.h"
 
 #include <platform/linux/linux.h>
 #include <platform/shared.h>
@@ -22,7 +23,7 @@
 typedef struct client {
 	usize DataSize;
 	heap *Heap;
-	u16	  BufferSize;
+	usize BufferSize;
 
 	atomic sys_fd Socket;
 
@@ -62,6 +63,5 @@ client *CreateClient(void);
 void	DestroyClient(client *Client);
 
 /// \pre Must be holding \ref client.OutLock.
-s32 FlushInternal(client *Client, s32);
-
-bool Flush(client *Client, s32 Timeout);
+s32	 FlushInternal(client *Client, timeout Timeout);
+bool Flush(client *Client, timeout Timeout);

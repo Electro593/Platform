@@ -10,6 +10,7 @@
 #include "event.h"
 
 #include "client.h"
+#include "timeout.h"
 
 #include <platform/linux/linux.h>
 #include <platform/platform.h>
@@ -30,7 +31,7 @@ ToQueue(wl_queue *WlQueue)
 
 static bool
 WlQueueNext(wl_queue *This, s32 Timeout)
-{ return This && NextEvent(ToQueue(This), Timeout); }
+{ return This && NextEvent(ToQueue(This), StartTimeout(Timeout)); }
 
 static void
 WlQueueDestroy(wl_queue *This)
@@ -455,17 +456,9 @@ DispatchEvent(client *Client, event *Event)
 }
 
 bool
-NextEvent(queue *Queue, s32 Timeout)
+NextEvent(queue *Queue, timeout Timeout)
 {
 	client *Client = Queue->Client;
-
-	sys_timespec Start, Remaining;
-	u64			 StartNano, TimeoutNano;
-	if (Timeout >= 0) {
-		Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Start);
-		StartNano	= Start.Seconds * 1000000000ull + Start.Nano;
-		TimeoutNano = (u64) Timeout * 1000000ull;
-	}
 
 	while (true) {
 		u32 InRef = AtomicFetch(&Client->InRef);
@@ -480,24 +473,18 @@ NextEvent(queue *Queue, s32 Timeout)
 
 		if (!IsConnected(Client)) return false;
 
-		if (Timeout >= 0) {
-			sys_timespec Current;
-			Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Current);
-			u64 CurrentNano = Current.Seconds * 1000000000ull + Current.Nano;
-			u64 ElapsedNano = CurrentNano - StartNano;
-			if (ElapsedNano > TimeoutNano) return false;
-			u64 RemainingNano = TimeoutNano - ElapsedNano;
-
-			Remaining.Seconds = RemainingNano / 1000000000ull;
-			Remaining.Nano	  = RemainingNano % 1000000000ull;
-		}
+		sys_timespec Remaining;
+		if (Timeout.Milli > 0 && !TimeoutRemainingTimespec(Timeout, &Remaining))
+			return false;
 
 		if (InRef & 1) {
+			if (!Timeout.Milli) return false;
+
 			s32 Result = Sys_Futex(
 				&Queue->Client->InRef,
 				SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
 				InRef,
-				Timeout >= 0 ? &Remaining : nullptr,
+				Timeout.Milli > 0 ? &Remaining : nullptr,
 				nullptr,
 				0
 			);

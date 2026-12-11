@@ -21,8 +21,6 @@
 #include <util/string.h>
 #include <wayland.h>
 
-#define FLUSH_TIMEOUT 50
-
 static void
 RequestError(request *Request, wl_client_error Code, char *Format, ...)
 {
@@ -74,7 +72,7 @@ WriteWords(request *Request, usize DataSize, void *Data)
 
 	while (Size) {
 		if (Client->OutWordsSize == Client->BufferSize
-			&& FlushInternal(Client, FLUSH_TIMEOUT) == -SYS_ECONNRESET)
+			&& FlushInternal(Client, Request->Timeout) == -SYS_ECONNRESET)
 			return;
 
 		usize Capacity = Client->BufferSize - Client->OutWordsSize;
@@ -132,7 +130,7 @@ WriteFile(request *Request, wl_file File)
 	}
 
 	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)
-		&& FlushInternal(Client, FLUSH_TIMEOUT) == -SYS_ECONNRESET)
+		&& FlushInternal(Client, Request->Timeout) == -SYS_ECONNRESET)
 	{
 		Sys_Close(Result);
 		return;
@@ -384,9 +382,10 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 	Platform_LockMutex(&Client->OutLock);
 
 	request Request = {
-		.Client = Client,
-		.Object = Object,
-		&Object->Wl.Interface->Requests[Opcode]
+		.Client	 = Client,
+		.Object	 = Object,
+		.Method	 = &Object->Wl.Interface->Requests[Opcode],
+		.Timeout = StartTimeout(50)
 	};
 
 	va_list ArgsCopy;

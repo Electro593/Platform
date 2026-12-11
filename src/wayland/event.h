@@ -10,6 +10,7 @@
 #pragma once
 
 #include "object.h"
+#include "timeout.h"
 
 #include <platform/shared.h>
 #include <shared.h>
@@ -48,4 +49,4 @@ queue *CreateQueue(client *Client);
 void   AcquireQueue(queue *Queue);
 void   ReleaseQueue(queue *Queue, bool Destroy);
 
-bool NextEvent(queue *Queue, s32 Timeout);
+bool NextEvent(queue *Queue, timeout Timeout);

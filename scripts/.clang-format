@@ -122,7 +122,6 @@ KeepEmptyLines:
   AtStartOfBlock: false
   AtEndOfFile: false
 KeepFormFeed: false
-Language: C
 MaxEmptyLinesToKeep: 1
 NumericLiteralCase:
   ExponentLetter: Lower

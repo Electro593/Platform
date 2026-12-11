@@ -448,7 +448,7 @@ extern s32	dlclose(vptr Handle);
 	SYSCALL(5,   FileStat,     s32,     u32 FileDescriptor, sys_stat *Stat) \
 	SYSCALL(7,   Poll,         s32,     sys_pollfd *FileDescriptors, s32 FileDescriptorCount, s32 Timeout) \
 	SYSCALL(8,   Seek,         ssize,   u32 FileDescriptor, ssize Offset, s32 Whence) \
-	SYSCALL(9,   MMap,         void*,   void *Address, usize Length, sys_prot Protection, sys_map Flags, s32 FileDescriptor, s64 Offset) \
+	SYSCALL(9,   MMap,         void*,   void *Address, usize Length, sys_prot Protection, sys_map Flags, sys_fd Fd, s64 Offset) \
 	SYSCALL(10,  MemProtect,   s32,     vptr Address, usize Length, s32 Protection) \
 	SYSCALL(11,  MUnmap,       s32,     void *Address, usize Length) \
 	SYSCALL(16,  IoCtl,        s32,     s32 FileDescriptor, usize Op, vptr Data) \

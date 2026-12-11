@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "timeout.h"
 #include "object.h"
 
 #include <platform/linux/linux.h>
@@ -26,7 +27,8 @@ typedef struct request {
 
 	const wl_interface_method *Method;
 
-	usize ArgIndex;
+	timeout Timeout;
+	usize	ArgIndex;
 } request;
 
 void HandleRequest(const object *WlObject, u16 Opcode, ...);

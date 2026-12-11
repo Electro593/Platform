@@ -14,5 +14,6 @@
 #include "../macro.h"	 // IWYU pragma: export
 #include "../object.h"	 // IWYU pragma: export
 #include "../request.h"	 // IWYU pragma: export
+#include "../timeout.h"	 // IWYU pragma: export
 
 #include <wayland.h>  // IWYU pragma: export

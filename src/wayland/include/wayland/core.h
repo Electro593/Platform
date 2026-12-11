@@ -49,25 +49,9 @@
 		WlCallback->UserData	= &Done;                                        \
 		AtomicStore(&WlCallback->Events->Done, DisplaySyncDone);                \
                                                                                 \
-		sys_timespec Start;                                                     \
-		Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Start);                          \
-		u64 StartNano = Start.Seconds * 1000000000ull + Start.Nano;             \
-                                                                                \
-		if (Shim->Flush(Shim, Timeout)) {                                       \
-			while (!Done && IsConnected(Client)) {                              \
-				s32 Remaining = -1;                                             \
-				if (Timeout >= 0) {                                             \
-					sys_timespec Current;                                       \
-					Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Current);            \
-					u64 CurrentNano =                                           \
-						Current.Seconds * 1000000000ull + Current.Nano;         \
-					u64 ElapsedMilli = (CurrentNano - StartNano) / 1000000;     \
-					if (ElapsedMilli > Timeout) break;                          \
-					Remaining = Timeout - ElapsedMilli;                         \
-				}                                                               \
-				if (!NextEvent(Queue, Remaining)) break;                        \
-			}                                                                   \
-		}                                                                       \
+		timeout Start = StartTimeout(Timeout);                                  \
+		if (Shim->Flush(Shim, Start))                                           \
+			while (!Done && IsConnected(Client) && NextEvent(Queue, Start));    \
                                                                                 \
 		if (!Done) WlCallback->DestroyClient(WlCallback);                       \
 		Shim->DestroyClient(Shim);                                              \
@@ -78,7 +62,7 @@
 		if (!This) return false;                                                \
 		return Flush(                                                           \
 			ObjectClient(ToObject((const wl_object *) This)),                   \
-			Timeout                                                             \
+			StartTimeout(Timeout)                                               \
 		);                                                                      \
 	})                                                                          \
 	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                       \
