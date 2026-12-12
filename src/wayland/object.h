@@ -18,13 +18,9 @@
 #define MIN_CLIENT_OBJECT_ID 1
 #define MIN_SERVER_OBJECT_ID 0xFF000000
 
-// The first 25 chunks (32 - (8 - 1)) store client object refs, and
-// increase in capacity: 2^8, 2^8, 2^9, 2^10, ..., 2^30, (2^31 - 2^24). The
-// following 17 chunks store server object refs, and go as follows: 2^8,
-// 2^8, 2^9, ..., 2^22, 2^23.
-#define INITIAL_OBJECT_CAPACITY_EXP 8
-#define CLIENT_CHUNK_COUNT			(32 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
-#define SERVER_CHUNK_COUNT			(24 - (INITIAL_OBJECT_CAPACITY_EXP - 1))
+#define CHUNK_MIN_EXP	   12
+#define CLIENT_CHUNK_COUNT (32 - (CHUNK_MIN_EXP - 1))
+#define SERVER_CHUNK_COUNT (24 - (CHUNK_MIN_EXP - 1))
 
 struct client;
 struct queue;
@@ -66,6 +62,7 @@ u32	 AllocateObjectId(struct client *Client);
 void FreeObjectId(struct client *Client, u32 Id);
 
 display_object *CreateDisplayObject(struct client *Client);
+void FreeDisplayObject(struct client *Client);
 
 object *CreateChildObject(
 	const object	   *Parent,

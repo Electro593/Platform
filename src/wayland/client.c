@@ -545,8 +545,15 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 
 	usize HeapSize = Heap ? 0 : 16 * 1024 * 1024;
 	usize DataSize = HeapSize + 9 * PageSize;
-	void *Data	   = Platform_AllocateMemory(DataSize);
-	if (!Data) {
+	void *Data	   = Sys_MMap(
+		nullptr,
+		DataSize,
+		SYS_PROT_READ | SYS_PROT_WRITE,
+		SYS_MAP_PRIVATE | SYS_MAP_ANONYMOUS | SYS_MAP_NORESERVE,
+		-1,
+		0
+	);
+	if ((usize) Data >= (usize) -SYS_MAX_ERRNO) {
 		Sys_Close(Socket);
 		return nullptr;
 	}
@@ -560,6 +567,7 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 			.DataSize			  = DataSize,
 			.Data				  = Data,
 			.Heap				  = Heap,
+			.PageExp			  = IntrinBitScanReverse(PageSize),
 			.BufferSize			  = PageSize,
 			.Socket				  = Socket,
 			.RegisteredInterfaces = (void *) ((u08 *) Data + HeapSize),
@@ -638,6 +646,7 @@ DestroyClient(client *Client)
 			Sys_Close(Files[I]);
 
 		Client->PartialEvent = nullptr;
+		Heap_FreeA(Event);
 	}
 	UnlockIn(Client);
 
@@ -671,22 +680,11 @@ FreeClient(client *Client)
 	Platform_DestroyMutex(&Client->QueueLock);
 	Platform_DestroyMutex(&Client->RegistrationLock);
 
-	// TODO: Free objects
+	FreeDisplayObject(Client);
 
-	object_id_range *Range = Client->FreeIds;
-	while (Range) {
-		object_id_range *Next = Range->Next;
-		Heap_FreeA(Range);
-		Range = Next;
-	}
-
-	for (usize I = 0; I < CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT; I++)
-		Heap_FreeA(AtomicFetch(Client->ObjectRefChunks[I], ATOMIC_FENCE_NONE));
-
-	Heap_FreeA(Client->Display);
 	Heap_FreeA(Client);
 
-	Platform_FreeMemory(Client->Data, Client->DataSize);
+	Sys_MUnmap(Client->Data, Client->DataSize);
 }
 
 void

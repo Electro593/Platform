@@ -140,10 +140,11 @@ typedef u32	 c32;
 		A		= B;     \
 		B		= _A;    \
 	} while (0)
-#define MIN(A, B)			  ((A) < (B) ? (A) : (B))
-#define MAX(A, B)			  ((A) > (B) ? (A) : (B))
-#define FLAG_SET(Value, Flag) (((Value) & (Flag)) == (Flag))
-#define ALIGN_UP(Value, Size) (((Value) + ((Size) - 1)) & ~((Size) - 1))
+#define MIN(A, B)				((A) < (B) ? (A) : (B))
+#define MAX(A, B)				((A) > (B) ? (A) : (B))
+#define FLAG_SET(Value, Flag)	(((Value) & (Flag)) == (Flag))
+#define ALIGN_DOWN(Value, Size) ((Value) & ~((Size) - 1))
+#define ALIGN_UP(Value, Size)	ALIGN_DOWN((Value) + ((Size) - 1), Size)
 
 #define MASK(Bits) (((usize) 1 << (Bits)) - 1)
 

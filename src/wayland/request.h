@@ -28,7 +28,7 @@ typedef struct request {
 
 	usize FileCount;
 	usize FileCountToSkip;
-	bool FilesOverflowed;
+	bool  FilesOverflowed;
 
 	timeout Timeout;
 	usize	ArgIndex;

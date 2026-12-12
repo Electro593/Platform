@@ -28,6 +28,7 @@ typedef struct client {
 
 	heap *Heap;
 
+	usize PageExp;
 	usize BufferSize;
 
 	atomic sys_fd Socket;
@@ -43,7 +44,6 @@ typedef struct client {
 	mutex_handle			IdLock;
 	struct object_id_range *FreeIds;
 	display_object		   *Display;
-	// TODO: Consider reserve + commit on write here
 	atomic object_ref
 		* atomic ObjectRefChunks[CLIENT_CHUNK_COUNT + SERVER_CHUNK_COUNT];
 
