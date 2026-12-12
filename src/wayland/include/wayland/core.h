@@ -36,7 +36,7 @@
 		DestroyObject(ToObjectMut((wl_object *) This), false);               \
 	})
 
-// TODO: Expose manual poll
+// FUTURE: Expose manual poll
 
 #define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
 	Def(WlDisplay, wl_display)                                                 \

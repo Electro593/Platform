@@ -2,5 +2,6 @@
 	"[c]": {
 		"editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
 	},
-	"editor.formatOnSave": true
+	"editor.formatOnSave": true,
+	"cmake.sourceDirectory": "/home/aria/programming/c/Voxarc/Platform/scripts"
 }

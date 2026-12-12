@@ -2,20 +2,43 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Build Program (MS)",
+            "label": "Configure",
             "type": "shell",
-            "command": "C:\\msys64\\usr\\bin\\bash.exe",
+            "command": "cmake",
             "args": [
-                "-c",
-                "./Platform/scripts/build.sh --platform=win32",
+                "-B",
+                "build",
+                "-G",
+                "Ninja",
+                "-DCMAKE_C_COMPILER=clang",
+                "-DCMAKE_BUILD_TYPE=Debug"
             ],
-            "options": {
-                "cwd": "${workspaceFolder}",
-                "env": {
-                    "MSYSTEM": "UCRT64",
-                    "CHERE_INVOKING": "1"
-                }
+            "problemMatcher": []
+        },
+        {
+            "label": "Build",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "build"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
             },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "Build Module",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "build",
+                "--target",
+                "${input:moduleName}"
+            ],
             "group": "build",
             "problemMatcher": "$gcc"
         },
@@ -26,17 +49,18 @@
             "group": "test"
         },
         {
-            "label": "Build Program (SH)",
-            "type": "shell",
-            "command": "chmod +rwx ./Platform/scripts/build.sh && ./Platform/scripts/build.sh --platform=linux",
-            "group": "build",
-            "problemMatcher": "$gcc"
-        },
-        {
             "type": "shell",
             "label": "Run Program (SH)",
             "command": "chmod +rwx ./build/platform && ./build/platform",
             "group": "test"
         },
+    ],
+    "inputs": [
+        {
+            "id": "moduleName",
+            "type": "pickString",
+            "description": "Module to build",
+            "options": ["base", "platform", "util", "wayland"]
+        }
     ]
 }

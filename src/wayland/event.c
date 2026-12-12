@@ -710,6 +710,7 @@ extern void
 CallHandler(client *Client, event *Event, usize StackSize, const void *Handler);
 
 __asm__(
+	".intel_syntax noprefix				\n"
 	".pushsection .text					\n"
 	".global CallHandler				\n"
 	".hidden CallHandler				\n"
@@ -732,6 +733,7 @@ __asm__(
 	"	ret								\n"
 	".size CallHandler, . - CallHandler	\n"
 	".popsection						\n"
+	".att_syntax prefix					\n"
 );
 
 #endif

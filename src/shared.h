@@ -35,7 +35,7 @@
 #define exported [[gnu::visibility("default")]]
 
 #if defined(__clang__)
-#define used [[gnu::used]]
+#define used [[gnu::used, gnu::retain]]
 #else
 #define used [[gnu::used, gnu::externally_visible]]
 #endif

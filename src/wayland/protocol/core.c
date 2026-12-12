@@ -69,7 +69,7 @@ WlClientErrorName(wl_client_error Code)
 	}
 }
 
-exported string
+string
 WlDebugKindName(wl_debug_kind Kind)
 {
 	switch (Kind) {
