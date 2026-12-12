@@ -23,7 +23,7 @@ typedef struct thread_handle thread_handle;
 
 #if defined(_WIN32)
 
-	#include <platform/win32/win32.h>
+	#include "win32.h"
 
 struct datetime {
 	win32_file_time Value;
@@ -50,7 +50,7 @@ struct thread_handle {
 
 #elif defined(_LINUX)
 
-	#include <platform/linux/linux.h>
+	#include "linux.h"
 
 struct datetime {
 	sys_statx_timestamp Value;

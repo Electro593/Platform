@@ -7,8 +7,11 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifndef _PLATFORM_WIN32_WIN32_H
-#define _PLATFORM_WIN32_WIN32_H
+#pragma once
+
+#ifndef _WIN32
+	#error
+#endif
 
 #define INVALID_HANDLE_VALUE ((vptr) (s64) - 1)
 
@@ -1213,5 +1216,3 @@ typedef struct win32_find_data_a {
 	typedef ReturnType func_WGL_##Name(__VA_ARGS__);
 #define X WGL_FUNCS_TYPE_1 WGL_FUNCS_TYPE_2
 #include <x.h>
-
-#endif	// !defined(_PLATFORM_WIN32_WIN32_H)

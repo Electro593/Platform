@@ -14,7 +14,7 @@
 #include "object.h"
 #include "timeout.h"
 
-#include <platform/linux/linux.h>
+#include <platform/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>
@@ -477,13 +477,13 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 				wl_uint Buffer[2] = {};
 				usize	Offset	  = 0;
 				while (String.Length) {
-					u32	   C = String_NextCodepoint(&String);
-					string B = CLEString(
+					u32	   Char = String_NextCodepoint(&String);
+					string B	= CLEString(
 						(c08 *) Buffer + Offset,
 						sizeof(Buffer) - Offset,
 						STRING_ENCODING_UTF8
 					);
-					Offset += String_WriteCodepoint(B, C);
+					Offset += String_WriteCodepoint(B, Char);
 					Assert(Offset <= sizeof(Buffer));
 					if (Offset >= sizeof(Buffer[0])) {
 						WriteWord(&Request, Buffer[0]);

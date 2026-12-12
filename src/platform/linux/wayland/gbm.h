@@ -11,7 +11,7 @@
 
 #include "drm.h"
 
-#include <platform/linux/linux.h>
+#include <platform/linux.h>
 #include <shared.h>
 
 typedef struct gbm_device  gbm_device;

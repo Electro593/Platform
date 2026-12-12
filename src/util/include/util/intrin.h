@@ -13,8 +13,13 @@
 
 #ifdef _X64
 
-	#define Intrin_DebugBreak() __asm__("int3")
-	#define Intrin_Nop()		__asm__("nop")
+static inline void
+Intrin_DebugBreak()
+{ __asm__("int3"); }
+
+static inline void
+Intrin_Nop()
+{ __asm__("nop"); }
 
 static inline u64
 Intrin_ReadGSQWord(u32 Offset)

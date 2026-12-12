@@ -9,7 +9,12 @@
 
 #pragma once
 
-#include <platform/linux/linux.h>
+#include <util/string.h>
+#ifndef _LINUX
+	#error
+#endif
+
+#include <platform/linux.h>
 #include <shared.h>
 
 #define DRM_FOURCC_CODE(A, B, C, D)                                        \

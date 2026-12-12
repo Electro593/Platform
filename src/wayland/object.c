@@ -10,9 +10,10 @@
 #include "object.h"
 
 #include "client.h"
+#include "macro.h"
 #include "queue.h"
 
-#include <platform/linux/linux.h>
+#include <platform/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>
@@ -20,7 +21,6 @@
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
-#include <wayland/macro.h>
 
 #define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
 

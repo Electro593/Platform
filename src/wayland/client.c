@@ -10,11 +10,12 @@
 #include "client.h"
 
 #include "event.h"
+#include "macro.h"
 #include "object.h"
 #include "queue.h"
 #include "timeout.h"
 
-#include <platform/linux/linux.h>
+#include <platform/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>
@@ -23,7 +24,6 @@
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
-#include <wayland/macro.h>
 
 static bool
 IsSocketConnected(sys_fd Socket)
@@ -106,7 +106,7 @@ PollSocketForWrite(sys_fd Socket, timeout Timeout)
 	}
 }
 
-internal sys_fd
+sys_fd
 ConnectToSocketByName(string Name)
 {
 	sys_sockaddr_unix Address;

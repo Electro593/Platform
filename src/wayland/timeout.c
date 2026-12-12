@@ -9,7 +9,7 @@
 
 #include "timeout.h"
 
-#include <platform/linux/linux.h>
+#include <platform/linux.h>
 #include <platform/platform.h>
 #include <shared.h>
 

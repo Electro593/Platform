@@ -267,6 +267,8 @@ extern void Platform_Assert(
 	const char *Expression,
 	const char *Message
 );
+static inline void Intrin_DebugBreak();
+static inline void Intrin_DebugBreak();
 	#define Assert(Expression, ...)    \
 		(void) ((Expression)           \
 				|| (Platform_Assert(   \
@@ -277,8 +279,8 @@ extern void Platform_Assert(
 					),                 \
 					STOP,              \
 					0))
-	#define STOP							  __asm__("int3")
-	#define NOP								  __asm__("nop")
+	#define STOP							  Intrin_DebugBreak()
+	#define NOP								  Intrin_Nop()
 	#define Debug_FillAllocated(Buffer, Size) _Mem_Set(Buffer, 0xDA, Size)
 	#define Debug_FillDeleted(Buffer, Size)	  _Mem_Set(Buffer, 0xDD, Size)
 	#define Debug_FillFreed(Buffer, Size)	  _Mem_Set(Buffer, 0xDF, Size)

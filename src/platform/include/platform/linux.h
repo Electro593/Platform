@@ -7,8 +7,11 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifndef _PLATFORM_LINUX_LINUX_H
-#define _PLATFORM_LINUX_LINUX_H
+#pragma once
+
+#ifndef _LINUX
+	#error
+#endif
 
 #include <shared.h>
 
@@ -444,7 +447,7 @@ extern void *dlsym(void *Handle, const char *Symbol);
 extern s32	 dlclose(void *Handle);
 	#endif
 
-	// clang-format off
+// clang-format off
 #define LINUX_SYSCALLS \
 	SYSCALL(0,   Read,         ssize,   u32 FileDescriptor, c08 *Buffer, u64 Count) \
 	SYSCALL(1,   Write,        ssize,   u32 FileDescriptor, c08 *Buffer, u64 Count) \
@@ -478,7 +481,7 @@ extern s32	 dlclose(void *Handle);
 	SYSCALL(228, GetClockTime, s32,     sys_clock Clock, sys_timespec *Timespec) \
 	SYSCALL(231, ExitGroup,    s32,     s32 Status) \
 	SYSCALL(319, MemFdCreate,  sys_fd,  const c08 *Name, sys_mfd Flags) \
-	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)    \
+	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)        \
 		// clang-format on
 
 	#define SYSCALL(ID, Name, ReturnType, ...)                            \
@@ -487,5 +490,3 @@ LINUX_SYSCALLS
 	#undef SYSCALL
 
 #endif	// defined(_X64)
-
-#endif	// !defined(_PLATFORM_LINUX_LINUX_H)

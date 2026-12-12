@@ -14,7 +14,7 @@
 #include "queue.h"
 #include "timeout.h"
 
-#include <platform/linux/linux.h>
+#include <platform/linux.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/intrin.h>

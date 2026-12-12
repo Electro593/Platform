@@ -11,8 +11,9 @@
 
 #include "client.h"
 #include "debug.h"
+#include "object.h"
 
-#include <platform/linux/linux.h>
+#include <platform/linux.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
@@ -20,7 +21,6 @@
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
-#include <wayland/object.h>
 
 static usize
 GetArgSize(char C)

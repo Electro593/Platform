@@ -7,7 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/linux/wayland/egl.h>
 #if defined(_X64)
 
 __asm__(
@@ -34,7 +33,14 @@ __asm__(
 
 #endif
 
-#include <platform/main.c>
+#include "../main.c"
+#include "linux.h"
+
+#include <shared.h>
+#include <util/intrin.h>
+#include <util/memory.h>
+#include <util/set.h>
+#include <util/string.h>
 
 extern s32 Platform_ThreadThunk(void);
 

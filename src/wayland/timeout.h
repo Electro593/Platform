@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <platform/linux/linux.h>
+#include <platform/linux.h>
 #include <shared.h>
 
 typedef struct timeout {
