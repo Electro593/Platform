@@ -12,7 +12,9 @@
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
+#include <util/set.h>
 #include <util/string.h>
+#include <util/vector.h>
 
 typedef void func_Module_Load(platform_state *State, platform_module *Module);
 typedef void func_Module_Init(platform_state *State);
@@ -312,6 +314,41 @@ memcmp(vptr A, vptr B, usize Bytes)
 #endif
 
 #pragma GCC diagnostic pop
+
+struct platform_state {
+	bool CursorIsDisabled : 1;
+	bool WindowedApp	  : 1;
+	bool UtilIsLoaded	  : 1;
+
+	v2s32 RestoreCursorPos;
+	v2s32 CursorPos;
+
+	heap *Heap;
+
+	hashmap ModuleTable;
+
+	v2u32				   WindowSize;
+	struct platform_funcs *Funcs;
+	atomic execution_state ExecutionState;
+	focus_state			   FocusState;
+	platform_updates	   Updates;
+	u08					   Buttons[5];
+	u08					   Keys[256];
+
+	r32 FPS;
+
+	usize	ArgCount;
+	string *Args;
+
+	hashmap EnvTable;
+
+#if defined(_LINUX)
+	usize PageSize;
+
+	// wayland_api_state WaylandApi;
+	// wayland_state	  Wayland;
+#endif
+};
 
 exported void Platform_Exit(u32 ExitCode);
 exported void Platform_CreateWindow(c08 *Name, u32 Width, u32 Height);

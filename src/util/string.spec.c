@@ -7,10 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#pragma once
-
-#include <shared.h>
-
 // clang-format off
 #define STRING_TESTS                                                                                        \
 	TEST(FString_ParseFormatInt, ReportsNotPresentOnNonDigit, (                                             \

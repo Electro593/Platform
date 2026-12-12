@@ -7,9 +7,13 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <shared.h>
+#include <util/memory.h>
 #include <util/msdf.h>
+#include <util/scalar.h>
+#include <util/vector.h>
 
-internal v2r32
+v2r32
 MSDF_SegmentDir(msdf_segment Segment, r32 t)
 {
 	v2r32 P1 = Segment.P1;
@@ -28,7 +32,7 @@ MSDF_SegmentDir(msdf_segment Segment, r32 t)
 	return (v2r32){0};
 }
 
-internal v2r32
+v2r32
 MSDF_SegmentPoint(msdf_segment Segment, r32 t)
 {
 	v2r32 P1 = Segment.P1;
@@ -51,7 +55,7 @@ MSDF_SegmentPoint(msdf_segment Segment, r32 t)
 	return (v2r32){0};
 }
 
-internal s08
+s08
 MSDF_Cmp(msdf_dist A, msdf_dist B)
 {
 	r32 ADist = R32_Abs(A.Distance);
@@ -63,7 +67,7 @@ MSDF_Cmp(msdf_dist A, msdf_dist B)
 	return EQUAL;
 }
 
-internal u32
+u32
 MSDF_LinearSegmentDistance(v2r32 P, msdf_segment Segment, r32 *ts)
 {
 	v2r32 PmP1	= V2r32_Sub(P, Segment.P1);
@@ -74,7 +78,7 @@ MSDF_LinearSegmentDistance(v2r32 P, msdf_segment Segment, r32 *ts)
 	return 1;
 }
 
-internal u32
+u32
 MSDF_SegmentDistances(v2r32 P, msdf_segment Segment, r32 *ts)
 {
 	v2r32 P1 = Segment.P1;
@@ -100,7 +104,7 @@ MSDF_SegmentDistances(v2r32 P, msdf_segment Segment, r32 *ts)
 	return 0;
 }
 
-internal msdf_dist
+msdf_dist
 MSDF_EdgeSignedDistance(v2r32 P, msdf_edge Edge, msdf_segment *SegmentOut)
 {
 	msdf_dist MinDist = {R32_MAX, 0};
@@ -128,7 +132,7 @@ MSDF_EdgeSignedDistance(v2r32 P, msdf_edge Edge, msdf_segment *SegmentOut)
 	return MinDist;
 }
 
-internal r32
+r32
 _MSDF_SignedPseudoDistance(v2r32 P, msdf_segment Segment, r32 t)
 {
 	v2r32 Dir	  = MSDF_SegmentDir(Segment, t);
@@ -138,11 +142,11 @@ _MSDF_SignedPseudoDistance(v2r32 P, msdf_segment Segment, r32 t)
 	return Dist;
 }
 
-internal r32
+r32
 MSDF_SignedPseudoCubicDistances(v2r32 P, msdf_segment Segment, r32 *Dists)
 {
-	persist r32 LowEpsilon	= -0.00002;
-	persist r32 HighEpsilon = 1.00002;
+	static r32 LowEpsilon  = -0.00002;
+	static r32 HighEpsilon = 1.00002;
 
 	u32 Count = 0;
 	r32 Roots[3];
@@ -172,7 +176,7 @@ MSDF_SignedPseudoCubicDistances(v2r32 P, msdf_segment Segment, r32 *Dists)
 	return Count;
 }
 
-internal r32
+r32
 MSDF_SignedPseudoDistance(v2r32 P, msdf_segment Segment)
 {
 	r32 MinDist = R32_MAX;
@@ -193,7 +197,7 @@ MSDF_SignedPseudoDistance(v2r32 P, msdf_segment Segment)
 	return MinDist;
 }
 
-internal v4u08
+v4u08
 MSDF_DistanceColor(v4r32 Dists, r32 Range)
 {
 	Dists = V4r32_DivS(Dists, Range);
@@ -208,7 +212,7 @@ MSDF_DistanceColor(v4r32 Dists, r32 Range)
 	};
 }
 
-internal b08
+b08
 MSDF_HasSideError(v4r32 A, v4r32 B, r32 Threshold)
 {
 	u32 Count = 0;
@@ -223,7 +227,7 @@ MSDF_HasSideError(v4r32 A, v4r32 B, r32 Threshold)
 	return (Count >= 2) ? TRUE : FALSE;
 }
 
-internal void
+void
 MSDF_FindErrors(u08 *ErrorMap, v4r32 *FloatMap, v2u32 Size, r32 Threshold)
 {
 	for (u32 Y = 0; Y < Size.Y; Y++) {
@@ -268,7 +272,7 @@ MSDF_FindErrors(u08 *ErrorMap, v4r32 *FloatMap, v2u32 Size, r32 Threshold)
 	}
 }
 
-internal void
+void
 MSDF_FixErrors(u08 *ErrorMap, v4r32 *FloatMap, v2u32 Size)
 {
 	for (u32 Y = 0; Y < Size.Y; Y++) {
@@ -283,7 +287,7 @@ MSDF_FixErrors(u08 *ErrorMap, v4r32 *FloatMap, v2u32 Size)
 	}
 }
 
-internal void
+void
 MSDF_DrawShape(
 	msdf_shape Shape,
 	v2u32	  *_SlotPos,

@@ -7,10 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#pragma once
-
-#include <shared.h>
-
 // clang-format off
 #define BIGINT_TESTS                                                          \
 	TEST(BigInt, ConstructsPositives, (                                       \

@@ -7,9 +7,15 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <shared.h>
+#include "module.h"
+
 #include <platform/platform.h>
+#include <platform/shared.h>
+#include <shared.h>
+#include <util/intrin.h>
 #include <util/memory.h>
+#include <util/string.h>
+#include <util/tls.h>
 
 vptr
 Mem_Set(vptr Dest, s32 Data, usize Size)
@@ -221,15 +227,13 @@ _Heap_Allocate(heap *Heap, u32 Size, b08 Anchored)
 	Assert(Heap);
 	Platform_LockMutex(&Heap->Mutex);
 
-	heap_handle *Handles	  = Heap->Handles;
-	heap_handle *Handle		  = NULL;
-	b08			 Defragmented = FALSE;
+	heap_handle *Handles = Heap->Handles;
+	heap_handle *Handle	 = NULL;
 
 	heap_handle *PrevUsed;
 	if (Handles[0].NextFree == 0) {
 		if (Handles[0].Offset < sizeof(heap_handle)) {
 			Heap_Defragment(Heap);
-			Defragmented = TRUE;
 			Assert(
 				Handles[0].Offset >= sizeof(heap_handle),
 				"Not enough memory for new heap handle"

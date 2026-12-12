@@ -7,14 +7,20 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "wayland.h"
+#include <platform/linux.h>
+#include <platform/platform.h>
+#include <shared.h>
+#include <util/intrin.h>
+#include <util/memory.h>
+#include <util/string.h>
+#include <wayland.h>
 
-internal void Wayland_ModifySeatEntryCapabilities(
+void Wayland_ModifySeatEntryCapabilities(
 	wayland_seat_entry	   *Entry,
 	wayland_seat_capability Capabilities
 );
 
-internal void
+void
 Wayland_DebugLog(vptr Object, c08 *Format, ...)
 {
 	va_list Args;
@@ -34,7 +40,7 @@ Wayland_DebugLog(vptr Object, c08 *Format, ...)
 	}
 }
 
-internal void
+void
 Wayland_Display_Error(
 	wayland_display	  *This,
 	wayland_interface *Object,
@@ -52,7 +58,7 @@ Wayland_Display_Error(
 	Wayland_Disconnect();
 }
 
-internal void
+void
 Wayland_Buffer_Release(wayland_buffer *This)
 {
 	Wayland_DebugLog(This, "Released by compositor\n");
@@ -65,7 +71,7 @@ Wayland_Buffer_Release(wayland_buffer *This)
 	}
 }
 
-internal void
+void
 Wayland_Callback_Done_Sync(wayland_callback *This, u32 CallbackData)
 {
 	Wayland_DebugLog(This, "Event queue sync sentinel hit\n");
@@ -74,7 +80,7 @@ Wayland_Callback_Done_Sync(wayland_callback *This, u32 CallbackData)
 	_G.Wayland.Syncing = FALSE;
 }
 
-internal void
+void
 Wayland_Keyboard_Keymap(
 	wayland_keyboard			  *This,
 	wayland_keyboard_keymap_format Format,
@@ -100,7 +106,7 @@ Wayland_Keyboard_Keymap(
 	// _G.Wayland.Keymap = KeymapData;
 }
 
-internal void
+void
 Wayland_Keyboard_Enter(
 	wayland_keyboard *This,
 	u32				  Serial,
@@ -125,7 +131,7 @@ Wayland_Keyboard_Enter(
 	}
 }
 
-internal void
+void
 Wayland_Keyboard_Leave(
 	wayland_keyboard *This,
 	u32				  Serial,
@@ -142,7 +148,7 @@ Wayland_Keyboard_Leave(
 	_G.FocusState = FOCUS_NONE;
 }
 
-internal void
+void
 Wayland_Pointer_Motion(
 	wayland_pointer *This,
 	u32				 Time,
@@ -166,7 +172,7 @@ Wayland_Pointer_Motion(
 	);
 }
 
-internal void
+void
 Wayland_Pointer_Frame(wayland_pointer *This)
 {
 	Wayland_DebugLog(This, "Pointer frame\n");
@@ -180,7 +186,7 @@ Wayland_Pointer_Frame(wayland_pointer *This)
 	};
 }
 
-internal void
+void
 Wayland_Seat_Capabilities(
 	wayland_seat		   *This,
 	wayland_seat_capability Capabilities
@@ -194,7 +200,7 @@ Wayland_Seat_Capabilities(
 	Wayland_ModifySeatEntryCapabilities(Entry, Capabilities);
 }
 
-internal void
+void
 Wayland_Seat_Name(wayland_seat *This, c08 *Name)
 {
 	Wayland_DebugLog(This, "Advertized seat name %s\n", CString(Name));
@@ -205,7 +211,7 @@ Wayland_Seat_Name(wayland_seat *This, c08 *Name)
 	Entry->Name = HString(_G.Heap, Name);
 }
 
-internal void
+void
 Wayland_XdgWmBase_Ping(wayland_xdg_wm_base *This, u32 Serial)
 {
 	Wayland_DebugLog(This, "Pinged! Ponging with %u\n", Serial);
@@ -213,7 +219,7 @@ Wayland_XdgWmBase_Ping(wayland_xdg_wm_base *This, u32 Serial)
 	Wayland_XdgWmBase_Pong(This, Serial);
 }
 
-internal void
+void
 Wayland_XdgSurface_Configure(wayland_xdg_surface *This, u32 Serial)
 {
 	Wayland_DebugLog(
@@ -226,7 +232,7 @@ Wayland_XdgSurface_Configure(wayland_xdg_surface *This, u32 Serial)
 	Wayland_XdgSurface_AckConfigure(This, Serial);
 }
 
-internal void
+void
 Wayland_XdgToplevel_Configure(
 	wayland_xdg_toplevel *This,
 	s32					  Width,
@@ -247,7 +253,7 @@ Wayland_XdgToplevel_Configure(
 	FPrintL("\n");
 }
 
-internal void
+void
 Wayland_XdgToplevel_Close(wayland_xdg_toplevel *This)
 {
 	Wayland_DebugLog(This, "Requested to close\n");
@@ -256,7 +262,7 @@ Wayland_XdgToplevel_Close(wayland_xdg_toplevel *This)
 	_G.Wayland.ThreadRunning = FALSE;
 }
 
-internal void
+void
 Wayland_XdgToplevel_ConfigureBounds(
 	wayland_xdg_toplevel *This,
 	s32					  Width,
@@ -276,7 +282,7 @@ Wayland_XdgToplevel_ConfigureBounds(
 	}
 }
 
-internal void
+void
 Wayland_XdgToplevel_WmCapabilities(
 	wayland_xdg_toplevel *This,
 	wayland_array		  Capabilities
@@ -289,7 +295,7 @@ Wayland_XdgToplevel_WmCapabilities(
 	FPrintL("\n");
 }
 
-internal void
+void
 Wayland_ZwpLinuxBufferParamsV1_Created(
 	wayland_zwp_linux_buffer_params_v1 *This,
 	wayland_buffer					   *Buffer
@@ -309,11 +315,11 @@ Wayland_ZwpLinuxBufferParamsV1_Created(
 	_G.Wayland.Window.Buffers[I] = Buffer;
 }
 
-internal void
+void
 Wayland_ZwpLinuxBufferParamsV1_Failed(wayland_zwp_linux_buffer_params_v1 *This)
 { Wayland_DebugLog(This, "Failed to create dmabuf buffer\n"); }
 
-internal void
+void
 Wayland_ZwpLinuxDmabufFeedbackV1_Done(
 	wayland_zwp_linux_dmabuf_feedback_v1 *This
 )
@@ -343,7 +349,7 @@ Wayland_ZwpLinuxDmabufFeedbackV1_Done(
 	_G.Wayland.DrmFormatsSize = 0;
 }
 
-internal void
+void
 Wayland_ZwpLinuxDmabufFeedbackV1_FormatTable(
 	wayland_zwp_linux_dmabuf_feedback_v1 *This,
 	s32									  Fd,
@@ -361,7 +367,7 @@ Wayland_ZwpLinuxDmabufFeedbackV1_FormatTable(
 	_G.Wayland.DrmFormats	  = FormatData;
 }
 
-internal void
+void
 Wayland_ZwpLinuxDmabufFeedbackV1_MainDevice(
 	wayland_zwp_linux_dmabuf_feedback_v1 *This,
 	wayland_array						  Device
@@ -375,13 +381,13 @@ Wayland_ZwpLinuxDmabufFeedbackV1_MainDevice(
 	);
 }
 
-internal void
+void
 Wayland_ZwpLinuxDmabufFeedbackV1_TrancheDone(
 	wayland_zwp_linux_dmabuf_feedback_v1 *This
 )
 { Wayland_DebugLog(This, "Tranche feedback is complete\n"); }
 
-internal void
+void
 Wayland_ZwpLinuxDmabufFeedbackV1_TrancheTargetDevice(
 	wayland_zwp_linux_dmabuf_feedback_v1 *This,
 	wayland_array						  Device
@@ -414,7 +420,7 @@ error:
 	if (Fd >= 0) Drm_CloseDriver(Fd);
 }
 
-internal void
+void
 Wayland_ZwpLinuxDmabufFeedbackV1_TrancheFormats(
 	wayland_zwp_linux_dmabuf_feedback_v1 *This,
 	wayland_array						  Indices
@@ -453,14 +459,14 @@ Wayland_ZwpLinuxDmabufFeedbackV1_TrancheFormats(
 	}
 }
 
-internal void
+void
 Wayland_ZwpLinuxDmabufFeedbackV1_TrancheFlags(
 	wayland_zwp_linux_dmabuf_feedback_v1			  *This,
 	wayland_zwp_linux_dmabuf_feedback_v1_tranche_flags Flags
 )
 { Wayland_DebugLog(This, "Sent flags for this tranche: %#x\n", Flags); }
 
-internal void
+void
 Wayland_ZwpRelativePointerV1_RelativeMotion(
 	wayland_zwp_relative_pointer_v1 *This,
 	u32								 MicroTimeHigh,
@@ -483,7 +489,7 @@ Wayland_ZwpRelativePointerV1_RelativeMotion(
 	);
 }
 
-internal void
+void
 Wayland_ModifySeatEntryCapabilities(
 	wayland_seat_entry	   *Entry,
 	wayland_seat_capability Capabilities
@@ -536,7 +542,7 @@ Wayland_ModifySeatEntryCapabilities(
 	Entry->Capabilities = Capabilities;
 }
 
-internal void
+void
 Wayland_Registry_Global(
 	wayland_registry *This,
 	u32				  Name,
@@ -544,8 +550,10 @@ Wayland_Registry_Global(
 	u32				  Version
 )
 {
-#define MATCHES(ShortName) (String_Cmp(Str, CString(Wayland_##ShortName##_Prototype.Name)) == 0)
-#define BIND() (Bound = (vptr) Wayland_Registry_Bind(This, Name, Interface, Version))
+#define MATCHES(ShortName)                                                \
+	(String_Cmp(Str, CString(Wayland_##ShortName##_Prototype.Name)) == 0)
+#define BIND()                                                             \
+	(Bound = (vptr) Wayland_Registry_Bind(This, Name, Interface, Version))
 
 	Wayland_DebugLog(
 		This,
@@ -597,7 +605,7 @@ Wayland_Registry_Global(
 #undef BIND
 }
 
-internal void
+void
 Wayland_Registry_GlobalRemove(wayland_registry *This, u32 Name)
 {
 	Wayland_DebugLog(This, "Requested to remove global %d\n", Name);
@@ -653,7 +661,7 @@ Wayland_Registry_GlobalRemove(wayland_registry *This, u32 Name)
 	Wayland_Fixes_AckGlobalRemove(_G.Wayland.Fixes, _G.Wayland.Registry, Name);
 }
 
-internal void
+void
 Wayland_Callback_Done_Frame(wayland_callback *This, u32 CallbackData)
 {
 	Wayland_DebugLog(This, "Notified of frame at time %d\n", CallbackData);
@@ -668,7 +676,7 @@ Wayland_Callback_Done_Frame(wayland_callback *This, u32 CallbackData)
 	Wayland_SwapBuffers();
 }
 
-internal s32
+s32
 Wayland_EventHandlerThread(vptr Data)
 {
 	usize DebugCounter = 0;
@@ -719,7 +727,7 @@ Wayland_EventHandlerThread(vptr Data)
 			usize BackoffExponent = MIN(PollsSinceLastEvent, 10);
 			usize NanosecondDelay = 1000 << BackoffExponent;
 
-			sys_timespec Delay = { .Seconds = 0, .Nano = NanosecondDelay };
+			sys_timespec Delay = {.Seconds = 0, .Nano = NanosecondDelay};
 			Sys_NanoSleep(&Delay, NULL);
 		}
 	}
@@ -727,7 +735,7 @@ Wayland_EventHandlerThread(vptr Data)
 	return 0;
 }
 
-internal void
+void
 Wayland_SyncAndHandleEvents(void)
 {
 	Platform_LockMutex(&_G.Wayland.SyncLock);
@@ -748,7 +756,7 @@ Wayland_SyncAndHandleEvents(void)
 	Platform_UnlockMutex(&_G.Wayland.SyncLock);
 }
 
-internal b08
+b08
 Wayland_TryInit(void)
 {
 	if (Wayland_IsConnected()) return TRUE;
@@ -796,7 +804,7 @@ error:
 	return FALSE;
 }
 
-internal void
+void
 Wayland_SwapBuffers(void)
 {
 	wayland_window_state *Window = &_G.Wayland.Window;
@@ -827,7 +835,7 @@ Wayland_SwapBuffers(void)
 	);
 }
 
-internal wayland_surface *
+wayland_surface *
 Wayland_CreateGLWindow(c08 *Title, usize Width, usize Height)
 {
 	if (!Wayland_IsConnected()) return NULL;
@@ -975,7 +983,7 @@ error:
 	return NULL;
 }
 
-internal void
+void
 Wayland_Deinit(void)
 {
 	if (_G.Wayland.EventThread.ThreadId) {
@@ -1027,6 +1035,3 @@ Wayland_Deinit(void)
 }
 
 #undef CALL
-
-#endif
-#endif

@@ -9,10 +9,6 @@
 
 #pragma once
 
-#ifndef _LINUX
-	#error
-#endif
-
 #include <shared.h>
 
 #if _X64

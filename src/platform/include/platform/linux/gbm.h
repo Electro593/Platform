@@ -9,9 +9,8 @@
 
 #pragma once
 
-#include "drm.h"
-
 #include <platform/linux.h>
+#include <platform/linux/drm.h>
 #include <shared.h>
 
 typedef struct gbm_device  gbm_device;

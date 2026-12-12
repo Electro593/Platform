@@ -7,7 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "opengl.h"
+#include <platform/opengl.h>
 
 #define X(N, R, ...) func_OpenGL_##N *OpenGL_##N;
 OPENGL_FUNCS(X)

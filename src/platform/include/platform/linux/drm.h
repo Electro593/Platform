@@ -9,13 +9,9 @@
 
 #pragma once
 
-#include <util/string.h>
-#ifndef _LINUX
-	#error
-#endif
-
 #include <platform/linux.h>
 #include <shared.h>
+#include <util/string.h>
 
 #define DRM_FOURCC_CODE(A, B, C, D)                                        \
 	((u32) (A) | ((u32) (B) << 8) | ((u32) (C) << 16) | ((u32) (D) << 24))

@@ -7,11 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "gbm.h"
-
-#include "drm.h"
-
 #include <platform/linux.h>
+#include <platform/linux/drm.h>
+#include <platform/linux/gbm.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
@@ -36,6 +34,8 @@ LoadGbm(void)
 #define X(N, M, R, ...) N = dlsym(G_LibGbm, #M);
 	GBM_IMPORTS(X)
 #undef X
+
+	return true;
 }
 
 void
@@ -130,8 +130,8 @@ InitGbm(
 				GetGbmError()
 			);
 
-			ARRAY_FOREACH (Gbm.BufferObjects, It, I)
-				if (I < Index) GbmBoDestroy(It);
+			ARRAY_FOREACH (Gbm.BufferObjects, Bo, I)
+				if (I < Index) GbmBoDestroy(Bo);
 			GbmDeviceDestroy(Gbm.Device);
 			return false;
 		}

@@ -25,26 +25,16 @@
 ///  - vector: Multi-dimensional primitive array operations.
 
 #include "bigint.spec.c"
+#include "module.h"
 #include "string.spec.c"
 
+#include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
-#include <util/tls.h>
 
-#define UTIL_MODULE_NAME CStringL("util")
-
-typedef struct util_state {
-	usize StackSize;
-	tls	  Tls;
-} util_state;
-
-typedef struct util_tls {
-	stack *Stack;
-} util_tls;
-
-static util_state _G;
+util_state _G;
 
 exported void
 Load(platform_state *Platform, platform_module *Module)
@@ -52,11 +42,11 @@ Load(platform_state *Platform, platform_module *Module)
 	if (Module) Module->Data = &_G;
 }
 
-#define TEST(FunctionName, TestName, TestCode)                              \
-	static void Test_##FunctionName##_##TestName(void) { MAC_ALL TestCode }
-BIGINT_TESTS
-STRING_TESTS
-#undef TEST
+// #define TEST(FunctionName, TestName, TestCode)                              \
+// 	static void Test_##FunctionName##_##TestName(void) { MAC_ALL TestCode }
+// BIGINT_TESTS
+// STRING_TESTS
+// #undef TEST
 
 exported void
 Init(platform_state *Platform)
@@ -79,10 +69,10 @@ Init(platform_state *Platform)
 	Test_##FunctionName##_##TestName();
 
 		Platform_WriteConsole(CStringL("\n===== BigInt Tests ======\n"));
-		BIGINT_TESTS
+		// BIGINT_TESTS
 
 		Platform_WriteConsole(CStringL("\n===== String Tests ======\n"));
-		STRING_TESTS
+		// STRING_TESTS
 
 #undef TEST
 

@@ -7,11 +7,13 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <platform/platform.h>
 #include <shared.h>
 #include <util/bigint.h>
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/scalar.h>
+#include <util/string.h>
 
 bigint
 BigInt(shalf Value)
@@ -100,8 +102,8 @@ b08
 BigInt_IsNegative(bigint A)
 { return (A.WordCount ? A.SWords[A.WordCount - 1] : A.Word) < 0; }
 
-global shalf BigIntBackingZero		  = 0;
-global shalf BigIntBackingNegativeOne = -1;
+static shalf BigIntBackingZero		  = 0;
+static shalf BigIntBackingNegativeOne = -1;
 
 bigint
 BigInt_Splice(bigint *A, usize FromInclusive, usize ToExclusive)

@@ -10,37 +10,50 @@
 #if defined(_X64)
 
 __asm__(
-	".globl Platform_Entry         \n"
-	"Platform_Entry:               \n"
-	"	xor %rbp, %rbp             \n"
-	"	mov  0(%rsp), %rdi         \n"
-	"	lea  8(%rsp), %rsi         \n"
-	"	lea 16(%rsp,%rdi,8), %rdx  \n"
-	"	call Platform_CEntry       \n"
-	"	ud2                        \n"
-	"	                           \n"
-	".globl Platform_ThreadThunk   \n"
-	"Platform_ThreadThunk:         \n"
-	"	add $8, %rsp               \n"
-	"	pop %rdi                   \n"
-	"	pop %rax                   \n"
-	"	mov %rsp, %rbp             \n"
-	"	call *%rax                 \n"
-	"	mov %rax, %rdi             \n"
-	"	call Sys_Exit              \n"
-	"	ud2                        \n"
+	".intel_syntax noprefix									\n"
+	".pushsection .text										\n"
+	".global Platform_Entry									\n"
+	".type Platform_Entry, @function						\n"
+	"Platform_Entry:										\n"
+	"	xor  rbp, rbp										\n"
+	"	mov  rdi, [rsp]										\n"
+	"	lea  rsi, [rsp + 8]									\n"
+	"	lea  rdx, [rsp + rdi * 8 + 16]						\n"
+	"	call Platform_CEntry								\n"
+	"	ud2													\n"
+	".size Platform_Entry, . - Platform_Entry				\n"
+	"														\n"
+	".global Platform_ThreadThunk							\n"
+	".hidden Platform_ThreadThunk							\n"
+	".type Platform_ThreadThunk, @function					\n"
+	"Platform_ThreadThunk:									\n"
+	"	add  rsp, 8											\n"
+	"	pop  rdi											\n"
+	"	pop  rax											\n"
+	"	mov  rbp, rsp										\n"
+	"	call [rax]											\n"
+	"	mov  rdi, rax										\n"
+	"	call Sys_Exit										\n"
+	"	ud2													\n"
+	".size Platform_ThreadThunk, . - Platform_ThreadThunk	\n"
+	".popsection											\n"
+	".att_syntax prefix										\n"
 );
 
 #endif
 
-#include "../main.c"
-#include "linux.h"
-
+#include <platform/linux.h>
+#include <platform/linux/egl.h>
+#include <platform/opengl.h>
+#include <platform/platform.h>
+#include <platform/shared.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
+
+platform_state _G;
 
 extern s32 Platform_ThreadThunk(void);
 
@@ -60,9 +73,12 @@ extern s32 Platform_ThreadThunk(void);
 		} while (0)
 #endif
 
-internal opengl_funcs OpenGLFuncs;
+opengl_funcs OpenGLFuncs;
 
-internal opengl_funcs *
+void Platform_OpenModuleBackend(platform_module *Module);
+b08	 Platform_IsModuleBackendOpened(platform_module *Module);
+
+opengl_funcs *
 Platform_LoadOpenGL(void)
 {
 	if (OpenGLFuncs.Initialized) return &OpenGLFuncs;
@@ -95,20 +111,20 @@ Platform_LoadOpenGL(void)
 	return &OpenGLFuncs;
 }
 
-internal void
+void
 Platform_CreateWindow(c08 *Name, u32 Width, u32 Height)
 {
 	Assert(OpenGLFuncs.Initialized);
 	if (Wayland_TryInit()) Wayland_CreateGLWindow(Name, Width, Height);
 }
 
-internal void
+void
 Platform_SwapBuffers(void)
 {
 	if (Wayland_IsConnected()) Wayland_SwapBuffers();
 }
 
-internal vptr
+vptr
 Platform_AllocateMemory(u64 Size)
 {
 	vptr Address = Sys_MMap(
@@ -123,11 +139,11 @@ Platform_AllocateMemory(u64 Size)
 	return Address;
 }
 
-internal void
+void
 Platform_FreeMemory(vptr Base, u64 Size)
 { VALIDATE(Sys_MUnmap(Base, Size), "Failed to unmap memory"); }
 
-internal u64
+u64
 Platform_GetFileLength(file_handle FileHandle)
 {
 	sys_stat Stat;
@@ -136,7 +152,7 @@ Platform_GetFileLength(file_handle FileHandle)
 	return Stat.Size;
 }
 
-internal b08
+b08
 Platform_CreateThread(
 	thread_handle *ThreadHandle,
 	s32 (*Callback)(vptr UserData),
@@ -189,7 +205,7 @@ Platform_CreateThread(
 	return TRUE;
 }
 
-internal b08
+b08
 Platform_JoinThread(thread_handle ThreadHandle)
 {
 	while (TRUE) {
@@ -212,21 +228,21 @@ Platform_JoinThread(thread_handle ThreadHandle)
 	return TRUE;
 }
 
-internal void
+void
 Platform_CreateMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
 	Mutex->Value = 0;
 }
 
-internal void
+void
 Platform_DestroyMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
 	Assert(!Mutex->Value);
 }
 
-internal void
+void
 Platform_LockMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
@@ -238,7 +254,7 @@ Platform_LockMutex(mutex_handle *Mutex)
 
 	while (1) {
 		// Try again, but mark it contested if we succeed.
-		s32 OldValue = Intrin_CompareExchange32(Value, 0, 2);
+		OldValue = Intrin_CompareExchange32(Value, 0, 2);
 		if (OldValue == 0) break;
 
 		// Attempt to set it to contested. If it was unlocked between then and
@@ -255,7 +271,7 @@ Platform_LockMutex(mutex_handle *Mutex)
 	}
 }
 
-internal void
+void
 Platform_UnlockMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
@@ -269,7 +285,7 @@ Platform_UnlockMutex(mutex_handle *Mutex)
 	if (OldValue == 2) Sys_Futex(Value, SYS_FUTEX_WAKE, 1, NULL, NULL, 0);
 }
 
-internal b08
+b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 {
 	sys_open_flags Flags = 0;
@@ -304,7 +320,7 @@ Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 	return Success;
 }
 
-internal u64
+u64
 Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 {
 	if (Offset != (usize) -1)
@@ -317,7 +333,7 @@ Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 	return BytesRead;
 }
 
-internal u64
+u64
 Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 {
 	if (Offset != (usize) -1)
@@ -330,7 +346,7 @@ Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 	return BytesWritten;
 }
 
-internal void
+void
 Platform_WriteConsole(string Message)
 {
 	VALIDATE(
@@ -339,7 +355,7 @@ Platform_WriteConsole(string Message)
 	);
 }
 
-internal void
+void
 Platform_WriteError(string Message, u32 Exit)
 {
 	// Can't validate here since Assert calls this
@@ -347,11 +363,11 @@ Platform_WriteError(string Message, u32 Exit)
 	if (Exit) Platform_Exit(Exit);
 }
 
-internal void
+void
 Platform_CloseFile(file_handle FileHandle)
 { VALIDATE(Sys_Close(FileHandle.FileDescriptor), "Failed to close the file"); }
 
-internal b08
+b08
 Platform_GetFileTime(
 	c08		 *FileName,
 	datetime *CreationTime,
@@ -387,11 +403,11 @@ Platform_GetFileTime(
 	return TRUE;
 }
 
-internal usize
+usize
 Platform_GetPageSize(void)
 { return _G.PageSize; }
 
-internal timestamp
+timestamp
 Platform_GetTimestamp(void)
 {
 	timestamp Timestamp;
@@ -399,7 +415,7 @@ Platform_GetTimestamp(void)
 	return Timestamp;
 }
 
-internal r64
+r64
 Platform_GetSecondsElapsed(timestamp From, timestamp To)
 {
 	r64 DeltaSeconds = (r64) To.Value.Seconds - From.Value.Seconds;
@@ -408,12 +424,13 @@ Platform_GetSecondsElapsed(timestamp From, timestamp To)
 	return DeltaSeconds + DeltaNano / 1000000000;
 }
 
-internal void
+void
 Platform_SetProcEnvParam(string Key, string Value)
 { /* Nothing to do here */
+	(void) Key, (void) Value;
 }
 
-internal s08
+s08
 Platform_CmpFileTime(datetime A, datetime B)
 {
 	if (A.Value.Seconds < B.Value.Seconds) return LESS;
@@ -423,7 +440,7 @@ Platform_CmpFileTime(datetime A, datetime B)
 	return EQUAL;
 }
 
-internal void
+void
 Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 {
 #ifdef _USE_LOADER
@@ -433,18 +450,18 @@ Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 #endif
 }
 
-internal s32
+s32
 Platform_GetThreadId(thread_handle *ThreadHandle)
 {
 	if (ThreadHandle) return ThreadHandle->ThreadId;
 	return Sys_GetTid();
 }
 
-internal b08
+b08
 Platform_IsModuleBackendOpened(platform_module *Module)
 { return Module->ELF != NULL; }
 
-internal void
+void
 Platform_OpenModuleBackend(platform_module *Module)
 {
 #ifdef _USE_LOADER
@@ -454,7 +471,7 @@ Platform_OpenModuleBackend(platform_module *Module)
 #endif
 }
 
-internal void
+void
 Platform_CloseModuleBackend(platform_module *Module)
 {
 #ifdef _USE_LOADER
@@ -465,14 +482,14 @@ Platform_CloseModuleBackend(platform_module *Module)
 	Module->ELF = NULL;
 }
 
-internal void __attribute__((noreturn))
+void __attribute__((noreturn))
 Platform_Exit(u32 ExitCode)
 {
 	Sys_ExitGroup(ExitCode);
 	while (1);
 }
 
-internal void
+void
 Platform_SetupArgTable(usize ArgCount, c08 **Args)
 {
 	_G.ArgCount = ArgCount;
@@ -480,7 +497,7 @@ Platform_SetupArgTable(usize ArgCount, c08 **Args)
 	for (usize I = 0; I < ArgCount; I++) _G.Args[I] = CString(Args[I]);
 }
 
-internal void
+void
 Platform_SetupEnvTable(usize EnvCount, c08 **EnvParams)
 {
 	_G.EnvTable = HashMap_InitCustom(
@@ -534,32 +551,26 @@ typedef struct elf_aux {
 	};
 } elf_aux;
 
-external void
+void
 Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 {
-	_F = (platform_funcs){
-#define EXPORT(R, N, ...) N,
-#define X				  PLATFORM_FUNCS
-#include <x.h>
-	};
-	_G.Funcs = &_F;
-
 	usize EnvCount = 0;
 	for (; EnvParams[EnvCount]; EnvCount++);
 
-	elf_aux *AuxVectors = EnvParams + EnvCount + 1;
+	elf_aux *AuxVectors = (elf_aux *) (EnvParams + EnvCount + 1);
 	usize	 AuxCount	= 0;
 	while (AuxVectors[AuxCount].Type != ELF_AUX_TYPE_NULL) {
-		elf64_aux Aux = AuxVectors[AuxCount++];
+		elf_aux Aux = AuxVectors[AuxCount++];
 		switch (Aux.Type) {
-			case ELF_AUX_TYPE_PAGE_SIZE: _G.PageSize = Vector.Value; break;
+			case ELF_AUX_TYPE_PAGE_SIZE: _G.PageSize = Aux.Value; break;
+			default:
 		}
 	}
 
 	_G.WindowSize	  = (v2u32){800, 600};
 	_G.ExecutionState = EXECUTION_INITIALIZING;
 
-	platform_module *UtilModule = Platform_LoadModule(UTIL_MODULE_NAME);
+	platform_module *UtilModule = Platform_LoadModule(STR("util"));
 
 	Platform_SetupArgTable(ArgCount, Args);
 	Platform_SetupEnvTable(EnvCount, EnvParams);

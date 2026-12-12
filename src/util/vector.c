@@ -7,6 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <shared.h>
+#include <util/scalar.h>
 #include <util/vector.h>
 
 #undef DEFINE_VECTOR_INIT

@@ -7,12 +7,10 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "egl.h"
-
-#include "drm.h"
-#include "gbm.h"
-
 #include <platform/linux.h>
+#include <platform/linux/drm.h>
+#include <platform/linux/egl.h>
+#include <platform/linux/gbm.h>
 #include <platform/opengl.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -35,6 +33,8 @@ LoadEgl(void)
 #define X(N, R, ...) Egl##N = dlsym(G_LibEgl, "egl" #N);
 	EGL_IMPORTS(X)
 #undef X
+
+	return true;
 }
 
 void
@@ -157,11 +157,14 @@ InitEgl(gbm *Gbm, egl *EglOut)
 			string Extension = String_SplitLeftByCodepoint(&Cursor, ' ');
 			FPrintL("  - %s\n", Extension);
 
-			HASEXT("EGL_EXT_image_dma_buf_import", HasEglExtImageDmaBufImport)
-			|| HASEXT(
-				"EGL_EXT_image_dma_buf_import_modifiers",
-				HasEglExtImageDmaBufImportModifiers
-			);
+			(void) (HASEXT(
+						"EGL_EXT_image_dma_buf_import",
+						HasEglExtImageDmaBufImport
+					)
+					|| HASEXT(
+						"EGL_EXT_image_dma_buf_import_modifiers",
+						HasEglExtImageDmaBufImportModifiers
+					));
 		}
 
 		REQEXT("EGL_EXT_image_dma_buf_import", HasEglExtImageDmaBufImport);

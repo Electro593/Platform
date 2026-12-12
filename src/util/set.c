@@ -7,10 +7,13 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <platform/platform.h>
 #include <shared.h>
-#include <util/set.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/scalar.h>
+#include <util/set.h>
+#include <util/string.h>
 
 vptr
 BinarySearchArray(
@@ -165,6 +168,18 @@ AlignReservedSize(u32 ValueSize, u32 Capacity)
 	return AlignedSize;
 }
 
+static b08
+ArrayList_Validate(array_list *List)
+{
+	return List
+		&& List->Data
+		&& List->ValueSize > 0
+		&& List->Count <= List->Capacity
+		// Verify that offsets won't overflow
+		&& (usize) List->Capacity * List->ValueSize / List->ValueSize
+			   == List->Capacity;
+}
+
 array_list
 ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 {
@@ -176,18 +191,6 @@ ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 	};
 	Assert(ArrayList_Validate(&List));
 	return List;
-}
-
-static b08
-ArrayList_Validate(array_list *List)
-{
-	return List
-		&& List->Data
-		&& List->ValueSize > 0
-		&& List->Count <= List->Capacity
-		// Verify that offsets won't overflow
-		&& (usize) List->Capacity * List->ValueSize / List->ValueSize
-			   == List->Capacity;
 }
 
 void
@@ -250,20 +253,6 @@ ArrayList_Free(array_list *List)
 	Mem_Set(List, 0, sizeof(array_list));
 }
 
-array_deque
-ArrayDeque_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
-{
-	array_deque Deque = {
-		.Data	   = Heap_AllocateA(Heap, (usize) InitialCapacity * ValueSize),
-		.ValueSize = ValueSize,
-		.Capacity  = InitialCapacity,
-		.Count	   = 0,
-		.Front	   = 0,
-	};
-	ArrayDeque_Validate(&Deque);
-	return Deque;
-}
-
 static b08
 ArrayDeque_Validate(array_deque *Deque)
 {
@@ -278,6 +267,20 @@ ArrayDeque_Validate(array_deque *Deque)
 		// Verify that offsets won't overflow
 		&& (usize) Deque->Capacity * Deque->ValueSize / Deque->ValueSize
 			   == Deque->Capacity;
+}
+
+array_deque
+ArrayDeque_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
+{
+	array_deque Deque = {
+		.Data	   = Heap_AllocateA(Heap, (usize) InitialCapacity * ValueSize),
+		.ValueSize = ValueSize,
+		.Capacity  = InitialCapacity,
+		.Count	   = 0,
+		.Front	   = 0,
+	};
+	ArrayDeque_Validate(&Deque);
+	return Deque;
 }
 
 void
@@ -531,7 +534,7 @@ HashMap_Set(
 	}
 
 	// TODO: A Mem_Swap could be useful
-	Assert(ValueOut != Value);
+	Assert(PrevValueOut != Value);
 	if (StoredKeyOut) Mem_Cpy(StoredKeyOut, Entry - Map->KeySize, Map->KeySize);
 	if (PrevValueOut) Mem_Cpy(PrevValueOut, Entry, Map->ValueSize);
 	Mem_Cpy(Entry, Value, Map->ValueSize);

@@ -150,6 +150,7 @@ exported u08	U08_Max(u08 A, u08 B);
 exported u08	U08_Min(u08 A, u08 B);
 exported u08	U08_Median(u08 A, u08 B, u08 C);
 exported u08	U08_Lerp(u08 A, u08 B, r32 T);
+exported u32	U32_Abs(u32 N);
 exported u32	U32_Min(u32 A, u32 B);
 exported u32	U32_Max(u32 A, u32 B);
 exported u32	U32_RoundUpPow2(u32 N);

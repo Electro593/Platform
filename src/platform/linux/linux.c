@@ -7,17 +7,19 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <platform/linux.h>
+
 #ifdef _X64
 
 	// rdi, rsi, rdx, rcx, r8, r9 -> rdi, rsi, rdx, r10, r8, r9
-	#define SYSCALL(ID, Name, ReturnType, ...)                             \
-		internal ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__) \
-		{                                                                  \
-			__asm__("mov $" #ID                                            \
-					", %eax  \n"                                           \
-					"mov %rcx, %r10    \n"                                 \
-					"syscall           \n"                                 \
-					"ret               \n");                               \
+	#define SYSCALL(ID, Name, ReturnType, ...)                    \
+		ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__) \
+		{                                                         \
+			__asm__("mov $" #ID                                   \
+					", %eax  \n"                                  \
+					"mov %rcx, %r10    \n"                        \
+					"syscall           \n"                        \
+					"ret               \n");                      \
 		}
 LINUX_SYSCALLS
 	#undef SYSCALL

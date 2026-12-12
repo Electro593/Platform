@@ -9,8 +9,7 @@
 
 #pragma once
 
-#include "gbm.h"
-
+#include <platform/linux/gbm.h>
 #include <shared.h>
 
 typedef s64				egl_attrib;

@@ -7,19 +7,39 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/main.c>
+#include <platform/opengl.h>
+#include <platform/platform.h>
+#include <platform/shared.h>
+#include <platform/win32.h>
+#include <shared.h>
+#include <util/intrin.h>
+#include <util/memory.h>
+#include <util/scalar.h>
+#include <util/set.h>
+#include <util/string.h>
+#include <util/vector.h>
 
-global win32_window			PrimaryWindow;
-global win32_device_context DeviceContext;
-global s64					CounterFrequency = 0;
+platform_state _G;
 
-internal void
+win32_window		 PrimaryWindow;
+win32_device_context DeviceContext;
+s64					 CounterFrequency = 0;
+
+#define IMPORT(Module, ReturnType, Name, ...) \
+	static func_Win32_##Name *Win32_##Name;
+#define X WIN32_FUNCS
+#include <x.h>
+
+#define IMPORT(ReturnType, Name, ...) static func_WGL_##Name *WGL_##Name;
+#define X							  WGL_FUNCS_TYPE_1 WGL_FUNCS_TYPE_2
+#include <x.h>
+
+void
 Platform_LoadWin32(void)
 {
 	win32_teb		 *TEB	= (win32_teb *) Intrin_ReadGSQWord(48);
 	win32_list_entry *Entry = TEB->PEB->Ldr->MemoryOrderList.Next;
-	u32 Offset = OFFSET_OF(win32_ldr_data_table_entry, MemoryOrderLinks);
-	Entry	   = Entry->Next->Next;
+	Entry					= Entry->Next->Next;
 	win32_ldr_data_table_entry *TableEntry =
 		(win32_ldr_data_table_entry *) ((u08 *) Entry
 										- OFFSET_OF(
@@ -81,7 +101,7 @@ Platform_LoadWin32(void)
 
 opengl_funcs OpenGLFuncs;
 
-internal opengl_funcs *
+opengl_funcs *
 Platform_LoadOpenGL(void)
 {
 	if (OpenGLFuncs.Initialized) return &OpenGLFuncs;
@@ -188,14 +208,14 @@ Platform_LoadOpenGL(void)
 	return &OpenGLFuncs;
 }
 
-internal s64 Platform_WindowCallback(
+s64 Platform_WindowCallback(
 	win32_window Window,
 	u32			 Message,
 	s64			 WParam,
 	s64			 LParam
 );
 
-internal void
+void
 Platform_CreateWindow(c08 *Name, u32 Width, u32 Height)
 {
 	Assert(OpenGLFuncs.Initialized);
@@ -325,11 +345,11 @@ Platform_CreateWindow(c08 *Name, u32 Width, u32 Height)
 	Assert(Success || !(Error = Win32_GetLastError()));
 }
 
-internal void
+void
 Platform_SwapBuffers(void)
 { Win32_SwapBuffers(DeviceContext); }
 
-internal vptr
+vptr
 Platform_AllocateMemory(u64 Size)
 {
 	vptr MemoryBlock =
@@ -338,11 +358,11 @@ Platform_AllocateMemory(u64 Size)
 	return MemoryBlock;
 }
 
-internal void
+void
 Platform_FreeMemory(vptr Base, u64 Size)
 { Win32_VirtualFree(Base, 0, MEM_RELEASE); }
 
-internal u64
+u64
 Platform_GetFileLength(file_handle FileHandle)
 {
 	win32_large_integer Size;
@@ -354,7 +374,7 @@ Platform_GetFileLength(file_handle FileHandle)
 	return Size.QuadPart;
 }
 
-internal b08
+b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 {
 	string Name;
@@ -418,7 +438,7 @@ Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 	return FALSE;
 }
 
-internal u64
+u64
 Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 {
 	win32_overlapped Overlapped		  = {0};
@@ -451,7 +471,7 @@ Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 	return TotalBytesRead;
 }
 
-internal u64
+u64
 Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 {
 	win32_overlapped Overlapped		  = {0};
@@ -484,7 +504,7 @@ Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 	return TotalBytesWritten;
 }
 
-internal void
+void
 Platform_WriteConsole(string Message)
 {
 	win32_handle Handle = Win32_GetStdHandle(STD_OUTPUT_HANDLE);
@@ -497,7 +517,7 @@ Platform_WriteConsole(string Message)
 	Platform_FreeMemory(StringCopy, Message.Length + 1);
 }
 
-internal void
+void
 Platform_WriteError(string Message, u32 Exit)
 {
 	win32_handle Handle = Win32_GetStdHandle(STD_ERROR_HANDLE);
@@ -512,11 +532,11 @@ Platform_WriteError(string Message, u32 Exit)
 	if (Exit) Platform_Exit(Exit);
 }
 
-internal void
+void
 Platform_CloseFile(file_handle FileHandle)
 { Win32_CloseHandle(FileHandle.Handle); }
 
-internal b08
+b08
 Platform_GetFileTime(
 	c08		 *FileName,
 	datetime *CreationTime,
@@ -536,11 +556,11 @@ Platform_GetFileTime(
 	return TRUE;
 }
 
-internal usize
+usize
 Platform_GetPageSize(void)
 { return 4096; }
 
-internal timestamp
+timestamp
 Platform_GetTimestamp(void)
 {
 	timestamp Timestamp;
@@ -548,11 +568,11 @@ Platform_GetTimestamp(void)
 	return Timestamp;
 }
 
-internal r64
+r64
 Platform_GetSecondsElapsed(timestamp From, timestamp To)
 { return (r64) (To.Value - From.Value) / CounterFrequency; }
 
-internal void
+void
 Platform_SetProcEnvParam(string Key, string Value)
 {
 	if (!Key.Text || !Key.Length) return;
@@ -565,7 +585,7 @@ Platform_SetProcEnvParam(string Key, string Value)
 	Stack_Pop();
 }
 
-internal s08
+s08
 Platform_CmpFileTime(datetime A, datetime B)
 {
 	if (A.Value.HighDateTime < B.Value.HighDateTime) return LESS;
@@ -575,7 +595,7 @@ Platform_CmpFileTime(datetime A, datetime B)
 	return EQUAL;
 }
 
-internal b08
+b08
 Platform_CreateThread(
 	thread_handle *ThreadHandle,
 	s32 (*Callback)(vptr UserData),
@@ -587,7 +607,7 @@ Platform_CreateThread(
 	return FALSE;
 }
 
-internal b08
+b08
 Platform_JoinThread(thread_handle ThreadHandle)
 {
 	// TODO
@@ -595,35 +615,35 @@ Platform_JoinThread(thread_handle ThreadHandle)
 	return FALSE;
 }
 
-internal void
+void
 Platform_CreateMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
 	Mutex->Handle = Win32_CreateMutexA(NULL, FALSE, NULL);
 }
 
-internal void
+void
 Platform_DestroyMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
 	Win32_CloseHandle(Mutex->Handle);
 }
 
-internal void
+void
 Platform_LockMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
 	Win32_WaitForSingleObject(Mutex->Handle, 0);
 }
 
-internal void
+void
 Platform_UnlockMutex(mutex_handle *Mutex)
 {
 	Assert(Mutex);
 	Win32_ReleaseMutex(Mutex->Handle);
 }
 
-internal void
+void
 Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 {
 	vptr Proc = (vptr) Win32_GetProcAddress(Module->DLL, Name);
@@ -631,29 +651,29 @@ Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 	else *ProcOut = Proc;
 }
 
-internal s32
+s32
 Platform_GetThreadId(thread_handle *ThreadHandle)
 {
 	if (ThreadHandle) return ThreadHandle->ThreadId;
 	return 0;
 }
 
-internal b08
+b08
 Platform_IsModuleBackendOpened(platform_module *Module)
 { return !!Module->DLL; }
 
-internal void
+void
 Platform_OpenModuleBackend(platform_module *Module)
 { Module->DLL = Win32_LoadLibraryA(Module->FileName); }
 
-internal void
+void
 Platform_CloseModuleBackend(platform_module *Module)
 {
 	Win32_FreeLibrary(Module->DLL);
 	Module->DLL = NULL;
 }
 
-internal void
+void
 Platform_HideCursor(win32_window Window)
 {
 	Win32_SetCursor(NULL);
@@ -672,7 +692,7 @@ Platform_HideCursor(win32_window Window)
 	Win32_ClipCursor(&ClipRect);
 }
 
-internal void
+void
 Platform_ShowCursor(win32_window Window)
 {
 	Win32_ClipCursor(NULL);
@@ -687,7 +707,7 @@ Platform_ShowCursor(win32_window Window)
 	Win32_SetCursor(Win32_LoadCursorA(NULL, IDC_ARROW));
 }
 
-internal s64
+s64
 Platform_WindowCallback(
 	win32_window Window,
 	u32			 Message,
@@ -817,7 +837,7 @@ Platform_WindowCallback(
 	return Win32_DefWindowProcA(Window, Message, WParam, LParam);
 }
 
-internal void
+void
 Platform_SetupArgTable(void)
 {
 	// TODO: Can this be retrieved from the TIB?
@@ -917,7 +937,7 @@ Platform_SetupEnvTable(void)
 	Win32_FreeEnvironmentStringsW(Variables);
 }
 
-internal void __attribute__((noreturn))
+void __attribute__((noreturn))
 Platform_Exit(u32 ExitCode)
 {
 	Win32_ExitProcess(ExitCode);

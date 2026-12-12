@@ -458,5 +458,3 @@ R32_RandRange(random *Random, r32 Min, r32 Max)
 	Assert(Min < Max);
 	return R32_Random(Random) * (Max - Min) + Min;
 }
-
-#endif

@@ -7,10 +7,15 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <shared.h>
 #include <util/font.h>
+#include <util/memory.h>
+#include <util/msdf.h>
+#include <util/scalar.h>
+#include <util/vector.h>
 
 // TODO: Use this
-//  internal u32
+//   u32
 //  Font_CalculateChecksum(u32 *Table, u32 Size)
 //  {
 //  	u32 Sum = 0;
@@ -22,7 +27,7 @@
 //  	return Sum;
 //  }
 
-internal u32
+u32
 Font_GetGlyphOffset(font Font, u32 GlyphIndex)
 {
 	if (Font.head->IndexToLocFormat == TTF_LOCA_SHORT_OFFSETS)
@@ -30,7 +35,7 @@ Font_GetGlyphOffset(font Font, u32 GlyphIndex)
 	else return Font.loca->Longs[GlyphIndex];
 }
 
-internal vptr
+vptr
 Font_FindTable(font *Font, u32 Tag)
 {
 	ttf_font_dir *FontDir  = Font->FontDir;
@@ -56,7 +61,7 @@ Font_FindTable(font *Font, u32 Tag)
 	return Table;
 }
 
-internal void
+void
 Font_LoadFontDir(font *Font)
 {
 	ttf_font_dir *FontDir = Font->FontDir = (ttf_font_dir *) Font->FileBase;
@@ -77,7 +82,7 @@ Font_LoadFontDir(font *Font)
 	}
 }
 
-internal void
+void
 Font_LoadcmapTable(font *Font)
 {
 	ttf_cmap_subtable *Encoding = &Font->Encoding;
@@ -145,7 +150,7 @@ Font_LoadcmapTable(font *Font)
 	}
 }
 
-internal void
+void
 Font_LoadglyfTable(font *Font)
 {
 	Font->glyfs = Font_FindTable(Font, TTF_TAG_glyf);
@@ -177,7 +182,7 @@ Font_LoadglyfTable(font *Font)
 	}
 }
 
-internal void
+void
 Font_LoadheadTable(font *Font)
 {
 	ttf_head *head = Font->head = Font_FindTable(Font, TTF_TAG_head);
@@ -201,7 +206,7 @@ Font_LoadheadTable(font *Font)
 	SWAPENDIAN16(head->GlyphDataFormat);
 }
 
-internal void
+void
 Font_LoadhheaTable(font *Font)
 {
 	ttf_hhea *hhea = Font->hhea = Font_FindTable(Font, TTF_TAG_hhea);
@@ -221,7 +226,7 @@ Font_LoadhheaTable(font *Font)
 	SWAPENDIAN16(hhea->HMetricCount);
 }
 
-internal void
+void
 Font_LoadhmtxTable(font *Font)
 {
 	vptr hmtx = Font_FindTable(Font, TTF_TAG_hmtx);
@@ -241,7 +246,7 @@ Font_LoadhmtxTable(font *Font)
 		SWAPENDIAN16(Font->hmtx.ExtraBearings[I]);
 }
 
-internal void
+void
 Font_LoadlocaTable(font *Font)
 {
 	Font->loca = Font_FindTable(Font, TTF_TAG_loca);
@@ -254,7 +259,7 @@ Font_LoadlocaTable(font *Font)
 			SWAPENDIAN32(Font->loca->Longs[I]);
 }
 
-internal void
+void
 Font_LoadmaxpTable(font *Font)
 {
 	ttf_maxp *maxp = Font->maxp = Font_FindTable(Font, TTF_TAG_maxp);
@@ -276,7 +281,7 @@ Font_LoadmaxpTable(font *Font)
 	SWAPENDIAN16(maxp->MaxComponentDepth);
 }
 
-internal font
+font
 Font_Init(u08 *FileData)
 {
 	Assert(FileData);
@@ -295,7 +300,7 @@ Font_Init(u08 *FileData)
 	return Font;
 }
 
-internal u32
+u32
 Font_GetGlyphIndex(font Font, u32 Codepoint)
 {
 	u32 GlyphIndex = 0;
@@ -330,7 +335,7 @@ Font_GetGlyphIndex(font Font, u32 Codepoint)
 }
 
 #define SIN_ALPHA 0.08715574274765817355806427083747
-internal void
+void
 Font_FindSegments(msdf_shape *Shape, u08 *Data)
 {
 	u16 *EndPointsOfContours  = (u16 *) Data;
@@ -500,7 +505,7 @@ Font_FindSegments(msdf_shape *Shape, u08 *Data)
 }
 #undef SIN_ALPHA
 
-internal font_glyph
+font_glyph
 Font_GetGlyph(font Font, u32 Codepoint, r32 Scale)
 {
 	font_glyph Glyph	  = {0};
