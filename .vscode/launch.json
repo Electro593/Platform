@@ -1,82 +1,67 @@
 {
-    // Use IntelliSense to learn about possible attributes.
-    // Hover to view descriptions of existing attributes.
-    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
     "version": "0.2.0",
     "configurations": [
         {
             "name": "Debug Program (Windows)",
-            "type": "cppdbg",
+            "type": "lldb",
             "request": "launch",
             "program": "${workspaceFolder}/build/platform.exe",
+            "stdio": [
+                null,
+                "output.log",
+                null
+            ],
             "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Build Program (MS)",
-            "environment": [],
-            "MIMode": "gdb",
-            "setupCommands": [
-                {
-                    "description": "Enable pretty-printing for gdb",
-                    "text": "-enable-pretty-printing",
-                    "ignoreFailures": true
-                },
-                {
-                    "text": "source ${workspaceFolder}/Platform/scripts/.gdbinit",
-                    "ignoreFailures": false
-                }
+            "preLaunchTask": "Build",
+            "sourceMap": {
+                "/": "/"
+            },
+            "initCommands": [
+                "settings set target.x64-disassembly-flavor intel"
             ]
         },
         {
             "name": "Debug Program (Linux)",
-            "type": "cppdbg",
+            "type": "lldb",
             "request": "launch",
             "program": "${workspaceFolder}/build/platform",
-			"args": [
-				// "-RunTests",
-                ">",
-                "output.log"
-			],
+            "args": [
+                // "-RunTests",
+            ],
+            "stdio": [
+                null,
+                "output.log",
+                null
+            ],
             "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Build Program (SH)",
-            "environment": [],
-            "sourceFileMap": {
+            "preLaunchTask": "Build",
+            "sourceMap": {
                 "/": "/"
             },
-            "MIMode": "gdb",
-            "setupCommands": [
-                {
-                    "description": "Enable pretty-printing for gdb",
-                    "text": "-enable-pretty-printing",
-                    "ignoreFailures": true
-                },
-                {
-                    "text": "source ${workspaceFolder}/Platform/scripts/.gdbinit",
-                    "ignoreFailures": false
-                }
+            "initCommands": [
+                "settings set target.x64-disassembly-flavor intel"
             ]
         },
         {
             "name": "Debug Loader (Linux)",
-            "type": "cppdbg",
+            "type": "lldb",
             "request": "launch",
             "program": "${workspaceFolder}/build/loader",
-			"args": [
-				"${workspaceFolder}/build/program"
-			],
-            "stopAtEntry": false,
+            "args": [
+                "${workspaceFolder}/build/program"
+            ],
+            "stdio": [
+                null,
+                "output.log",
+                null
+            ],
             "cwd": "${workspaceFolder}/build",
-            "preLaunchTask": "Build Program (SH)",
-            "environment": [],
-            "MIMode": "gdb",
-            "setupCommands": [
-                {
-                    "description": "Enable pretty-printing for gdb",
-                    "text": "-enable-pretty-printing",
-                    "ignoreFailures": true
-                },
-                {
-                    "text": "source ${workspaceFolder}/Platform/scripts/linux.gdbinit",
-                    "ignoreFailures": false
-                }
+            "preLaunchTask": "Build",
+            "sourceMap": {
+                "/": "/"
+            },
+            "initCommands": [
+                "settings set target.x64-disassembly-flavor intel"
             ]
         }
     ]

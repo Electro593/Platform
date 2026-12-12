@@ -338,7 +338,7 @@ WriteToSocket(
 
 		for (usize I = 0; I < FileCount; I++) Sys_Close(((sys_fd *) Files)[I]);
 
-		Assert(Result <= Message.IOVectors[0].Length);
+		Assert((usize) Result <= Message.IOVectors[0].Length);
 		*WordsSize = Result;
 		*FilesSize = CmsgFilesSize;
 		return 0;
@@ -394,7 +394,7 @@ cleanup:
 void
 WakeReaders(client *Client)
 {
-	AtomicAddFetch(&Client->InSerial, 1 << 1, ATOMIC_FENCE_STORE);
+	AtomicFetchAdd(&Client->InSerial, 1 << 1, ATOMIC_FENCE_STORE);
 	s32 Result = Sys_Futex(
 		&Client->InSerial,
 		SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
@@ -530,7 +530,7 @@ LockIn(client *Client, timeout Timeout)
 void
 UnlockIn(client *Client)
 {
-	AtomicAddFetch(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
+	AtomicFetchAdd(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
 	s32 Result = Sys_Futex(
 		&Client->InSerial,
 		SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,

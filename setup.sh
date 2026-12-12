@@ -8,3 +8,5 @@ ln -snf "$DIR/.clangd" .clangd
 ln -snf "$DIR/CMakeLists.txt" CMakeLists.txt
 
 cmake -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug
+
+ln -snf "$DIR/build/compile_commands.json" compile_commands.json

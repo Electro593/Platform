@@ -144,8 +144,7 @@ DebugRequest(
 				ArgStrings[AI] = FStringL("%u", VA_Next(Args, wl_uint));
 				break;
 			case 'r':
-				wl_fixed Fixed = VA_Next(Args, wl_fixed);
-				ArgStrings[AI] = FStringL("%f", WlFixedToR64(Fixed));
+				ArgStrings[AI] = FormatFixed(VA_Next(Args, wl_fixed));
 				break;
 			case 'f':
 				ArgStrings[AI] = FStringL("fd %d", VA_Next(Args, wl_file));
@@ -235,10 +234,7 @@ DebugEvent(client *Client, wl_debug_kind Kind, event *Event)
 			case 'u': ArgStrings[AI] = FStringL("%u", Words[WI++]); break;
 			case 'r':
 				s32 Fixed	   = Words[WI++];
-				ArgStrings[AI] = FStringL(
-					"%f",
-					WlFixedToR64(WlFixed(Fixed >> 8, Fixed & 0xFF))
-				);
+				ArgStrings[AI] = FormatFixed(WlFixed(Fixed >> 8, Fixed & 0xFF));
 				break;
 			case 'f': ArgStrings[AI] = FStringL("fd %d", Files[FI++]); break;
 			case 's':

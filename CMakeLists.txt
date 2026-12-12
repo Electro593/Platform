@@ -9,6 +9,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_SHARED_LIBRARY_PREFIX "")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+set(CMAKE_COLOR_DIAGNOSTICS ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(USE_LOADER "Use custom dynamic loader" OFF)
@@ -38,7 +39,8 @@ target_compile_options(module INTERFACE
 	-Wno-error=unused-parameter
 	-Wno-error=unused-but-set-parameter
 	-Wno-error=unused-but-set-variable
-	$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose=asm>
+	$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>
+	$<$<AND:$<C_COMPILER_ID:Clang>,$<BOOL:${SAVE_TEMPS}>,$<CONFIG:Debug>>:-Xclang -gsrc-hash=none>
 	$<$<CONFIG:Release>:-flto>
 )
 
@@ -74,7 +76,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	string(TOUPPER "${NAME}" UPPER_NAME)
 
 	if(NAME STREQUAL "template" OR (NAME STREQUAL "loader" AND NOT USE_LOADER))
-		return()
+		continue()
 	endif()
 
 	if(NAME STREQUAL "platform")

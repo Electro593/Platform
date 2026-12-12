@@ -82,7 +82,7 @@ CreateQueue(client *Client)
 	Mem_Cpy(Queue, &QueueDefn, sizeof(QueueDefn));
 
 	Platform_CreateMutex(&Queue->EventLock);
-	AtomicAddFetch(&Client->QueueCount, 1, ATOMIC_FENCE_NONE);
+	AtomicFetchAdd(&Client->QueueCount, 1, ATOMIC_FENCE_NONE);
 	return Queue;
 }
 
