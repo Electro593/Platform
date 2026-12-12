@@ -219,8 +219,18 @@ WriteFilesAndValidateV(request *Request, va_list Args)
 				break;
 
 			case 'r':
-				VA_Next(Args, wl_fixed);
+				wl_fixed Fixed = VA_Next(Args, wl_fixed);
 				WC++;
+
+				if (Fixed.Whole < -0xFFFFFF - 1 || Fixed.Whole > 0xFFFFFF)
+					RequestArgError(
+						Request,
+						WL_CLIENT_ERROR_INVALID_ARGUMENT,
+						"fixed has whole value %d, which needs more than 24 "
+						"bits of precision",
+						Fixed.Whole
+					);
+
 				break;
 
 			case 'f': WriteFile(Request, VA_Next(Args, wl_file), true); break;
@@ -400,26 +410,27 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 	Platform_LockMutex(&Client->OutLock);
 
 	request Request = {
-		.Client	 = Client,
-		.Object	 = Object,
-		.Method	 = &Object->Wl.Interface->Requests[Opcode],
-		.Timeout = StartTimeout(50)
+		.Client	  = Client,
+		.Object	  = Object,
+		.Method	  = &Object->Wl.Interface->Requests[Opcode],
+		.Timeout  = StartTimeout(50),
+		.ArgIndex = 1,
 	};
 
 	va_list Args;
 	VA_Copy(Args, List);
 	usize WordCount = WriteFilesAndValidateV(&Request, Args);
 	VA_End(Args);
-	
+
 	if (Request.FilesOverflowed) {
 		Request.FilesOverflowed = false;
 		Request.FileCountToSkip = Request.FileCount - 1;
 		Request.FileCount		= 0;
 	}
-	
+
 	WriteWord(&Request, Object->Wl.Id);
 	WriteWord(&Request, (WordCount * sizeof(wl_uint)) << 16 | Opcode);
-	
+
 	VA_Copy(Args, List);
 	string Format = Request.Method->Format;
 	for (usize I = 1, CI = 0; I < Format.Length; I++) {
@@ -429,8 +440,14 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 
 		switch (C) {
 			case 'i': WriteWord(&Request, VA_Next(Args, wl_int)); break;
+
 			case 'u': WriteWord(&Request, VA_Next(Args, wl_uint)); break;
-			case 'r': WriteWord(&Request, VA_Next(Args, wl_fixed)); break;
+
+			case 'r':
+				wl_fixed Fixed = VA_Next(Args, wl_fixed);
+				WriteWord(&Request, (u32) Fixed.Whole << 8 | Fixed.Fraction);
+				break;
+
 			case 'f': WriteFile(&Request, VA_Next(Args, wl_file), false); break;
 
 			case 's':

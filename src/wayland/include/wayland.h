@@ -14,12 +14,15 @@
 #include <util/memory.h>
 #include <util/string.h>
 
-typedef s32 wl_int;
-typedef u32 wl_uint;
-typedef s32 wl_fixed;
-typedef s32 wl_file;
-
+typedef s32	   wl_int;
+typedef u32	   wl_uint;
+typedef s32	   wl_file;
 typedef string wl_string;
+
+typedef struct wl_fixed {
+	s32 Whole;
+	u08 Fraction;
+} wl_fixed;
 
 typedef struct wl_array {
 	wl_uint	 Size;

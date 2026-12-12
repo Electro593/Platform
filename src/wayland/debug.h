@@ -23,4 +23,4 @@ void DebugRequest(
 	va_list		   Args
 );
 
-void DebugEvent(client *Client, wl_debug_kind Kind, const event *Event);
+void DebugEvent(client *Client, wl_debug_kind Kind, event *Event);

@@ -63,8 +63,8 @@ GetArgData(
 			*(wl_uint *) DataOut = Uint;
 			break;
 		case 'r':
-			wl_fixed Fixed		  = Words[(*WI)++];
-			*(wl_fixed *) DataOut = Fixed;
+			s32 Fixed			  = Words[(*WI)++];
+			*(wl_fixed *) DataOut = WlFixed(Fixed >> 8, Fixed & 0xFF);
 			break;
 		case 'f':
 			wl_file File		 = Files[(*FI)++];
