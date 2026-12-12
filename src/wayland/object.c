@@ -22,8 +22,7 @@
 #include <wayland/core.h>
 #include <wayland/macro.h>
 
-#define REFCOUNT_BITS	 (_WORD_SIZE == 64 ? 15 : 7)
-#define OBJECT_ALIGN_EXP (_WORD_SIZE == 64 ? 3 : 2)
+#define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
 
 typedef struct unpacked_ref {
 	usize Offset;
@@ -146,7 +145,7 @@ ObjectRefChunkId(u32 Id)
 		Base  = CLIENT_CHUNK_COUNT;
 		Id	 -= MIN_SERVER_OBJECT_ID;
 	}
-	Id >>= CHUNK_MIN_EXP;
+	Id >>= CHUNK_COUNT_MIN_EXP;
 	return Base + (Id ? IntrinBitScanReverse(Id) + 1 : 0);
 }
 
@@ -155,17 +154,8 @@ ObjectRefChunkExp(u32 Id)
 {
 	if (Id >= MIN_SERVER_OBJECT_ID) Id -= MIN_SERVER_OBJECT_ID;
 	usize Exp = Id ? IntrinBitScanReverse(Id) : 0;
-	if (Exp < CHUNK_MIN_EXP) Exp = CHUNK_MIN_EXP;
+	if (Exp < CHUNK_COUNT_MIN_EXP) Exp = CHUNK_COUNT_MIN_EXP;
 	return Exp;
-}
-
-static usize
-ObjectRefChunkSize(u32 Id)
-{
-	usize Exp  = ObjectRefChunkExp(Id);
-	usize Size = (usize) 1 << Exp;
-	if (Exp == 31) Size -= ~MIN_SERVER_OBJECT_ID + 1;
-	return Size;
 }
 
 static usize
@@ -174,14 +164,11 @@ ObjectRefChunkOffset(u32 Id)
 
 static atomic object_ref *
 ObjectRefChunk(const client *Client, usize ChunkId)
-{ return AtomicFetch(&Client->ObjectRefChunks[ChunkId], ATOMIC_FENCE_NONE); }
+{ return AtomicFetch(&Client->ObjectRefChunks[ChunkId]); }
 
 static object_ref
 PackRef(unpacked_ref Unpacked)
 {
-	Assert(Unpacked.Offset <= MASK(_WORD_SIZE - REFCOUNT_BITS - 2));
-	Assert(Unpacked.RefCount <= MASK(REFCOUNT_BITS));
-
 	return (Unpacked.Offset << (REFCOUNT_BITS + 2))
 		 | ((usize) Unpacked.Released << (REFCOUNT_BITS + 1))
 		 | ((usize) Unpacked.Destroyed << REFCOUNT_BITS)
@@ -202,7 +189,7 @@ UnpackRef(object_ref Ref)
 static object_ref
 NewObjectRef(const client *Client, const object *Object)
 {
-	usize Offset = ((usize) Object - (usize) Client->Heap) >> OBJECT_ALIGN_EXP;
+	usize Offset = ((usize) Object - (usize) Client->Heap) >> SIZE_ALIGN_EXP;
 	return PackRef((unpacked_ref){Offset, false, false, 1});
 }
 
@@ -210,7 +197,7 @@ static object *
 GetUnpackedObject(const client *Client, unpacked_ref Unpacked)
 {
 	return (object *) ((u08 *) Client->Heap
-					   + (Unpacked.Offset << OBJECT_ALIGN_EXP));
+					   + (Unpacked.Offset << SIZE_ALIGN_EXP));
 }
 
 static usize
@@ -349,10 +336,12 @@ FreeObjectId(client *Client, u32 Id)
 static atomic object_ref *
 AllocateChunk(client *Client, u32 Id)
 {
-	usize ChunkId	= ObjectRefChunkId(Id);
-	usize ChunkExp	= ObjectRefChunkExp(Id);
-	usize ChunkSize = ObjectRefChunkSize(Id);
-	usize Size		= ChunkSize * sizeof(object_ref);
+	usize ChunkId  = ObjectRefChunkId(Id);
+	usize ChunkExp = ObjectRefChunkExp(Id);
+	usize SizeExp  = ChunkExp + SIZE_ALIGN_EXP;
+
+	usize Size = (usize) 1 << SizeExp;
+	Size	   = ALIGN_UP(Size, 1 << Client->PageExp);
 
 	void *Data = Sys_MMap(
 		nullptr,
@@ -372,33 +361,33 @@ AllocateChunk(client *Client, u32 Id)
 		return nullptr;
 	}
 
-	usize ChunkOffset = 1;
-	if (Client->PageExp > ChunkExp)
-		ChunkOffset = Client->PageExp - ChunkExp + 1;
+	usize ChunkShift = 0;
+	if (Client->PageExp > SizeExp) ChunkShift = Client->PageExp - SizeExp;
 
-	if (ChunkOffset == 1) {
-		AtomicStore(&Client->ObjectRefChunks[ChunkId], Data, ATOMIC_FENCE_NONE);
+	if (!ChunkShift) {
+		AtomicStore(&Client->ObjectRefChunks[ChunkId], Data);
 		return Data;
 	}
 
 	usize Base = 0;
 	if (ChunkId < CLIENT_CHUNK_COUNT) {
-		if (ChunkOffset > CLIENT_CHUNK_COUNT) ChunkOffset = CLIENT_CHUNK_COUNT;
+		if (ChunkShift >= CLIENT_CHUNK_COUNT)
+			ChunkShift = CLIENT_CHUNK_COUNT - 1;
 	} else {
-		if (ChunkOffset > SERVER_CHUNK_COUNT) ChunkOffset = SERVER_CHUNK_COUNT;
+		if (ChunkShift >= SERVER_CHUNK_COUNT)
+			ChunkShift = SERVER_CHUNK_COUNT - 1;
 		Base = CLIENT_CHUNK_COUNT;
 	}
 
-	for (usize I = 0; I < ChunkOffset; I++) {
-		usize Exp = I ? CHUNK_MIN_EXP + I - 1 : 0;
+	for (usize I = 0; I <= ChunkShift; I++) {
+		usize Exp = I ? CHUNK_SIZE_MIN_EXP + I - 1 : 0;
 		AtomicStore(
 			&Client->ObjectRefChunks[Base + I],
-			(void *) ((u08 *) Data + (1ull << Exp)),
-			ATOMIC_FENCE_NONE
+			(void *) ((u08 *) Data + ((usize) 1 << Exp))
 		);
 	}
 
-	return AtomicFetch(&Client->ObjectRefChunks[ChunkId], ATOMIC_FENCE_NONE);
+	return AtomicFetch(&Client->ObjectRefChunks[ChunkId]);
 }
 
 static bool
@@ -429,7 +418,7 @@ RegisterObject(client *Client, const object *Object)
 			WL_CLIENT_ERROR_NO_MEMORY,
 			"the object at %p is more than %#x bytes away from the heap's base",
 			Object,
-			MASK(_WORD_SIZE - REFCOUNT_BITS - 2 + OBJECT_ALIGN_EXP)
+			MASK(_WORD_SIZE - REFCOUNT_BITS - 2 + SIZE_ALIGN_EXP)
 		);
 		return false;
 	}
@@ -515,8 +504,10 @@ CreateObject(
 		InitializeObject(Client, Id, Version, Interface, Queue, false);
 	if (!Object) return nullptr;
 
-	if (Id && !RegisterObject(Client, Object) && Id != MIN_CLIENT_OBJECT_ID) {
-		Heap_FreeA(Object);
+	if (Id && !RegisterObject(Client, Object)) {
+		if (Id == MIN_CLIENT_OBJECT_ID)
+			Heap_FreeA((u08 *) Object - OFFSET_OF(display_object, Object));
+		else Heap_FreeA(Object);
 		return nullptr;
 	}
 
@@ -554,7 +545,14 @@ CreateChildObject(
 	if (!Id) Id = AllocateObjectId(Client);
 	if (!Version) Version = Parent->Wl.Version;
 
-	return CreateObject(Client, Id, Version, Interface, Queue);
+	object *Object = CreateObject(Client, Id, Version, Interface, Queue);
+
+	if (!Object) {
+		if (!Queue) Queue = Client->DefaultQueue;
+		ReleaseQueue(Queue, false);
+	}
+
+	return Object;
 }
 
 object *
@@ -575,7 +573,12 @@ CreateShimObject(const object *Object)
 		Base
 	);
 
-	if (!Shim && Base) ReleaseObject(Client, Object->Wl.Id, false);
+	if (!Shim) {
+		if (!Queue) Queue = Client->DefaultQueue;
+		if (Base) ReleaseObject(Client, Object->Wl.Id, false);
+		ReleaseQueue(Queue, false);
+	}
+
 	return Shim;
 }
 
@@ -612,7 +615,11 @@ CreateDisplayObject(client *Client)
 		WlDisplayInterface,
 		nullptr
 	);
-	if (!Object) return nullptr;
+
+	if (!Object) {
+		ReleaseQueue(Client->DefaultQueue, false);
+		return nullptr;
+	}
 
 	return (display_object *) ((u08 *) Object
 							   - OFFSET_OF(display_object, Object));
@@ -628,28 +635,30 @@ FreeDisplayObject(struct client *Client)
 		Range = Next;
 	}
 
-	usize ChunkOffset = 0;
-	if (Client->PageExp > CHUNK_MIN_EXP)
-		ChunkOffset = Client->PageExp - CHUNK_MIN_EXP;
+	usize ChunkShift = 0;
+	if (Client->PageExp > CHUNK_SIZE_MIN_EXP)
+		ChunkShift = Client->PageExp - CHUNK_SIZE_MIN_EXP;
 
 	void *Chunk = AtomicFetch(&Client->ObjectRefChunks[0], ATOMIC_FENCE_NONE);
-	if (Chunk) Sys_MUnmap(Chunk, 1ull << (ChunkOffset + CHUNK_MIN_EXP));
-	for (usize I = ChunkOffset + 1; I < CLIENT_CHUNK_COUNT; I++) {
+	if (Chunk)
+		Sys_MUnmap(Chunk, (usize) 1 << (ChunkShift + CHUNK_SIZE_MIN_EXP));
+	for (usize I = ChunkShift + 1; I < CLIENT_CHUNK_COUNT; I++) {
 		Chunk = AtomicFetch(&Client->ObjectRefChunks[I], ATOMIC_FENCE_NONE);
-		if (Chunk) Sys_MUnmap(Chunk, 1ull << (I - 1 + CHUNK_MIN_EXP));
+		if (Chunk) Sys_MUnmap(Chunk, (usize) 1 << (I - 1 + CHUNK_SIZE_MIN_EXP));
 	}
 
 	Chunk = AtomicFetch(
 		&Client->ObjectRefChunks[CLIENT_CHUNK_COUNT],
 		ATOMIC_FENCE_NONE
 	);
-	if (Chunk) Sys_MUnmap(Chunk, 1ull << (ChunkOffset + CHUNK_MIN_EXP));
-	for (usize I = ChunkOffset + 1; I < SERVER_CHUNK_COUNT; I++) {
+	if (Chunk)
+		Sys_MUnmap(Chunk, (usize) 1 << (ChunkShift + CHUNK_SIZE_MIN_EXP));
+	for (usize I = ChunkShift + 1; I < SERVER_CHUNK_COUNT; I++) {
 		Chunk = AtomicFetch(
 			&Client->ObjectRefChunks[CLIENT_CHUNK_COUNT + I],
 			ATOMIC_FENCE_NONE
 		);
-		if (Chunk) Sys_MUnmap(Chunk, 1ull << (I - 1 + CHUNK_MIN_EXP));
+		if (Chunk) Sys_MUnmap(Chunk, (usize) 1 << (I - 1 + CHUNK_SIZE_MIN_EXP));
 	}
 
 	Heap_FreeA(Client->Display);

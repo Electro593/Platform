@@ -118,6 +118,8 @@ typedef char c08;
 typedef u16	 c16;
 typedef u32	 c32;
 
+#define SIZE_ALIGN_EXP (_WORD_SIZE == 64 ? 3 : 2)
+
 #define global	 static
 #define persist	 static
 #define internal static

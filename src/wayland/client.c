@@ -150,11 +150,14 @@ ConnectToSocket(sys_fd Fd, string Name)
 {
 	Stack_Push();
 
-	if (Fd >= 0 && IsSocketConnected(Fd)) goto success;
-	else goto error;
+	if (Fd >= 0) {
+		if (IsSocketConnected(Fd)) goto success;
+		else goto error;
+	}
 
 	string XdgRuntimeDir = Platform_GetEnvParam(STR("XDG_RUNTIME_DIR"));
-	if (Name.Text) {
+	if (Name.Length) {
+		if (!Name.Text) goto error;
 		if (Name.Text[0] == '/') {
 			Fd = ConnectToSocketByName(Name);
 			if (Fd >= 0) goto success;
@@ -562,45 +565,42 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 	if (!Heap) Heap = Heap_Init(Data, HeapSize);
 
 	client *Client = Heap_AllocateA(Heap, sizeof(client));
-	if (Client)
-		*Client = (client){
-			.DataSize			  = DataSize,
-			.Data				  = Data,
-			.Heap				  = Heap,
-			.PageExp			  = IntrinBitScanReverse(PageSize),
-			.BufferSize			  = PageSize,
-			.Socket				  = Socket,
-			.RegisteredInterfaces = (void *) ((u08 *) Data + HeapSize),
-			.QueueCount			  = 1,
-			.InWords			  = CreateRingBuffer(
-				(u08 *) Data + HeapSize + 1 * PageSize,
-				PageSize,
-				1
-			),
-			.InFiles = CreateRingBuffer(
-				(u08 *) Data + HeapSize + 3 * PageSize,
-				PageSize,
-				1
-			),
-			.OutWords = CreateRingBuffer(
-				(u08 *) Data + HeapSize + 5 * PageSize,
-				PageSize,
-				1
-			),
-			.OutFiles = CreateRingBuffer(
-				(u08 *) Data + HeapSize + 7 * PageSize,
-				PageSize,
-				1
-			)
-		};
+	if (!Client) {
+		Sys_MUnmap(Data, DataSize);
+		Sys_Close(Socket);
+		return nullptr;
+	}
 
-	if (!Client
-		|| !Client->RegisteredInterfaces
-		|| !Client->InWords
-		|| !Client->InFiles
-		|| !Client->OutWords
-		|| !Client->OutFiles)
-		goto cleanup;
+	*Client = (client){
+		.DataSize			  = DataSize,
+		.Data				  = Data,
+		.Heap				  = Heap,
+		.PageExp			  = IntrinBitScanReverse(PageSize),
+		.BufferSize			  = PageSize,
+		.Socket				  = Socket,
+		.RegisteredInterfaces = (void *) ((u08 *) Data + HeapSize),
+		.QueueCount			  = 1,
+		.InWords			  = CreateRingBuffer(
+			(u08 *) Data + HeapSize + 1 * PageSize,
+			PageSize,
+			1
+		),
+		.InFiles = CreateRingBuffer(
+			(u08 *) Data + HeapSize + 3 * PageSize,
+			PageSize,
+			1
+		),
+		.OutWords = CreateRingBuffer(
+			(u08 *) Data + HeapSize + 5 * PageSize,
+			PageSize,
+			1
+		),
+		.OutFiles = CreateRingBuffer(
+			(u08 *) Data + HeapSize + 7 * PageSize,
+			PageSize,
+			1
+		)
+	};
 
 	Platform_CreateMutex(&Client->RegistrationLock);
 	Platform_CreateMutex(&Client->QueueLock);
@@ -608,20 +608,24 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 	Platform_CreateMutex(&Client->OutLock);
 
 	Client->DefaultQueue = CreateQueue(Client);
-	if (!Client->DefaultQueue) goto cleanup;
+	Client->Display		 = CreateDisplayObject(Client);
+
+	if (!Client
+		|| !Client->RegisteredInterfaces
+		|| !Client->InWords
+		|| !Client->InFiles
+		|| !Client->OutWords
+		|| !Client->OutFiles
+		|| !Client->DefaultQueue
+		|| !Client->Display)
+	{
+		FreeClient(Client);
+		return nullptr;
+	}
+
 	AcquireQueue(Client->DefaultQueue);
-
-	Client->Display = CreateDisplayObject(Client);
-	if (!Client->Display) goto cleanup;
-
 	AtomicFence(ATOMIC_FENCE_STORE);
 	return Client;
-
-cleanup:
-	Heap_FreeA(Client);
-	Sys_MUnmap(Data, DataSize);
-	Sys_Close(Socket);
-	return nullptr;
 }
 
 void
@@ -682,9 +686,11 @@ FreeClient(client *Client)
 
 	FreeDisplayObject(Client);
 
-	Heap_FreeA(Client);
+	void *Data	   = Client->Data;
+	usize DataSize = Client->DataSize;
 
-	Sys_MUnmap(Client->Data, Client->DataSize);
+	Heap_FreeA(Client);
+	Sys_MUnmap(Data, DataSize);
 }
 
 void

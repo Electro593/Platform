@@ -18,9 +18,10 @@
 #define MIN_CLIENT_OBJECT_ID 1
 #define MIN_SERVER_OBJECT_ID 0xFF000000
 
-#define CHUNK_MIN_EXP	   12
-#define CLIENT_CHUNK_COUNT (32 - (CHUNK_MIN_EXP - 1))
-#define SERVER_CHUNK_COUNT (24 - (CHUNK_MIN_EXP - 1))
+#define CHUNK_SIZE_MIN_EXP	12
+#define CHUNK_COUNT_MIN_EXP (CHUNK_SIZE_MIN_EXP - SIZE_ALIGN_EXP)
+#define CLIENT_CHUNK_COUNT	(32 - (CHUNK_COUNT_MIN_EXP - 1))
+#define SERVER_CHUNK_COUNT	(24 - (CHUNK_COUNT_MIN_EXP - 1))
 
 struct client;
 struct queue;
@@ -62,7 +63,7 @@ u32	 AllocateObjectId(struct client *Client);
 void FreeObjectId(struct client *Client, u32 Id);
 
 display_object *CreateDisplayObject(struct client *Client);
-void FreeDisplayObject(struct client *Client);
+void			FreeDisplayObject(struct client *Client);
 
 object *CreateChildObject(
 	const object	   *Parent,
