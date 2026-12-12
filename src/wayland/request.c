@@ -433,7 +433,8 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 	WriteWord(&Request, (WordCount * sizeof(wl_uint)) << 16 | Opcode);
 
 	VA_Copy(Args, List);
-	string Format = Request.Method->Format;
+	Request.ArgIndex = 1;
+	string Format	 = Request.Method->Format;
 	for (usize I = 1, CI = 0; I < Format.Length; I++) {
 		char C		  = Format.Text[I];
 		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
@@ -506,8 +507,9 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 
 				u32 Version = 0;
 				if (!Ctor) {
-					Interface = VA_Next(Args, const wl_interface *);
-					Version	  = VA_Next(Args, wl_uint);
+					Interface		  = VA_Next(Args, const wl_interface *);
+					Version			  = VA_Next(Args, wl_uint);
+					Request.ArgIndex += 2;
 				}
 
 				wl_object **New = VA_Next(Args, wl_object **);
@@ -547,6 +549,8 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 
 			default: Assert(false);
 		}
+
+		Request.ArgIndex++;
 	}
 	VA_End(Args);
 

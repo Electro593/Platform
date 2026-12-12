@@ -48,7 +48,7 @@ FormatString(string String)
 	if (!String.Text && !String.Length) return STR("null");
 	if (String.Length <= 64) return FString(STR8("\"%s\""), String);
 	string Trunc = TruncateString(String, 64);
-	return FString(STR8("[%zu] \"%s\""), Trunc, String.Length);
+	return FString(STR8("[%zu] \"%s\""), String.Length, Trunc);
 }
 
 static string
@@ -244,7 +244,7 @@ DebugEvent(client *Client, wl_debug_kind Kind, event *Event)
 			case 'a':
 				usize ArraySize = Words[WI++];
 				WI += ALIGN_UP(ArraySize, sizeof(wl_uint)) / sizeof(wl_uint);
-				ArgStrings[AI] = FStringL("[%u] { ... }", ArraySize);
+				ArgStrings[AI] = FStringL("[%zu] { ... }", ArraySize);
 				break;
 			case 'n':
 				const wl_interface *Interface =

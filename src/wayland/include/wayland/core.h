@@ -100,7 +100,7 @@
 	})                                                                         \
 	Btn(O(C, MaskDebug), U(Mask, wl_debug_kind), {                             \
 		if (!This) return;                                                     \
-		return AtomicStore(                                                    \
+		AtomicStore(                                                           \
 			&ObjectClient(ToObject((const wl_object *) This))->DebugMask,      \
 			Mask                                                               \
 		);                                                                     \

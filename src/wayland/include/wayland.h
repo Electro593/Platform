@@ -60,8 +60,6 @@ typedef struct wl_queue {
 } wl_queue;
 
 exported wl_fixed WlFixed(s32 Whole, u08 Fraction);
-exported r32	  WlFixedToR32(wl_fixed Fixed);
-exported wl_fixed WlFixedFromR32(r32 Value);
 exported r64	  WlFixedToR64(wl_fixed Fixed);
 exported wl_fixed WlFixedFromR64(r64 Value);
 
