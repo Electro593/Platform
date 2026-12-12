@@ -42,6 +42,57 @@ TruncateString(string String, usize Limit)
 	return FString(STR8("%s..."), Trunc);
 }
 
+static string
+FormatString(string String)
+{
+	if (!String.Text && !String.Length) return STR("null");
+	if (String.Length <= 64) return FString(STR8("\"%s\""), String);
+	string Trunc = TruncateString(String, 64);
+	return FString(STR8("[%zu] \"%s\""), Trunc, String.Length);
+}
+
+static string
+FormatWlObject(const wl_object *WlObject, bool Destructor, bool New)
+{
+	string Prefix = Destructor ? STR("~") : New ? STR("new ") : NString();
+	if (!WlObject) return FStringL("%snull", Prefix);
+	return FString(
+		STR8("%s%sv%u@%u"),
+		Prefix,
+		TruncateString(WlObject->Interface->Name, 128),
+		WlObject->Version,
+		WlObject->Id
+	);
+}
+
+static string
+FormatObject(const object *Object, bool Destructor, bool New)
+{ return FormatWlObject(Object ? &Object->Wl : nullptr, Destructor, New); }
+
+static string
+JoinStrings(usize ArgCount, string *ArgStrings)
+{
+	usize TotalLength = 0;
+	for (usize I = 0; I < ArgCount; I++) {
+		if (I) TotalLength += 2;
+		TotalLength += ArgStrings[I].Length;
+	}
+
+	string Joined	= LString(TotalLength);
+	Joined.Encoding = STRING_ENCODING_UTF8;
+
+	for (usize I = 0, O = 0; I < ArgCount; I++) {
+		if (I) {
+			Mem_Cpy(Joined.Text + O, ", ", 2);
+			O += 2;
+		}
+		Mem_Cpy(Joined.Text + O, ArgStrings[I].Text, ArgStrings[I].Length);
+		O += ArgStrings[I].Length;
+	}
+
+	return Joined;
+}
+
 void
 DebugRequest(
 	client		  *Client,
@@ -67,8 +118,7 @@ DebugRequest(
 		ArgCount++;
 	}
 
-	string *ArgStrings	= Stack_Allocate(ArgCount * sizeof(string));
-	usize	TotalLength = 0;
+	string *ArgStrings = Stack_Allocate(ArgCount * sizeof(string));
 
 	for (usize I = 1, AI = 0, CI = 0; I < Format.Length; I++, AI++) {
 		char C = Format.Text[I];
@@ -88,20 +138,10 @@ DebugRequest(
 				ArgStrings[AI] = FStringL("fd %d", VA_Next(Args, wl_file));
 				break;
 			case 's':
-				string String = VA_Next(Args, wl_string);
-				if (!String.Text && !String.Length) {
-					ArgStrings[AI] = STR("null");
-				} else if (String.Length <= 64) {
-					ArgStrings[AI] = FString(STR8("\"%s\""), String);
-				} else {
-					string Trunc = TruncateString(String, 64);
-					ArgStrings[AI] =
-						FString(STR8("[%zu] \"%s\""), Trunc, String.Length);
-				}
+				ArgStrings[AI] = FormatString(VA_Next(Args, wl_string));
 				break;
 			case 'a':
 				wl_array Array = VA_Next(Args, wl_array);
-				// TODO: Preview some values?
 				ArgStrings[AI] = FStringL("[%u] { ... }", Array.Size);
 				break;
 			case 'n':
@@ -112,59 +152,22 @@ DebugRequest(
 					VA_Next(Args, wl_uint);
 				}
 				wl_object **New = VA_Next(Args, wl_object **);
-				if (!New || !*New) ArgStrings[AI] = STR("new null");
-				else
-					ArgStrings[AI] = FString(
-						STR8("new %sv%u@%u"),
-						TruncateString((*New)->Interface->Name, 128),
-						(*New)->Version,
-						(*New)->Id
-					);
+				ArgStrings[AI] =
+					FormatWlObject(New ? *New : nullptr, false, true);
 				break;
 			case 'o':
-				const wl_object *Object = VA_Next(Args, const wl_object *);
-				if (!Object) ArgStrings[AI] = STR("null");
-				else
-					ArgStrings[AI] = FString(
-						STR8("%sv%u@%u"),
-						TruncateString(Object->Interface->Name, 128),
-						Object->Version,
-						Object->Id
-					);
+				ArgStrings[AI] = FormatWlObject(
+					VA_Next(Args, const wl_object *),
+					false,
+					false
+				);
 				break;
 			case 'd':
-				wl_object *Destroyed = VA_Next(Args, wl_object *);
-				if (!Destroyed) ArgStrings[AI] = STR("~null");
-				else
-					ArgStrings[AI] = FString(
-						STR8("~%sv%u@%u"),
-						TruncateString(Destroyed->Interface->Name, 128),
-						Destroyed->Version,
-						Destroyed->Id
-					);
+				ArgStrings[AI] =
+					FormatWlObject(VA_Next(Args, wl_object *), true, false);
 				break;
 			default: Assert(false);
 		}
-		TotalLength += ArgStrings[AI].Length;
-	}
-
-	TotalLength			   += 2 * (ArgCount - 1);
-	string FormattedArgs	= LString(TotalLength);
-	FormattedArgs.Encoding	= STRING_ENCODING_UTF8;
-
-	for (usize I = 0, O = 0; I < ArgCount; I++) {
-		if (I) {
-			Mem_Cpy(FormattedArgs.Text + O, ", ", 2);
-			O += 2;
-		}
-		Mem_Cpy(
-			FormattedArgs.Text + O,
-			ArgStrings[I].Text,
-			ArgStrings[I].Length
-		);
-		O += ArgStrings[I].Length;
-		Mem_Cpy(FormattedArgs.Text + O, ", ", 2);
-		O += 2;
 	}
 
 	HandleDebug(
@@ -174,7 +177,7 @@ DebugRequest(
 		Request->Object->Wl.Id,
 		Request->Object->Wl.Version,
 		Request->Method,
-		FormattedArgs
+		JoinStrings(ArgCount, ArgStrings)
 	);
 
 	Stack_Pop();
@@ -205,8 +208,7 @@ DebugEvent(client *Client, wl_debug_kind Kind, event *Event)
 	wl_uint *Words = Event->Data;
 	wl_file *Files = (wl_file *) (Event->Data + Event->WordCount);
 
-	string *ArgStrings	= Stack_Allocate(ArgCount * sizeof(string));
-	usize	TotalLength = 0;
+	string *ArgStrings = Stack_Allocate(ArgCount * sizeof(string));
 
 	for (
 		usize I = 1, AI = 0, CI = 0, WI = 0, FI = 0; I < Format.Length;
@@ -230,7 +232,6 @@ DebugEvent(client *Client, wl_debug_kind Kind, event *Event)
 				usize StringLength = Words[WI++];
 				void *StringText   = &Words[WI];
 				WI += ALIGN_UP(StringLength, sizeof(wl_uint)) / sizeof(wl_uint);
-
 				string String = NString();
 				if (StringLength)
 					String = CLEString(
@@ -238,16 +239,7 @@ DebugEvent(client *Client, wl_debug_kind Kind, event *Event)
 						StringLength - 1,
 						STRING_ENCODING_UTF8
 					);
-
-				if (!String.Text && !String.Length) {
-					ArgStrings[AI] = STR("null");
-				} else if (String.Length <= 64) {
-					ArgStrings[AI] = FString(STR8("\"%s\""), String);
-				} else {
-					string Trunc = TruncateString(String, 64);
-					ArgStrings[AI] =
-						FString(STR8("[%zu] \"%s\""), Trunc, String.Length);
-				}
+				ArgStrings[AI] = FormatString(String);
 				break;
 			case 'a':
 				usize ArraySize = Words[WI++];
@@ -263,66 +255,19 @@ DebugEvent(client *Client, wl_debug_kind Kind, event *Event)
 						ALIGN_UP(NameLength, sizeof(wl_uint)) / sizeof(wl_uint);
 					WI++;
 				}
-				u32		NewId = Words[WI++];
-				object *New	  = GetObject(Client, NewId);
-				if (!New) {
-					ArgStrings[AI] = STR("new null");
-				} else {
-					ArgStrings[AI] = FString(
-						STR8("new %sv%u@%u"),
-						TruncateString(New->Wl.Interface->Name, 128),
-						New->Wl.Version,
-						New->Wl.Id
-					);
-				}
+				ArgStrings[AI] =
+					FormatObject(GetObject(Client, Words[WI++]), false, true);
 				break;
 			case 'o':
-				u32		ObjectId = Words[WI++];
-				object *Object	 = GetObject(Client, ObjectId);
-				if (!Object) {
-					ArgStrings[AI] = STR("null");
-				} else {
-					ArgStrings[AI] = FString(
-						STR8("%sv%u@%u"),
-						TruncateString(Object->Wl.Interface->Name, 128),
-						Object->Wl.Version,
-						Object->Wl.Id
-					);
-				}
+				ArgStrings[AI] =
+					FormatObject(GetObject(Client, Words[WI++]), false, false);
 				break;
 			case 'd':
-				u32		DestroyedId = Words[WI++];
-				object *Destroyed	= GetObject(Client, DestroyedId);
-				if (!Destroyed) {
-					ArgStrings[AI] = STR("~null");
-				} else {
-					ArgStrings[AI] = FString(
-						STR8("~%sv%u@%u"),
-						TruncateString(Destroyed->Wl.Interface->Name, 128),
-						Destroyed->Wl.Version,
-						Destroyed->Wl.Id
-					);
-				}
+				ArgStrings[AI] =
+					FormatObject(GetObject(Client, Words[WI++]), true, false);
 				break;
 			default: Assert(false);
 		}
-	}
-
-	TotalLength			   += 2 * (ArgCount - 1);
-	string FormattedArgs	= LString(TotalLength);
-	FormattedArgs.Encoding	= STRING_ENCODING_UTF8;
-
-	for (usize I = 0, O = 0; I < ArgCount; I++) {
-		if (I) {
-			Mem_Cpy(FormattedArgs.Text + O, ", ", 2);
-			O += 2;
-		}
-		Mem_Cpy(
-			FormattedArgs.Text + O,
-			ArgStrings[I].Text,
-			ArgStrings[I].Length
-		);
-		O += ArgStrings[I].Length;
 	}
 
 	object *Object = GetObject(Client, Event->ObjectId);
@@ -333,7 +278,7 @@ DebugEvent(client *Client, wl_debug_kind Kind, event *Event)
 		Event->ObjectId,
 		Object ? Object->Wl.Version : 0,
 		Method,
-		FormattedArgs
+		JoinStrings(ArgCount, ArgStrings)
 	);
 
 	Stack_Pop();

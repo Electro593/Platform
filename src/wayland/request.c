@@ -147,7 +147,7 @@ WriteFile(request *Request, wl_file File, bool AllowOverflow)
 
 	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)) {
 		if (AllowOverflow) {
-			Request->FilesOverflowed = Request->FileCount;
+			Request->FilesOverflowed = true;
 			goto error;
 		}
 
@@ -222,7 +222,7 @@ WriteFilesAndValidateV(request *Request, va_list Args)
 				wl_fixed Fixed = VA_Next(Args, wl_fixed);
 				WC++;
 
-				if (Fixed.Whole < -0xFFFFFF - 1 || Fixed.Whole > 0xFFFFFF)
+				if (Fixed.Whole < -0x7FFFFF - 1 || Fixed.Whole > 0x7FFFFF)
 					RequestArgError(
 						Request,
 						WL_CLIENT_ERROR_INVALID_ARGUMENT,
@@ -422,10 +422,11 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 	usize WordCount = WriteFilesAndValidateV(&Request, Args);
 	VA_End(Args);
 
+	Request.FileCountToSkip = Request.FileCount;
+	Request.FileCount		= 0;
 	if (Request.FilesOverflowed) {
 		Request.FilesOverflowed = false;
-		Request.FileCountToSkip = Request.FileCount - 1;
-		Request.FileCount		= 0;
+		Request.FileCountToSkip--;
 	}
 
 	WriteWord(&Request, Object->Wl.Id);
@@ -542,8 +543,6 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 			case 'd':
 				wl_object *Destroyed = VA_Next(Args, wl_object *);
 				WriteWord(&Request, Destroyed ? Destroyed->Id : 0);
-				if (Destroyed && ObjectClient(ToObject(Destroyed)) == Client)
-					DestroyObject(ToObjectMut(Destroyed), true);
 				break;
 
 			default: Assert(false);

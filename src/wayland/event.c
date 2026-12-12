@@ -746,16 +746,16 @@ HandleEvent(client *Client, event *Event)
 	object	   *Object	= nullptr;
 
 	if (Event->ObjectId) {
-		bool	IsDisplay = Event->ObjectId == MIN_CLIENT_OBJECT_ID;
-		object *Object	  = GetObject(Client, Event->ObjectId);
+		bool IsDisplay = Event->ObjectId == MIN_CLIENT_OBJECT_ID;
+		Object		   = GetObject(Client, Event->ObjectId);
 		if (Object && (IsConnected(Client) || IsDisplay))
 			Handler = AtomicFetch(&Object->Wl.Events[Event->Opcode]);
 	}
 
 	if (Handler) {
+		DebugEvent(Client, WL_DEBUG_EVENT_HANDLED, Event);
 		usize StackSize = GetCallHandlerStackSize(Event);
 		CallHandler(Client, Event, StackSize, Handler);
-		DebugEvent(Client, WL_DEBUG_EVENT_HANDLED, Event);
 		DestroyEvent(Client, Event, true, true);
 		return;
 	}

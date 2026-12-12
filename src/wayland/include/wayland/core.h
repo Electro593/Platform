@@ -38,12 +38,6 @@
 
 // TODO: Expose manual poll
 
-/// These are not re-entrant
-#define WL_CLIENT_ERROR_CALLBACK(Def, Btn, Req, Evt, C)  \
-	Def(WlClientErrorCallback, wl_client_error_callback)
-#define WL_DEBUG_CALLBACK(Def, Btn, Req, Evt, C) \
-	Def(WlDebugCallback, wl_debug_callback)
-
 #define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
 	Def(WlDisplay, wl_display)                                                 \
 	Btn(O(C, IsConnected, bool), {                                             \
@@ -97,11 +91,11 @@
 			&ObjectClient(ToObject((const wl_object *) This))->ClientError     \
 		);                                                                     \
 	})                                                                         \
-	Btn(O(C, OnClientError), O(WL_CLIENT_ERROR_CALLBACK), {                    \
+	Btn(O(C, OnClientError), U(Callback, wl_client_error_callback), {          \
 		if (!This) return;                                                     \
-		return AtomicStore(                                                    \
+		AtomicStore(                                                           \
 			&ObjectClient(ToObject((const wl_object *) This))->HandleError,    \
-			WlClientErrorCallback                                              \
+			Callback                                                           \
 		);                                                                     \
 	})                                                                         \
 	Btn(O(C, MaskDebug), U(Mask, wl_debug_kind), {                             \
@@ -111,11 +105,11 @@
 			Mask                                                               \
 		);                                                                     \
 	})                                                                         \
-	Btn(O(C, OnDebug), O(WL_DEBUG_CALLBACK), {                                 \
+	Btn(O(C, OnDebug), U(Callback, wl_debug_callback), {                       \
 		if (!This) return;                                                     \
-		return AtomicStore(                                                    \
+		AtomicStore(                                                           \
 			&ObjectClient(ToObject((const wl_object *) This))->HandleDebug,    \
-			WlDebugCallback                                                    \
+			Callback                                                           \
 		);                                                                     \
 	})                                                                         \
 	Req(O(C, Sync), N(WL_CALLBACK))                                            \
@@ -770,7 +764,9 @@ typedef enum wl_debug_kind {
 		| WL_DEBUG_EVENT_DROPPED_BY_QUEUE,
 	WL_DEBUG_EVENT_DISCARDED = WL_DEBUG_EVENT_UNHANDLED
 		| WL_DEBUG_EVENT_DROPPED,
-	WL_DEBUG_EVENT = WL_DEBUG_EVENT_RECEIVED | WL_DEBUG_EVENT_DISPATCHED,
+	WL_DEBUG_EVENT = WL_DEBUG_EVENT_RECEIVED
+		| WL_DEBUG_EVENT_DISPATCHED
+		| WL_DEBUG_EVENT_DROPPED,
 } wl_debug_kind;
 
 typedef void (*wl_client_error_callback)(

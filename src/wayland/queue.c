@@ -237,7 +237,12 @@ NextEvent(queue *Queue, timeout Timeout)
 				Event = PopEvent(Queue);
 				if (!Event) WakeReaders(Client);
 			} else {
-				DebugEvent(Client, WL_DEBUG_EVENT_DROPPED_BY_OBJECT, Event);
+				DebugEvent(
+					Client,
+					Target ? WL_DEBUG_EVENT_DROPPED_BY_QUEUE
+						   : WL_DEBUG_EVENT_DROPPED_BY_OBJECT,
+					Event
+				);
 				DestroyEvent(Client, Event, false, false);
 				Event = nullptr;
 			}
