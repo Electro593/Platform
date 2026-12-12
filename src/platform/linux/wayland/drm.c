@@ -28,7 +28,7 @@
 #define DRM_IOCTL_GET_MAGIC DRM_IOR(0x02, u32)
 
 static s32
-Drm_IoCtl(sys_fd Fd, usize Op, void * nonnull Data)
+DrmIoCtl(sys_fd Fd, usize Op, void * nonnull Data)
 {
 	s32 Result;
 	do {
@@ -39,11 +39,11 @@ Drm_IoCtl(sys_fd Fd, usize Op, void * nonnull Data)
 }
 
 s32
-Drm_GetMagicNumber(sys_fd Fd, u32 * nonnull MagicOut)
-{ return Drm_IoCtl(Fd, DRM_IOCTL_GET_MAGIC, MagicOut); }
+GetDrmMagicNumber(sys_fd Fd, u32 * nonnull MagicOut)
+{ return DrmIoCtl(Fd, DRM_IOCTL_GET_MAGIC, MagicOut); }
 
 drm_node_type
-Drm_GetNodeType(sys_fd Fd)
+GetDrmNodeType(sys_fd Fd)
 {
 	sys_stat Stat;
 	s32		 Result = Sys_FileStat(Fd, &Stat);
@@ -61,7 +61,7 @@ Drm_GetNodeType(sys_fd Fd)
 }
 
 sys_fd
-Drm_OpenDriver(string Name)
+OpenDrmDriver(string Name)
 {
 	sys_fd Fd = Sys_Open(Name.Text, SYS_OPEN_READWRITE | SYS_OPEN_CLOEXEC, 0);
 	if (Fd < 0) return Fd;
@@ -77,11 +77,11 @@ Drm_OpenDriver(string Name)
 }
 
 s32
-Drm_CloseDriver(sys_fd Fd)
+CloseDrmDriver(sys_fd Fd)
 { return Sys_Close(Fd); }
 
 s32
-Drm_OpenRenderNodeFromDevice(sys_dev DeviceId)
+OpenDrmRenderNodeFromDevice(sys_dev DeviceId)
 {
 	u32 Major = SYS_DEV_MAJOR(DeviceId);
 	u32 Minor = SYS_DEV_MINOR(DeviceId);
@@ -110,7 +110,7 @@ Drm_OpenRenderNodeFromDevice(sys_dev DeviceId)
 			string EntryName = CString(Entry->Name);
 			if (String_BeginsWith(EntryName, CStringL("renderD"))) {
 				string Path		= FNStringL("/dev/dri/%s", EntryName);
-				sys_fd DriverFd = Drm_OpenDriver(Path);
+				sys_fd DriverFd = OpenDrmDriver(Path);
 				if (DriverFd >= 0) {
 					Sys_Close(PathFd);
 					return DriverFd;

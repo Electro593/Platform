@@ -7,6 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <platform/linux/wayland/egl.h>
 #if defined(_X64)
 
 __asm__(
@@ -40,17 +41,17 @@ extern s32 Platform_ThreadThunk(void);
 #define CHECK(Status) ((ssize) (Status) >= 0 || (ssize) (Status) < -4096)
 
 #if defined(_DEBUG)
-#define VALIDATE(Result, ErrorMessage)       \
-	do {                                     \
-		ssize Status = (ssize) Result;       \
-		Assert(CHECK(Status), ErrorMessage); \
-	} while (0)
+	#define VALIDATE(Result, ErrorMessage)       \
+		do {                                     \
+			ssize Status = (ssize) Result;       \
+			Assert(CHECK(Status), ErrorMessage); \
+		} while (0)
 #else
-#define VALIDATE(Result, ErrorMessage)             \
-	do {                                           \
-		ssize Status = (ssize) Result;             \
-		if (!CHECK(Status)) Platform_Exit(Status); \
-	} while (0)
+	#define VALIDATE(Result, ErrorMessage)             \
+		do {                                           \
+			ssize Status = (ssize) Result;             \
+			if (!CHECK(Status)) Platform_Exit(Status); \
+		} while (0)
 #endif
 
 internal opengl_funcs OpenGLFuncs;
@@ -76,15 +77,13 @@ Platform_LoadOpenGL(void)
 		Sys_Exit(-1);
 	}
 
-#define IMPORT(R, M, MN, N, ...) Platform_GetProcAddress(&M, #MN, (vptr *) &N);
-#define X						 EGL_FUNCS
-#include <x.h>
+	LoadEgl();
 
-#define IMPORT(R, N, ...)                                              \
-	OpenGLFuncs.OpenGL_##N = OpenGL_##N = Egl_GetProcAddress("gl" #N); \
+#define X(N, R, ...)                                                  \
+	OpenGLFuncs.OpenGL_##N = OpenGL_##N = EglGetProcAddress("gl" #N); \
 	Assert(OpenGLFuncs.OpenGL_##N);
-#define X OPENGL_FUNCS
-#include <x.h>
+	OPENGL_FUNCS(X)
+#undef X
 
 	OpenGLFuncs.Initialized = TRUE;
 	return &OpenGLFuncs;
@@ -156,7 +155,7 @@ Platform_CreateThread(
 	Words[1]	 = 0;					  // Popped into RSI, second argument
 	Words[0]	 = Platform_ThreadThunk;  // Clone RETs into here
 #else
-#error
+	#error
 #endif
 	sys_clone_flags Flags = SYS_CLONE_VM
 						  | SYS_CLONE_FS

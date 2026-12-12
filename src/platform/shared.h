@@ -23,7 +23,7 @@ typedef struct thread_handle thread_handle;
 
 #if defined(_WIN32)
 
-#include <platform/win32/win32.h>
+	#include <platform/win32/win32.h>
 
 struct datetime {
 	win32_file_time Value;
@@ -45,12 +45,12 @@ struct thread_handle {
 	s32 ThreadId;
 };
 
-#define NULL_FILE_HANDLE                             \
-	(file_handle) { .Handle = INVALID_HANDLE_VALUE }
+	#define NULL_FILE_HANDLE                             \
+		(file_handle) { .Handle = INVALID_HANDLE_VALUE }
 
 #elif defined(_LINUX)
 
-#include <platform/linux/linux.h>
+	#include <platform/linux/linux.h>
 
 struct datetime {
 	sys_statx_timestamp Value;
@@ -75,9 +75,9 @@ struct thread_handle {
 	usize		MemSize;
 };
 
-#define NULL_FILE_HANDLE                              \
-	(file_handle) { .FileDescriptor = SYS_FILE_NONE }
+	#define NULL_FILE_HANDLE                              \
+		(file_handle) { .FileDescriptor = SYS_FILE_NONE }
 
 #else
-#error Unsupported platform
+	#error Unsupported platform
 #endif

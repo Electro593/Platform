@@ -27,7 +27,7 @@ target_compile_definitions(module INTERFACE
 
 target_compile_options(module INTERFACE
 	-nostdinc -ffreestanding -fvisibility=hidden
-	-Wall -Wextra -Werror -Winvalid-pch
+	-Wall -Wextra -Werror -Wshadow -Winvalid-pch
 	-ffast-math -funsigned-char -masm=intel
 	-fno-stack-check -fno-stack-protector -mno-stack-arg-probe
 	-Wno-error=cast-function-type

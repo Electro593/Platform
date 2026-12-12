@@ -161,19 +161,18 @@ Platform_LoadOpenGL(void)
 #define X WGL_FUNCS_TYPE_2
 #include <x.h>
 
-#define IMPORT(ReturnType, Name, ...)                                      \
-	OpenGLFuncs.OpenGL_##Name =                                            \
-		(func_OpenGL_##Name *) Win32_GetProcAddress(OpenGL32, "gl" #Name); \
-	Assert(OpenGLFuncs.OpenGL_##Name || !(Error = Win32_GetLastError()));
-#define X OPENGL_FUNCS_TYPE_1
-#include <x.h>
+#define X(N, R, ...)                                                   \
+	OpenGLFuncs.OpenGL_##N =                                           \
+		(func_OpenGL_##N *) Win32_GetProcAddress(OpenGL32, "gl" #N);   \
+	Assert(OpenGLFuncs.OpenGL_##N || !(Error = Win32_GetLastError()));
+	OPENGL_FUNCS_TYPE_1(X)
+#undef X
 
-#define IMPORT(ReturnType, Name, ...)                                     \
-	OpenGLFuncs.OpenGL_##Name =                                           \
-		(func_OpenGL_##Name *) WGL_GetProcAddress("gl" #Name);            \
-	Assert(OpenGLFuncs.OpenGL_##Name || !(Error = Win32_GetLastError()));
-#define X OPENGL_FUNCS_TYPE_2
-#include <x.h>
+#define X(N, R, ...)                                                          \
+	OpenGLFuncs.OpenGL_##N = (func_OpenGL_##N *) WGL_GetProcAddress("gl" #N); \
+	Assert(OpenGLFuncs.OpenGL_##N || !(Error = Win32_GetLastError()));
+	OPENGL_FUNCS_TYPE_2(X)
+#undef X
 
 	OpenGLFuncs.Initialized = TRUE;
 

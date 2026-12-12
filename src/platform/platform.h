@@ -12,8 +12,8 @@
 #include <util/string.h>
 
 #ifndef INCLUDE_HEADER
-#define INCLUDE_HEADER
-#define _DEFINED_INCLUDE_HEADER
+	#define INCLUDE_HEADER
+	#define _DEFINED_INCLUDE_HEADER
 #endif
 
 #define _NO_DEFINE_INTRINSICS
@@ -21,8 +21,8 @@
 #undef _NO_DEFINE_INTRINSICS
 
 #ifdef _DEFINED_INCLUDE_HEADER
-#undef INCLUDE_HEADER
-#undef _DEFINED_INCLUDE_HEADER
+	#undef INCLUDE_HEADER
+	#undef _DEFINED_INCLUDE_HEADER
 #endif
 
 #define EXPORT(R, N, ...) global R (*N)(__VA_ARGS__);

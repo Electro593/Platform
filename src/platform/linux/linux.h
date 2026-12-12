@@ -16,10 +16,10 @@
 
 typedef s32 sys_fd;
 
-#define SYS_FILE_NONE (u32)(-1)
-#define SYS_FILE_IN	  (u32)(0)
-#define SYS_FILE_OUT  (u32)(1)
-#define SYS_FILE_ERR  (u32)(2)
+	#define SYS_FILE_NONE (u32)(-1)
+	#define SYS_FILE_IN	  (u32)(0)
+	#define SYS_FILE_OUT  (u32)(1)
+	#define SYS_FILE_ERR  (u32)(2)
 
 typedef enum sys_prot {
 	SYS_PROT_NONE  = 0x0,
@@ -28,9 +28,9 @@ typedef enum sys_prot {
 	SYS_PROT_EXEC  = 0x4,
 } sys_prot;
 
-#define SYS_SEEK_BEGINNING 0
-#define SYS_SEEK_CURRENT   1
-#define SYS_SEEK_END	   2
+	#define SYS_SEEK_BEGINNING 0
+	#define SYS_SEEK_CURRENT   1
+	#define SYS_SEEK_END	   2
 
 typedef enum sys_map {
 	SYS_MAP_SHARED		  = 0x0000001,
@@ -131,21 +131,23 @@ typedef enum sys_stat_mode : u32 {
 	SYS_STAT_MODE_FILE_TYPE_SOCKET	  = 0xC000,
 } sys_stat_mode;
 
-#define SYS_STAT_MODE_IS_CHARACTER(Mode)     \
-	(((Mode) & SYS_STAT_MODE_FILE_TYPE_MASK) \
-	 == SYS_STAT_MODE_FILE_TYPE_CHARACTER)
+	#define SYS_STAT_MODE_IS_CHARACTER(Mode)     \
+		(((Mode) & SYS_STAT_MODE_FILE_TYPE_MASK) \
+		 == SYS_STAT_MODE_FILE_TYPE_CHARACTER)
 
-#define SYS_ADDRESS_FAMILY_UNIX 1
+	#define SYS_ADDRESS_FAMILY_UNIX 1
 
 typedef enum sys_sock {
 	SYS_SOCK_STREAM	  = 0x001,
 	SYS_SOCK_NONBLOCK = 0x800,
 } sys_sock;
 
-#define SYS_DEV_MAJOR(ID) \
-	(((ID & 0x00000000000FFF00ull) >> 8) | ((ID & 0xFFFFF00000000000ull) >> 32))
-#define SYS_DEV_MINOR(ID) \
-	(((ID & 0x00000000000000FFull) >> 0) | ((ID & 0x00000FFFFFF00000ull) >> 12))
+	#define SYS_DEV_MAJOR(ID)                    \
+		(((ID & 0x00000000000FFF00ull) >> 8)     \
+		 | ((ID & 0xFFFFF00000000000ull) >> 32))
+	#define SYS_DEV_MINOR(ID)                    \
+		(((ID & 0x00000000000000FFull) >> 0)     \
+		 | ((ID & 0x00000FFFFFF00000ull) >> 12))
 
 typedef s32 sys_pid;
 typedef u64 sys_dev;
@@ -204,7 +206,7 @@ typedef enum sys_cmsg_type {
 	SYS_SCM_PIDFD		= 4,
 } sys_cmsg_type;
 
-#define SYS_SCM_MAX_FD 253
+	#define SYS_SCM_MAX_FD 253
 
 typedef struct sys_cmsghdr {
 	usize		  Length;
@@ -436,13 +438,13 @@ typedef enum sys_futex_op {
 	SYS_FUTEX_PRIVATE_FLAG = 0x80,
 } sys_futex_op;
 
-#ifndef _USE_LOADER
+	#ifndef _USE_LOADER
 extern void *dlopen(const char *Path, sys_rtld Flags);
 extern void *dlsym(void *Handle, const char *Symbol);
 extern s32	 dlclose(void *Handle);
-#endif
+	#endif
 
-// clang-format off
+	// clang-format off
 #define LINUX_SYSCALLS \
 	SYSCALL(0,   Read,         ssize,   u32 FileDescriptor, c08 *Buffer, u64 Count) \
 	SYSCALL(1,   Write,        ssize,   u32 FileDescriptor, c08 *Buffer, u64 Count) \
@@ -477,12 +479,12 @@ extern s32	 dlclose(void *Handle);
 	SYSCALL(231, ExitGroup,    s32,     s32 Status) \
 	SYSCALL(319, MemFdCreate,  sys_fd,  const c08 *Name, sys_mfd Flags) \
 	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)    \
-	// clang-format on
+		// clang-format on
 
-#define SYSCALL(ID, Name, ReturnType, ...)                            \
-	extern ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__);
+	#define SYSCALL(ID, Name, ReturnType, ...)                            \
+		extern ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__);
 LINUX_SYSCALLS
-#undef SYSCALL
+	#undef SYSCALL
 
 #endif	// defined(_X64)
 

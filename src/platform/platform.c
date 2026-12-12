@@ -15,9 +15,9 @@ typedef void func_Module_Update(platform_state *State);
 typedef void func_Module_Deinit(platform_state *State);
 typedef void func_Module_Unload(platform_state *State);
 
-#define FONTS_DIR	 "assets/fonts/"
-#define SHADERS_DIR	 "assets/shaders/"
-#define TEXTURES_DIR "assets/textures/"
+	#define FONTS_DIR	 "assets/fonts/"
+	#define SHADERS_DIR	 "assets/shaders/"
+	#define TEXTURES_DIR "assets/textures/"
 
 struct platform_module {
 	c08 *FileName;
@@ -36,11 +36,11 @@ struct platform_module {
 
 	datetime LastWriteTime;
 
-#ifdef _WIN32
+	#ifdef _WIN32
 	win32_module DLL;
-#else
+	#else
 	vptr ELF;
-#endif
+	#endif
 };
 
 typedef enum platform_updates {
@@ -245,8 +245,8 @@ typedef enum file_mode {
 	FILE_CLEAR = 0x0010 | FILE_WRITE,
 } file_mode;
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Waddress"
+	#pragma GCC diagnostic push
+	#pragma GCC diagnostic ignored "-Waddress"
 
 inline internal void
 _Mem_Set(vptr D, u08 B, usize Bytes)
@@ -286,7 +286,7 @@ _Mem_Cmp(vptr A, vptr B, usize Bytes)
 	return EQUAL;
 }
 
-#ifndef _NO_DEFINE_INTRINSICS
+	#ifndef _NO_DEFINE_INTRINSICS
 vptr
 memset(vptr D, u08 B, usize Bytes)
 {
@@ -304,9 +304,9 @@ memcpy(vptr D, vptr S, usize Bytes)
 s08
 memcmp(vptr A, vptr B, usize Bytes)
 { return _Mem_Cmp(A, B, Bytes); }
-#endif
+	#endif
 
-#pragma GCC diagnostic pop
+	#pragma GCC diagnostic pop
 
 // clang-format off
 #define PLATFORM_SHARED_FUNCS \
@@ -396,9 +396,10 @@ typedef struct _platform_buf {
 	c08	 *Data;
 } _platform_buf;
 
-#define _BufInit(BUF, SIZE)                                                    \
-	c08			  _##BUF##Data[SIZE];                                          \
-	_platform_buf BUF = {.Size = 0, .Capacity = (SIZE), .Data = _##BUF##Data};
+	#define _BufInit(BUF, SIZE)                                    \
+		c08			  _##BUF##Data[SIZE];                          \
+		_platform_buf BUF =                                        \
+			{.Size = 0, .Capacity = (SIZE), .Data = _##BUF##Data};
 
 inline internal string
 _BufToStr(_platform_buf *Buf)
@@ -528,13 +529,13 @@ Platform_ReloadModule(platform_module *Module)
 
 	if (Module->IsUtil) {
 		util_funcs Funcs = *(util_funcs *) Module->Funcs;
-#define EXPORT(R, N, ...) N = Funcs.N;
-#define X				  UTIL_FUNCS
-#include <x.h>
-		_G.UtilIsLoaded = TRUE;
+	#define EXPORT(R, N, ...) N = Funcs.N;
+	#define X				  UTIL_FUNCS
+	#include <x.h>
+		_G.UtilIsLoaded = true;
 	}
 
-	return TRUE;
+	return true;
 }
 
 internal platform_module *
@@ -543,11 +544,11 @@ Platform_LoadModule(string Name)
 	platform_module	 _UtilModule = {0};
 	platform_module *Module;
 
-#ifdef _WIN32
-#define PLATFORM_DYNLIB_SUFFIX ".dll"
-#else
-#define PLATFORM_DYNLIB_SUFFIX ".so"
-#endif
+	#ifdef _WIN32
+		#define PLATFORM_DYNLIB_SUFFIX ".dll"
+	#else
+		#define PLATFORM_DYNLIB_SUFFIX ".so"
+	#endif
 
 	b08 UtilIsLoaded = _G.UtilIsLoaded;
 	Assert(UtilIsLoaded || _Str_Cmp(Name.Text, "util") == 0);
@@ -575,7 +576,7 @@ Platform_LoadModule(string Name)
 	} else {
 		Module			 = &_UtilModule;
 		Module->FileName = "./util" PLATFORM_DYNLIB_SUFFIX;
-		Module->IsUtil	 = TRUE;
+		Module->IsUtil	 = true;
 	}
 
 	Module->Name = Name.Text;

@@ -23,17 +23,12 @@ static sys_errno * nonnull (* nullable ErrnoLocation)(void);
 GBM_IMPORTS(X)
 #undef X
 
-sys_errno
-Gbm_GetError(void)
-{ return *ErrnoLocation(); }
-
 bool
-Gbm_Load(void)
+LoadGbm(void)
 {
 	if (G_LibGbm) return true;
 
-	void * nullable G_LibGbm =
-		dlopen("libgbm.so.1", SYS_RTLD_LAZY | SYS_RTLD_LOCAL);
+	G_LibGbm = dlopen("libgbm.so.1", SYS_RTLD_LAZY | SYS_RTLD_LOCAL);
 	if (!G_LibGbm) return false;
 
 	ErrnoLocation = dlsym(G_LibGbm, "__errno_location");
@@ -44,13 +39,17 @@ Gbm_Load(void)
 }
 
 void
-Gbm_Unload(void)
+UnloadGbm(void)
 {
 	if (G_LibGbm) dlclose(G_LibGbm);
 }
 
+sys_errno
+GetGbmError(void)
+{ return *ErrnoLocation(); }
+
 bool
-Gbm_Init(
+InitGbm(
 	sys_fd				DrmFd,
 	u32					Width,
 	u32					Height,
@@ -67,16 +66,16 @@ Gbm_Init(
 		.Format = Format,
 	};
 
-	gbm_device * nullable Device = Gbm.Device = Gbm_CreateDevice(DrmFd);
+	gbm_device * nullable Device = Gbm.Device = GbmCreateDevice(DrmFd);
 	if (!Device) {
-		FPrintL("Failed to create gbm device: code %m\n", Gbm_GetError());
+		FPrintL("Failed to create gbm device: code %m\n", GetGbmError());
 		return false;
 	}
 
 	ARRAY_FOREACH_PTR (Gbm.BufferObjects) {
 		if (Modifier != DRM_FORMAT_MOD_INVALID) {
-			if (Gbm_BoCreateWithModifiers2) {
-				*It = Gbm_BoCreateWithModifiers2(
+			if (GbmBoCreateWithModifiers2) {
+				*It = GbmBoCreateWithModifiers2(
 					Gbm.Device,
 					Width,
 					Height,
@@ -87,7 +86,7 @@ Gbm_Init(
 				);
 
 				if (!*It)
-					*It = Gbm_BoCreateWithModifiers2(
+					*It = GbmBoCreateWithModifiers2(
 						Gbm.Device,
 						Width,
 						Height,
@@ -96,8 +95,8 @@ Gbm_Init(
 						1,
 						GBM_BO_USE_RENDERING
 					);
-			} else if (Gbm_BoCreateWithModifiers) {
-				*It = Gbm_BoCreateWithModifiers(
+			} else if (GbmBoCreateWithModifiers) {
+				*It = GbmBoCreateWithModifiers(
 					Gbm.Device,
 					Width,
 					Height,
@@ -107,7 +106,7 @@ Gbm_Init(
 				);
 			}
 		} else {
-			*It = Gbm_BoCreate(
+			*It = GbmBoCreate(
 				Gbm.Device,
 				Width,
 				Height,
@@ -116,7 +115,7 @@ Gbm_Init(
 			);
 
 			if (!*It)
-				*It = Gbm_BoCreate(
+				*It = GbmBoCreate(
 					Gbm.Device,
 					Width,
 					Height,
@@ -128,12 +127,12 @@ Gbm_Init(
 		if (!*It) {
 			FPrintL(
 				"Failed to create gbm buffer object: code %m\n",
-				Gbm_GetError()
+				GetGbmError()
 			);
 
 			ARRAY_FOREACH (Gbm.BufferObjects, It, I)
-				if (I < Index) Gbm_BoDestroy(It);
-			Gbm_DeviceDestroy(Gbm.Device);
+				if (I < Index) GbmBoDestroy(It);
+			GbmDeviceDestroy(Gbm.Device);
 			return false;
 		}
 	}
@@ -144,14 +143,12 @@ Gbm_Init(
 }
 
 void
-Gbm_Deinit(gbm * nullable Gbm)
+DeinitGbm(gbm * nonnull Gbm)
 {
-	if (!Gbm) return;
-
 	ARRAY_FOREACH (Gbm->BufferObjects)
-		if (It) Gbm_BoDestroy(It);
+		if (It) GbmBoDestroy(It);
 
-	if (Gbm->Device) Gbm_DeviceDestroy(Gbm->Device);
+	if (Gbm->Device) GbmDeviceDestroy(Gbm->Device);
 
 	Mem_Set(Gbm, 0, sizeof(gbm));
 }

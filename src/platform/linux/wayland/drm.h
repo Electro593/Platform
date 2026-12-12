@@ -34,10 +34,11 @@ typedef enum drm_node_type {
 	DRM_NODE_TYPE_COUNT
 } drm_node_type;
 
-s32			  Drm_GetMagicNumber(sys_fd Fd, u32			  *nonnull MagicOut);
-drm_node_type Drm_GetNodeType(sys_fd Fd);
+s32 GetDrmMagicNumber(sys_fd Fd, u32 * nonnull MagicOut);
 
-sys_fd Drm_OpenDriver(string Name);
-s32	   Drm_CloseDriver(sys_fd Fd);
+drm_node_type GetDrmNodeType(sys_fd Fd);
 
-s32 Drm_OpenRenderNodeFromDevice(sys_dev DeviceId);
+sys_fd OpenDrmDriver(string Name);
+s32	   CloseDrmDriver(sys_fd Fd);
+
+s32 OpenDrmRenderNodeFromDevice(sys_dev DeviceId);

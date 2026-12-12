@@ -21,47 +21,48 @@
 
 #if defined(__GNUC__) || defined(__clang__)
 
-#define PUSH_WARNINGS() pragma("GCC diagnostic push")
-#define POP_WARNINGS()	pragma("GCC diagnostic pop")
-#define CLEAR_DEPRECATION_WARNING()                                \
-	pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
+	#define PUSH_WARNINGS() pragma("GCC diagnostic push")
+	#define POP_WARNINGS()	pragma("GCC diagnostic pop")
+	#define CLEAR_DEPRECATION_WARNING()                                \
+		pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
 
-#define section(Name) [[gnu::section(#Name)]]
-#define DECLARE_SECTION(Name, ...)
-#define DEFINE_SECTION(Name, Type)           \
-	extern const Type SECTION_START(Name)[]; \
-	extern const Type SECTION_END(Name)[];
+	#define section(Name) [[gnu::section(#Name)]]
+	#define DECLARE_SECTION(Name, ...)
+	#define DEFINE_SECTION(Name, Type)           \
+		extern const Type SECTION_START(Name)[]; \
+		extern const Type SECTION_END(Name)[];
 
-#define exported [[gnu::visibility("default")]]
-#if defined(__clang__)
-#define nonnull _Nonnull
-#define nullable _Nullable
-#define used	[[gnu::used, gnu::retain]]
-#else
-#define nonnull
-#define nullable
-#define used [[gnu::used, gnu::externally_visible]]
-#endif
+	#define exported [[gnu::visibility("default")]]
+	#if defined(__clang__)
+		#define nonnull	 _Nonnull
+		#define nullable _Nullable
+		#define used	 [[gnu::used, gnu::retain]]
+	#else
+		#define nonnull
+		#define nullable
+		#define used [[gnu::used, gnu::externally_visible]]
+	#endif
 
 #elif defined(_MSC_VER)
 
-#define PUSH_WARNINGS()				pragma("warning(push)")
-#define POP_WARNINGS()				pragma("warning(pop)")
-#define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
+	#define PUSH_WARNINGS()				pragma("warning(push)")
+	#define POP_WARNINGS()				pragma("warning(pop)")
+	#define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
 
-#define section(Name) __declspec(allocate(#Name "$m"))
-#define DECLARE_SECTION(Name, ...)                       \
-	pragma("section(\"" #Name "$a\", " #__VA_ARGS__ ")") \
-	pragma("section(\"" #Name "$m\", " #__VA_ARGS__ ")") \
-	pragma("section(\"" #Name "$z\", " #__VA_ARGS__ ")")
-#define DEFINE_SECTION(Name, Type)                                          \
-	__declspec(allocate(#Name "$a")) const Type SECTION_START(Name)[] = {}; \
-	__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};
+	#define section(Name) __declspec(allocate(#Name "$m"))
+	#define DECLARE_SECTION(Name, ...)                       \
+		pragma("section(\"" #Name "$a\", " #__VA_ARGS__ ")") \
+		pragma("section(\"" #Name "$m\", " #__VA_ARGS__ ")") \
+		pragma("section(\"" #Name "$z\", " #__VA_ARGS__ ")")
+	#define DEFINE_SECTION(Name, Type)                                          \
+		__declspec(allocate(#Name "$a"))                                        \
+		const Type									SECTION_START(Name)[] = {}; \
+		__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};
 
-#define exported __declspec(dllexport)
-#define nonnull
-#define nullable
-#define used
+	#define exported __declspec(dllexport)
+	#define nonnull
+	#define nullable
+	#define used
 
 #endif
 
@@ -81,13 +82,13 @@ static_assert(sizeof(s32) == 4, "s32 must be 32-bit!");
 static_assert(sizeof(u32) == 4, "u32 must be 32-bit!");
 
 #if _WORD_SIZE == 64
-#if defined(_MSC_VER)
+	#if defined(_MSC_VER)
 typedef signed long long   s64;
 typedef unsigned long long u64;
-#else
+	#else
 typedef signed long	  s64;
 typedef unsigned long u64;
-#endif
+	#endif
 static_assert(sizeof(s64) == 8, "s64 must be 64-bit!");
 static_assert(sizeof(u64) == 8, "u64 must be 64-bit!");
 #endif
@@ -202,28 +203,34 @@ typedef u32	 c32;
 	} while (0)
 
 #ifdef _DEBUG
-#define Assert(Expression, ...)    \
-	(void) ((Expression)           \
-			|| (Platform_Assert(   \
-					__FILE__,      \
-					__LINE__,      \
-					#Expression,   \
-					"" __VA_ARGS__ \
-				),                 \
-				STOP,              \
-				0))
-#define STOP							  Intrin_DebugBreak()
-#define NOP								  Intrin_Nop()
-#define Debug_FillAllocated(Buffer, Size) _Mem_Set(Buffer, 0xDA, Size)
-#define Debug_FillDeleted(Buffer, Size)	  _Mem_Set(Buffer, 0xDD, Size)
-#define Debug_FillFreed(Buffer, Size)	  _Mem_Set(Buffer, 0xDF, Size)
+extern void Platform_Assert(
+	const char *File,
+	u32			Line,
+	const char *Expression,
+	const char *Message
+);
+	#define Assert(Expression, ...)    \
+		(void) ((Expression)           \
+				|| (Platform_Assert(   \
+						__FILE__,      \
+						__LINE__,      \
+						#Expression,   \
+						"" __VA_ARGS__ \
+					),                 \
+					STOP,              \
+					0))
+	#define STOP							  Intrin_DebugBreak()
+	#define NOP								  Intrin_Nop()
+	#define Debug_FillAllocated(Buffer, Size) _Mem_Set(Buffer, 0xDA, Size)
+	#define Debug_FillDeleted(Buffer, Size)	  _Mem_Set(Buffer, 0xDD, Size)
+	#define Debug_FillFreed(Buffer, Size)	  _Mem_Set(Buffer, 0xDF, Size)
 #else
-#define Assert(...)						  (void) 0
-#define STOP							  Platform_Exit(-1)
-#define NOP								  (void) 0
-#define Debug_FillAllocated(Buffer, Size) (void) 0
-#define Debug_FillRemoved(Buffer, Size)	  (void) 0
-#define Debug_FillFreed(Buffer, Size)	  (void) 0
+	#define Assert(...)						  (void) 0
+	#define STOP							  Platform_Exit(-1)
+	#define NOP								  (void) 0
+	#define Debug_FillAllocated(Buffer, Size) (void) 0
+	#define Debug_FillRemoved(Buffer, Size)	  (void) 0
+	#define Debug_FillFreed(Buffer, Size)	  (void) 0
 #endif
 
 #define NULL	((vptr) 0)
