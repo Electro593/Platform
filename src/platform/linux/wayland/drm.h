@@ -9,16 +9,35 @@
 
 #pragma once
 
+#include <platform/linux/linux.h>
 #include <shared.h>
 
-#ifndef INCLUDE_HEADER
-#define INCLUDE_HEADER
-#define _DEFINED_INCLUDE_HEADER
-#endif
+#define DRM_FOURCC_CODE(A, B, C, D)                                        \
+	((u32) (A) | ((u32) (B) << 8) | ((u32) (C) << 16) | ((u32) (D) << 24))
 
-#include "drm.c"
+typedef enum drm_format {
+	DRM_FORMAT_XRGB8888	   = DRM_FOURCC_CODE('X', 'R', '2', '4'),
+	DRM_FORMAT_XBGR8888	   = DRM_FOURCC_CODE('X', 'B', '2', '4'),
+	DRM_FORMAT_ARGB8888	   = DRM_FOURCC_CODE('A', 'R', '2', '4'),
+	DRM_FORMAT_RGBX1010102 = DRM_FOURCC_CODE('R', 'X', '3', '0'),
+} drm_format;
 
-#ifdef _DEFINED_INCLUDE_HEADER
-#undef INCLUDE_HEADER
-#undef _DEFINED_INCLUDE_HEADER
-#endif
+typedef enum drm_format_modifier : u64 {
+	DRM_FORMAT_MOD_LINEAR  = 0,
+	DRM_FORMAT_MOD_INVALID = 0x00FFFFFFFFFFFFFFull,
+} drm_format_modifier;
+
+typedef enum drm_node_type {
+	DRM_NODE_TYPE_PRIMARY = 0,	// Display & graphics control
+	DRM_NODE_TYPE_CONTROL = 1,
+	DRM_NODE_TYPE_RENDER  = 2,	// Non-display compute
+	DRM_NODE_TYPE_COUNT
+} drm_node_type;
+
+s32			  Drm_GetMagicNumber(sys_fd Fd, u32			  *nonnull MagicOut);
+drm_node_type Drm_GetNodeType(sys_fd Fd);
+
+sys_fd Drm_OpenDriver(string Name);
+s32	   Drm_CloseDriver(sys_fd Fd);
+
+s32 Drm_OpenRenderNodeFromDevice(sys_dev DeviceId);

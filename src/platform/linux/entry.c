@@ -77,7 +77,7 @@ Platform_LoadOpenGL(void)
 	}
 
 #define IMPORT(R, M, MN, N, ...) Platform_GetProcAddress(&M, #MN, (vptr *) &N);
-#define X						 GBM_FUNCS EGL_FUNCS
+#define X						 EGL_FUNCS
 #include <x.h>
 
 #define IMPORT(R, N, ...)                                              \
@@ -445,10 +445,7 @@ Platform_OpenModuleBackend(platform_module *Module)
 #ifdef _USE_LOADER
 	Module->ELF = Loader_OpenShared(Module->FileName);
 #else
-	Module->ELF = dlopen(
-		Module->FileName,
-		SYS_RUNTIME_LOADER_LAZY | SYS_RUNTIME_LOADER_GLOBAL
-	);
+	Module->ELF = dlopen(Module->FileName, SYS_RTLD_LAZY | SYS_RTLD_GLOBAL);
 #endif
 }
 

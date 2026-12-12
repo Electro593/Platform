@@ -549,6 +549,8 @@
 
 // External Interface
 
+// FUTURE: Nullability annotations
+
 #define WL_INTERFACES_START SECTION_START(wlifaces)
 #define WL_INTERFACES_END	SECTION_END(wlifaces)
 

@@ -33,10 +33,13 @@
 	extern const Type SECTION_END(Name)[];
 
 #define exported [[gnu::visibility("default")]]
-
 #if defined(__clang__)
-#define used [[gnu::used, gnu::retain]]
+#define nonnull _Nonnull
+#define nullable _Nullable
+#define used	[[gnu::used, gnu::retain]]
 #else
+#define nonnull
+#define nullable
 #define used [[gnu::used, gnu::externally_visible]]
 #endif
 
@@ -56,6 +59,8 @@
 	__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};
 
 #define exported __declspec(dllexport)
+#define nonnull
+#define nullable
 #define used
 
 #endif

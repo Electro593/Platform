@@ -120,13 +120,6 @@ typedef enum sys_open_mode : u16 {
 	SYS_CREATE_USER_READ	= 0x0100,
 } sys_open_mode;
 
-#define SYS_RUNTIME_LOADER_LAZY		0x0001
-#define SYS_RUNTIME_LOADER_NOW		0x0002
-#define SYS_RUNTIME_LOADER_NOLOAD	0x0004
-#define SYS_RUNTIME_LOADER_DEEPBIND 0x0008
-#define SYS_RUNTIME_LOADER_GLOBAL	0x0100
-#define SYS_RUNTIME_LOADER_NODELETE 0x1000
-
 typedef enum sys_stat_mode : u32 {
 	SYS_STAT_MODE_FILE_TYPE_MASK	  = 0xF000,
 	SYS_STAT_MODE_FILE_TYPE_FIFO	  = 0x1000,
@@ -262,6 +255,16 @@ typedef enum sys_fcntl_op {
 typedef enum sys_mfd : s32 {
 	SYS_MFD_CLOEXEC = 0x1,
 } sys_mfd;
+
+typedef enum sys_rtld : s32 {
+	SYS_RTLD_LOCAL	  = 0x0000,
+	SYS_RTLD_LAZY	  = 0x0001,
+	SYS_RTLD_NOW	  = 0x0002,
+	SYS_RTLD_NOLOAD	  = 0x0004,
+	SYS_RTLD_DEEPBIND = 0x0008,
+	SYS_RTLD_GLOBAL	  = 0x0100,
+	SYS_RTLD_NODELETE = 0x1000,
+} sys_rtld;
 
 typedef enum sys_shut : s32 {
 	SYS_SHUT_RD	  = 0,
@@ -434,10 +437,10 @@ typedef enum sys_futex_op {
 } sys_futex_op;
 
 #ifndef _USE_LOADER
-extern vptr dlopen(c08 *Path, s32 Flags);
-extern vptr dlsym(vptr Handle, c08 *Symbol);
-extern s32	dlclose(vptr Handle);
-#endif	// !defined(_USE_LOADER)
+extern void *dlopen(const char *Path, sys_rtld Flags);
+extern void *dlsym(void *Handle, const char *Symbol);
+extern s32	 dlclose(void *Handle);
+#endif
 
 // clang-format off
 #define LINUX_SYSCALLS \

@@ -14,6 +14,9 @@
 #include <util/memory.h>
 #include <util/string.h>
 
+// FUTURE: Custom scanner to generate structs with xml docs, plus spec
+// definitions for c files
+
 typedef s32	   wl_int;
 typedef u32	   wl_uint;
 typedef s32	   wl_file;

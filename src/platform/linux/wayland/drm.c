@@ -7,48 +7,28 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
+#include "drm.h"
+
+#include <platform/linux/linux.h>
+#include <shared.h>
+#include <util/string.h>
 
 #define DRM_DEV_MAJOR 226
 
-#define DRM_FOURCC_CODE(A, B, C, D) ((u32)(A) | ((u32)(B) << 8) | ((u32)(C) << 16) | ((u32)(D) << 24))
-
-typedef enum drm_format {
-	DRM_FORMAT_XRGB8888	   = DRM_FOURCC_CODE('X', 'R', '2', '4'),
-	DRM_FORMAT_XBGR8888	   = DRM_FOURCC_CODE('X', 'B', '2', '4'),
-	DRM_FORMAT_ARGB8888	   = DRM_FOURCC_CODE('A', 'R', '2', '4'),
-	DRM_FORMAT_RGBX1010102 = DRM_FOURCC_CODE('R', 'X', '3', '0'),
-} drm_format;
-
-typedef enum drm_format_modifier : u64 {
-	DRM_FORMAT_MOD_LINEAR  = 0,
-	DRM_FORMAT_MOD_INVALID = 0x00FFFFFFFFFFFFFFull,
-} drm_format_modifier;
-
-typedef enum drm_node_type {
-	DRM_NODE_TYPE_PRIMARY = 0,	// Display & graphics control
-	DRM_NODE_TYPE_CONTROL = 1,
-	DRM_NODE_TYPE_RENDER  = 2,	// Non-display compute
-	DRM_NODE_TYPE_COUNT
-} drm_node_type;
-
-#define DRM_IOC_READ 2u
+#define DRM_IOC_READ	 2u
 #define DRM_IOC_SIZEBITS 14
 
-#define DRM_IOC(MODE, BASE, ID, SIZE) \
+#define DRM_IOC(MODE, BASE, ID, SIZE)                                     \
 	((MODE << (16 + DRM_IOC_SIZEBITS)) | (SIZE << 16) | (BASE << 8) | ID)
 
-#define DRM_IOR(ID, TYPE) DRM_IOC(DRM_IOC_READ, DRM_IOCTL_BASE, ID, sizeof(TYPE))
+#define DRM_IOR(ID, TYPE)                                   \
+	DRM_IOC(DRM_IOC_READ, DRM_IOCTL_BASE, ID, sizeof(TYPE))
 
-#define DRM_IOCTL_BASE 'd'
+#define DRM_IOCTL_BASE		'd'
 #define DRM_IOCTL_GET_MAGIC DRM_IOR(0x02, u32)
 
-#endif
-
-#ifdef INCLUDE_SOURCE
-
-internal s32
-Drm_IoCtl(s32 Fd, usize Op, vptr Data)
+static s32
+Drm_IoCtl(sys_fd Fd, usize Op, void * nonnull Data)
 {
 	s32 Result;
 	do {
@@ -58,28 +38,12 @@ Drm_IoCtl(s32 Fd, usize Op, vptr Data)
 	return Result;
 }
 
-internal s32
-Drm_OpenDriver(string Name)
-{
-	s32 Fd = Sys_Open(Name.Text, SYS_OPEN_READWRITE | SYS_OPEN_CLOEXEC, 0);
-	if (Fd < 0) return Fd;
+s32
+Drm_GetMagicNumber(sys_fd Fd, u32 * nonnull MagicOut)
+{ return Drm_IoCtl(Fd, DRM_IOCTL_GET_MAGIC, MagicOut); }
 
-	sys_stat Stat;
-	s32		 Result = Sys_FileStat(Fd, &Stat);
-	if (Result < 0 || !SYS_STAT_MODE_IS_CHARACTER(Stat.Mode)) {
-		Sys_Close(Fd);
-		return -SYS_ENODEV;
-	}
-
-	return Fd;
-}
-
-internal s32
-Drm_CloseDriver(s32 Fd)
-{ return Sys_Close(Fd); }
-
-internal drm_node_type
-Drm_GetNodeType(s32 Fd)
+drm_node_type
+Drm_GetNodeType(sys_fd Fd)
 {
 	sys_stat Stat;
 	s32		 Result = Sys_FileStat(Fd, &Stat);
@@ -96,18 +60,34 @@ Drm_GetNodeType(s32 Fd)
 	return -SYS_ENODEV;
 }
 
-internal s32
-Drm_GetMagicNumber(s32 Fd, u32 *MagicOut)
-{ return Drm_IoCtl(Fd, DRM_IOCTL_GET_MAGIC, MagicOut); }
+sys_fd
+Drm_OpenDriver(string Name)
+{
+	sys_fd Fd = Sys_Open(Name.Text, SYS_OPEN_READWRITE | SYS_OPEN_CLOEXEC, 0);
+	if (Fd < 0) return Fd;
 
-internal s32
+	sys_stat Stat;
+	s32		 Result = Sys_FileStat(Fd, &Stat);
+	if (Result < 0 || !SYS_STAT_MODE_IS_CHARACTER(Stat.Mode)) {
+		Sys_Close(Fd);
+		return -SYS_ENODEV;
+	}
+
+	return Fd;
+}
+
+s32
+Drm_CloseDriver(sys_fd Fd)
+{ return Sys_Close(Fd); }
+
+s32
 Drm_OpenRenderNodeFromDevice(sys_dev DeviceId)
 {
 	u32 Major = SYS_DEV_MAJOR(DeviceId);
 	u32 Minor = SYS_DEV_MINOR(DeviceId);
 
 	string PathName = FNStringL("/sys/dev/char/%d:%d/device/drm", Major, Minor);
-	s32	   PathFd	= Sys_Open(
+	sys_fd PathFd	= Sys_Open(
 		PathName.Text,
 		SYS_OPEN_READONLY | SYS_OPEN_DIRECTORY | SYS_OPEN_CLOEXEC,
 		0
@@ -115,9 +95,9 @@ Drm_OpenRenderNodeFromDevice(sys_dev DeviceId)
 	if (PathFd < 0) return PathFd;
 	ssize FdResult = 0;
 
-	sys_dirent64  DirEntries[16];
-	sys_dirent64 *Entry;
-	while (TRUE) {
+	sys_dirent64		   DirEntries[16];
+	sys_dirent64 * nonnull Entry;
+	while (true) {
 		FdResult = Sys_GetDirEnts64(PathFd, DirEntries, sizeof(DirEntries));
 		if (FdResult < 0) break;
 		if (FdResult == 0) {
@@ -130,7 +110,7 @@ Drm_OpenRenderNodeFromDevice(sys_dev DeviceId)
 			string EntryName = CString(Entry->Name);
 			if (String_BeginsWith(EntryName, CStringL("renderD"))) {
 				string Path		= FNStringL("/dev/dri/%s", EntryName);
-				s32	   DriverFd = Drm_OpenDriver(Path);
+				sys_fd DriverFd = Drm_OpenDriver(Path);
 				if (DriverFd >= 0) {
 					Sys_Close(PathFd);
 					return DriverFd;
@@ -138,12 +118,10 @@ Drm_OpenRenderNodeFromDevice(sys_dev DeviceId)
 			}
 
 			FdResult -= Entry->EntrySize;
-			Entry	  = (vptr) ((usize) Entry + Entry->EntrySize);
+			Entry	  = (void *) ((usize) Entry + Entry->EntrySize);
 		}
 	}
 
 	Sys_Close(PathFd);
 	return FdResult;
 }
-
-#endif
