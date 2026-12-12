@@ -813,3 +813,5 @@ WL_DEFINE_HEADER(WL_FIXES)
 exported wl_display *WlDisplay(heap *Heap);
 exported wl_display *WlDisplayFromFd(heap *Heap, sys_fd SocketFd);
 exported wl_display *WlDisplayFromName(heap *Heap, string SocketName);
+exported string		 WlClientErrorName(wl_client_error Code);
+exported string		 WlDebugKindName(wl_debug_kind Kind);

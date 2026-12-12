@@ -97,6 +97,11 @@
 #define RAND_POLYNOMIAL_MASK32 0xB4BCD35C
 #define RAND_POLYNOMIAL_MASK31 0x7A5BC2E3
 
+typedef struct r64_bits {
+	r64 R64;
+	u64 U64;
+} r64_bits;
+
 typedef struct random {
 	u32 LFSR32;
 	u32 LFSR31;

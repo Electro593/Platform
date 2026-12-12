@@ -17,6 +17,7 @@
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/scalar.h>
 #include <util/string.h>
 #include <wayland.h>
 #include <wayland/core.h>
@@ -40,6 +41,18 @@ TruncateString(string String, usize Limit)
 	string Trunc = String;
 	Trunc.Length = (usize) End.Text - (usize) Trunc.Text;
 	return FString(STR8("%s..."), Trunc);
+}
+
+static string
+FormatFixed(wl_fixed Fixed)
+{
+	if (Fixed.Whole == S32_MIN)
+		return Fixed.Fraction ? FStringL("-nan(%u)", Fixed.Fraction)
+							  : STR("-inf");
+	if (Fixed.Whole == S32_MAX)
+		return Fixed.Fraction ? FStringL("nan(%u)", Fixed.Fraction)
+							  : STR("inf");
+	return FStringL("%f", WlFixedToR64(Fixed));
 }
 
 static string

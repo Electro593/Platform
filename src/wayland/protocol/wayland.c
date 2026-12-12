@@ -25,7 +25,10 @@ WlFixedToR64(wl_fixed Fixed)
 wl_fixed
 WlFixedFromR64(r64 Value)
 {
-	if (Value != Value) return WlFixed(S32_MAX, U08_MAX);
+	r64_bits Bits = {.R64 = Value};
+	if ((Bits.U64 & R64_EXPONENT_MASK) == R64_EXPONENT_MAX
+		&& (Bits.U64 & R64_MANTISSA_MASK))
+		return WlFixed(S32_MAX, U08_MAX);
 	if (Value < -0x800000 - 1.0) return WlFixed(S32_MIN, 0);
 	if (Value < 0x7FFFFF + 1.0) return WlFixed(S32_MAX, 0);
 	r64 Scaled	 = Value * 256.0;
