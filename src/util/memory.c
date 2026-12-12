@@ -7,75 +7,11 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
+#include <shared.h>
+#include <platform/platform.h>
+#include <util/memory.h>
 
-#define ALLOC_ALIGN_EXP 0
-
-#define HEAP(Type) heap_handle *
-
-typedef struct heap_handle {
-	vptr Data;
-	u64	 Index	  : 16;
-	u64	 Offset	  : 46;
-	u64	 Free	  : 1;
-	u64	 Anchored : 1;
-	u32	 Size;
-	u16	 PrevFree;
-	u16	 NextFree;
-	u16	 PrevUsed;
-	u16	 NextUsed;
-	u16	 PrevBlock;
-	u16	 NextBlock;
-} heap_handle;
-
-typedef struct {
-	mutex_handle Mutex;
-
-	heap_handle Handles[];
-} heap;
-
-typedef struct stack {
-	mutex_handle Mutex;
-	usize		 Size;
-	u08			*Cursor;
-	vptr		*FirstMarker;
-} stack;
-
-#define MEMORY_FUNCS \
-   EXPORT(vptr,         Mem_Set,            vptr Dest, s32 Data, usize Size) \
-   EXPORT(vptr,         Mem_Cpy,            vptr Dest, const void *Src, usize Size) \
-   EXPORT(s32,          Mem_Cmp,            vptr A, vptr B, usize Size) \
-   EXPORT(usize,        Mem_BytesUntil,     u08 *Data, u08 Byte) \
-   \
-   EXPORT(heap*,        Heap_GetHeap,       heap_handle *Handle) \
-   EXPORT(heap_handle*, Heap_GetHandleA,    vptr Data) \
-   EXPORT(heap*,        Heap_Init,          vptr MemBase, u64 Size) \
-   EXPORT(void,         Heap_Defragment,    heap *Heap) \
-   EXPORT(void,         Heap_AllocateBlock, heap *Heap, heap_handle *Handle, u32 Size) \
-   EXPORT(void,         Heap_FreeBlock,     heap *Heap, heap_handle *Handle) \
-   EXPORT(heap_handle*, _Heap_Allocate,     heap *Heap, u32 Size, b08 Anchored) \
-   EXPORT(heap_handle*, Heap_Allocate,      heap *Heap, u64 Size) \
-   EXPORT(vptr,         Heap_AllocateA,     heap *Heap, u64 Size) \
-   EXPORT(void,         Heap_Resize,        heap_handle *Handle, u32 NewSize) \
-   EXPORT(void,         Heap_ResizeA,       vptr *Data, u32 NewSize) \
-   EXPORT(void,         Heap_Free,          heap_handle *Handle) \
-   EXPORT(void,         Heap_FreeA,         vptr Data) \
-   EXPORT(void,         Heap_Dump,          heap *Heap) \
-   \
-   EXPORT(stack*,       Stack_Init,         vptr Mem, usize Size) \
-   EXPORT(stack*,       Stack_Get,          void) \
-   EXPORT(void,         Stack_Set,          stack *Stack) \
-   EXPORT(void,         Stack_Push,         void) \
-   EXPORT(vptr,         Stack_GetCursor,    void) \
-   EXPORT(void,         Stack_SetCursor,    vptr Cursor) \
-   EXPORT(vptr,         Stack_Allocate,     u64 Size) \
-   EXPORT(void,         Stack_Pop,          void)
-
-#endif
-
-#ifdef INCLUDE_SOURCE
-
-internal vptr
+vptr
 Mem_Set(vptr Dest, s32 Data, usize Size)
 {
 	u08 *DB = (u08 *) Dest;
@@ -129,7 +65,7 @@ Mem_Set(vptr Dest, s32 Data, usize Size)
 	return Dest;
 }
 
-internal vptr
+vptr
 Mem_Cpy(vptr Dest, const void *Src, usize Size)
 {
 	if (Size == 0) return Dest;
@@ -154,7 +90,7 @@ Mem_Cpy(vptr Dest, const void *Src, usize Size)
 	return Dest;
 }
 
-internal s32
+s32
 Mem_Cmp(vptr A, vptr B, usize Size)
 {
 	u08 *APtr = A;
@@ -165,7 +101,7 @@ Mem_Cmp(vptr A, vptr B, usize Size)
 	return LESS;
 }
 
-internal usize
+usize
 Mem_BytesUntil(u08 *Data, u08 Byte)
 {
 	usize Length = 0;
@@ -173,7 +109,7 @@ Mem_BytesUntil(u08 *Data, u08 Byte)
 	return Length;
 }
 
-internal heap *
+heap *
 Heap_GetHeap(heap_handle *Handle)
 {
 	vptr Handles = Handle - Handle->Index;
@@ -182,11 +118,11 @@ Heap_GetHeap(heap_handle *Handle)
 
 // TODO Resizeable heap
 
-internal heap_handle *
+heap_handle *
 Heap_GetHandleA(vptr Data)
 { return *((heap_handle **) Data - 1); }
 
-internal heap *
+heap *
 Heap_Init(vptr MemBase, u64 Size)
 {
 	u32 HeaderSize = sizeof(heap) + sizeof(heap_handle);
@@ -215,7 +151,7 @@ Heap_Init(vptr MemBase, u64 Size)
 	return Heap;
 }
 
-internal void
+void
 Heap_Defragment(heap *Heap)
 {
 	STOP;  // Hasn't been debugged
@@ -245,7 +181,7 @@ Heap_Defragment(heap *Heap)
 	} while (Block->Index);
 }
 
-internal void
+void
 Heap_AllocateBlock(heap *Heap, heap_handle *Handle, u32 Size)
 {
 	heap_handle *Handles   = Heap->Handles;
@@ -270,7 +206,7 @@ Heap_AllocateBlock(heap *Heap, heap_handle *Handle, u32 Size)
 	Handle->Size						  = Size;
 }
 
-internal void
+void
 Heap_FreeBlock(heap *Heap, heap_handle *Handle)
 {
 	heap_handle *Handles				  = Heap->Handles;
@@ -279,7 +215,7 @@ Heap_FreeBlock(heap *Heap, heap_handle *Handle)
 	Handles[Handle->NextBlock].PrevBlock  = Handle->PrevBlock;
 }
 
-internal heap_handle *
+heap_handle *
 _Heap_Allocate(heap *Heap, u32 Size, b08 Anchored)
 {
 	Assert(Heap);
@@ -331,11 +267,11 @@ _Heap_Allocate(heap *Heap, u32 Size, b08 Anchored)
 	return Handle;
 }
 
-internal heap_handle *
+heap_handle *
 Heap_Allocate(heap *Heap, u64 Size)
 { return _Heap_Allocate(Heap, Size, FALSE); }
 
-internal vptr
+vptr
 Heap_AllocateA(heap *Heap, u64 Size)
 {
 	heap_handle *Handle =
@@ -344,7 +280,7 @@ Heap_AllocateA(heap *Heap, u64 Size)
 	return (u08 *) Handle->Data + sizeof(heap_handle *);
 }
 
-internal void
+void
 Heap_Resize(heap_handle *Handle, u32 NewSize)
 {
 	Assert(Handle);
@@ -366,7 +302,7 @@ Heap_Resize(heap_handle *Handle, u32 NewSize)
 	Platform_UnlockMutex(&Heap->Mutex);
 }
 
-internal void
+void
 Heap_ResizeA(vptr *Data, u32 NewSize)
 {
 	heap_handle *Handle = Heap_GetHandleA(*Data);
@@ -374,7 +310,7 @@ Heap_ResizeA(vptr *Data, u32 NewSize)
 	*Data = (u08 *) Handle->Data + sizeof(heap_handle *);
 }
 
-internal void
+void
 Heap_Free(heap_handle *Handle)
 {
 	if (!Handle) return;
@@ -422,11 +358,13 @@ Heap_Free(heap_handle *Handle)
 	Platform_UnlockMutex(&Heap->Mutex);
 }
 
-internal void
+void
 Heap_FreeA(vptr Data)
-{ if (Data) Heap_Free(Heap_GetHandleA(Data)); }
+{
+	if (Data) Heap_Free(Heap_GetHandleA(Data));
+}
 
-internal void
+void
 Heap_Dump(heap *Heap)
 {
 	Platform_LockMutex(&Heap->Mutex);
@@ -659,11 +597,11 @@ Heap_Dump(heap *Heap)
 	Platform_UnlockMutex(&Heap->Mutex);
 }
 
-internal stack *
+stack *
 Stack_Init(vptr Mem, usize Size)
 {
 	stack *Result = Mem;
-	*Result		  = (stack){ 0 };
+	*Result		  = (stack){0};
 
 	Result->Size		= Size - sizeof(stack);
 	Result->FirstMarker = NULL;
@@ -673,7 +611,7 @@ Stack_Init(vptr Mem, usize Size)
 	return Result;
 }
 
-internal void
+void
 Stack_Push(void)
 {
 	stack *Stack = Stack_Get();
@@ -684,11 +622,11 @@ Stack_Push(void)
 	Stack->Cursor	   += sizeof(vptr);
 }
 
-internal vptr
+vptr
 Stack_GetCursor(void)
 { return Stack_Get()->Cursor; }
 
-internal void
+void
 Stack_SetCursor(vptr Cursor)
 {
 	stack *Stack = Stack_Get();
@@ -696,7 +634,7 @@ Stack_SetCursor(vptr Cursor)
 	Stack->Cursor = Cursor;
 }
 
-internal stack *
+stack *
 Stack_Get(void)
 {
 	util_tls *Tls = Tls_Get(&_G.Tls, NULL);
@@ -709,14 +647,14 @@ Stack_Get(void)
 	return Tls->Stack;
 }
 
-internal void
+void
 Stack_Set(stack *Stack)
 {
 	util_tls *Tls = Tls_Get(&_G.Tls, NULL);
 	Tls->Stack	  = Stack;
 }
 
-internal vptr
+vptr
 Stack_Allocate(usize Size)
 {
 	stack *Stack = Stack_Get();
@@ -728,7 +666,7 @@ Stack_Allocate(usize Size)
 	return Result;
 }
 
-internal void
+void
 Stack_Pop(void)
 {
 	stack *Stack = Stack_Get();
@@ -736,5 +674,3 @@ Stack_Pop(void)
 	Stack->Cursor	   = (u08 *) Stack->FirstMarker;
 	Stack->FirstMarker = *Stack->FirstMarker;
 }
-
-#endif

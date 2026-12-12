@@ -11,16 +11,148 @@
 
 #include <shared.h>
 
-#ifndef INCLUDE_HEADER
-#define INCLUDE_HEADER
-#define _DEFINED_INCLUDE_HEADER
-#endif
+#ifdef _X64
 
-#include "intrin.c"
+	#define Intrin_DebugBreak() __asm__("int3")
+	#define Intrin_Nop()		__asm__("nop")
 
-#ifdef _DEFINED_INCLUDE_HEADER
-#undef INCLUDE_HEADER
-#undef _DEFINED_INCLUDE_HEADER
+static inline u64
+Intrin_ReadGSQWord(u32 Offset)
+{
+	u64 Result;
+	__asm__("mov %%gs:0(%1), %0" : "=r"(Result) : "r"(Offset));
+	return Result;
+}
+
+static inline u16
+Intrin_ByteSwap16(u16 Value)
+{
+	__asm__("xchg %%al, %%ah" : "+a"(Value));
+	return Value;
+}
+
+static inline u32
+Intrin_ByteSwap32(u32 Value)
+{
+	__asm__("bswap %0" : "+r"(Value));
+	return Value;
+}
+
+static inline u64
+Intrin_ByteSwap64(u64 Value)
+{
+	__asm__("bswapq %0" : "+r"(Value));
+	return Value;
+}
+
+static inline u64
+Intrin_Popcount64(u64 Value)
+{
+	__asm__("popcnt %0, %0" : "+r"(Value));
+	return Value;
+}
+
+static inline u64
+Intrin_ReadTimeStampCounter()
+{
+	u64 Result;
+	__asm__ volatile(
+		"rdtsc\n"
+		"shlq $32, %%rdx\n"
+		"orq %%rdx, %%rax\n"
+		: "=a"(Result)
+	);
+	return Result;
+}
+
+static inline b08
+Intrin_BitScanForward64(u32 *Index, u64 Value)
+{
+	u64 Index64;
+	__asm__("bsf %1, %0" : "=r"(Index64) : "r"(Value));
+	*Index = Index64;
+	return Value != 0;
+}
+
+static inline b08
+Intrin_BitScanReverse32(u32 *Index, u32 Value)
+{
+	__asm__("bsr %1, %0" : "=r"(*Index) : "r"(Value));
+	return Value != 0;
+}
+
+static inline b08
+Intrin_BitScanReverse64(u32 *Index, u64 Value)
+{
+	u64 Index64;
+	__asm__("bsr %1, %0" : "=r"(Index64) : "r"(Value));
+	*Index = Index64;
+	return Value != 0;
+}
+
+	#define Intrin_BitScanForward MAC_CAT2(Intrin_BitScanForward, _WORD_SIZE)
+	#define Intrin_BitScanReverse MAC_CAT2(Intrin_BitScanReverse, _WORD_SIZE)
+
+static inline r32
+Intrin_Sqrt_R32(r32 Value)
+{
+	__asm__("sqrtss %1, %0" : "+x"(Value));
+	return Value;
+}
+
+typedef __builtin_va_list va_list;
+	#define VA_Start(Args, ...) __builtin_c23_va_start(Args)
+	#define VA_Next(Args, Type) __builtin_va_arg(Args, Type)
+	#define VA_Copy(Dest, Src)	__builtin_va_copy(Dest, Src)
+	#define VA_End(Args)		__builtin_va_end(Args)
+
+static inline u32
+Intrin_Exchange32(atomic u32 *Data, u32 Value)
+{
+	__asm__ volatile("lock xchg %1, %2" : "+r"(Value), "+m"(*Data)::"memory");
+	return Value;
+}
+
+static inline u08
+Intrin_CompareExchange08(atomic u08 *Value, u08 Target, u08 NewValue)
+{
+	__asm__ volatile("lock cmpxchg %2, %1"
+					 : "+a"(Target), "+m"(*Value)
+					 : "r"(NewValue)
+					 : "memory");
+	return Target;
+}
+
+static inline u16
+Intrin_CompareExchange16(atomic u16 *Value, u16 Target, u16 NewValue)
+{
+	__asm__ volatile("lock cmpxchg %2, %1"
+					 : "+a"(Target), "+m"(*Value)
+					 : "r"(NewValue)
+					 : "memory");
+	return Target;
+}
+
+static inline u32
+Intrin_CompareExchange32(atomic u32 *Value, u32 Target, u32 NewValue)
+{
+	__asm__ volatile("lock cmpxchg %2, %1"
+					 : "+a"(Target), "+m"(*Value)
+					 : "r"(NewValue)
+					 : "memory");
+	return Target;
+}
+
+static inline u64
+Intrin_CompareExchange64(atomic u64 *Value, u64 Target, u64 NewValue)
+{
+	__asm__ volatile("lock cmpxchg %2, %1"
+					 : "+a"(Target), "+m"(*Value)
+					 : "r"(NewValue)
+					 : "memory");
+	return Target;
+}
+
 #endif
 
 typedef enum atomic_fence {
@@ -48,39 +180,43 @@ typedef enum atomic_fence {
 	MAC_HEAD(MAC_REST(__VA_OPT__(__VA_ARGS__, ) Default, Default))
 
 #if defined(__clang__)
-#define _ATOMIC_COMPILER_FENCE			__c11_atomic_signal_fence
-#define _ATOMIC_FENCE					__c11_atomic_thread_fence
-#define _ATOMIC_FETCH					__c11_atomic_load
-#define _ATOMIC_STORE					__c11_atomic_store
-#define _ATOMIC_EXCHANGE				__c11_atomic_exchange
-#define _ATOMIC_COMPARE_EXCHANGE		__c11_atomic_compare_exchange_weak
-#define _ATOMIC_COMPARE_EXCHANGE_STRONG __c11_atomic_compare_exchange_strong
-#define _ATOMIC_FETCH_AND				__c11_atomic_fetch_and
-#define _ATOMIC_AND_FETCH(V, A, F) (__c11_atomic_fetch_and((V), (A), (F)) & (A))
-#define _ATOMIC_FETCH_OR		   __c11_atomic_fetch_or
-#define _ATOMIC_OR_FETCH(V, A, F)  (__c11_atomic_fetch_or((V), (A), (F)) | (A))
-#define _ATOMIC_FETCH_ADD		   __c11_atomic_fetch_add
-#define _ATOMIC_ADD_FETCH(V, A, F) (__c11_atomic_fetch_add((V), (A), (F)) + (A))
-#define _ATOMIC_FETCH_SUB		   __c11_atomic_fetch_sub
-#define _ATOMIC_SUB_FETCH(V, S, F) (__c11_atomic_fetch_sub((V), (S), (F)) - (S))
+	#define _ATOMIC_COMPILER_FENCE			__c11_atomic_signal_fence
+	#define _ATOMIC_FENCE					__c11_atomic_thread_fence
+	#define _ATOMIC_FETCH					__c11_atomic_load
+	#define _ATOMIC_STORE					__c11_atomic_store
+	#define _ATOMIC_EXCHANGE				__c11_atomic_exchange
+	#define _ATOMIC_COMPARE_EXCHANGE		__c11_atomic_compare_exchange_weak
+	#define _ATOMIC_COMPARE_EXCHANGE_STRONG __c11_atomic_compare_exchange_strong
+	#define _ATOMIC_FETCH_AND				__c11_atomic_fetch_and
+	#define _ATOMIC_AND_FETCH(V, A, F)                \
+		(__c11_atomic_fetch_and((V), (A), (F)) & (A))
+	#define _ATOMIC_FETCH_OR __c11_atomic_fetch_or
+	#define _ATOMIC_OR_FETCH(V, A, F)                \
+		(__c11_atomic_fetch_or((V), (A), (F)) | (A))
+	#define _ATOMIC_FETCH_ADD __c11_atomic_fetch_add
+	#define _ATOMIC_ADD_FETCH(V, A, F)                \
+		(__c11_atomic_fetch_add((V), (A), (F)) + (A))
+	#define _ATOMIC_FETCH_SUB __c11_atomic_fetch_sub
+	#define _ATOMIC_SUB_FETCH(V, S, F)                \
+		(__c11_atomic_fetch_sub((V), (S), (F)) - (S))
 #elif defined(__GNUC__)
-#define _ATOMIC_COMPILER_FENCE __atomic_signal_fence
-#define _ATOMIC_FENCE		   __atomic_thread_fence
-#define _ATOMIC_FETCH		   __atomic_load_n
-#define _ATOMIC_STORE		   __atomic_store_n
-#define _ATOMIC_EXCHANGE	   __atomic_exchange_n
-#define _ATOMIC_COMPARE_EXCHANGE(V, O, N, S, F)      \
-	__atomic_compare_exchange_n(V, O, N, TRUE, S, F)
-#define _ATOMIC_COMPARE_EXCHANGE_STRONG(V, O, N, S, F) \
-	__atomic_compare_exchange_n(V, O, N, FALSE, S, F)
-#define _ATOMIC_FETCH_AND __atomic_fetch_and
-#define _ATOMIC_AND_FETCH __atomic_and_fetch
-#define _ATOMIC_FETCH_OR  __atomic_fetch_or
-#define _ATOMIC_OR_FETCH  __atomic_or_fetch
-#define _ATOMIC_FETCH_ADD __atomic_fetch_add
-#define _ATOMIC_ADD_FETCH __atomic_add_fetch
-#define _ATOMIC_FETCH_SUB __atomic_fetch_sub
-#define _ATOMIC_SUB_FETCH __atomic_sub_fetch
+	#define _ATOMIC_COMPILER_FENCE __atomic_signal_fence
+	#define _ATOMIC_FENCE		   __atomic_thread_fence
+	#define _ATOMIC_FETCH		   __atomic_load_n
+	#define _ATOMIC_STORE		   __atomic_store_n
+	#define _ATOMIC_EXCHANGE	   __atomic_exchange_n
+	#define _ATOMIC_COMPARE_EXCHANGE(V, O, N, S, F)      \
+		__atomic_compare_exchange_n(V, O, N, TRUE, S, F)
+	#define _ATOMIC_COMPARE_EXCHANGE_STRONG(V, O, N, S, F) \
+		__atomic_compare_exchange_n(V, O, N, FALSE, S, F)
+	#define _ATOMIC_FETCH_AND __atomic_fetch_and
+	#define _ATOMIC_AND_FETCH __atomic_and_fetch
+	#define _ATOMIC_FETCH_OR  __atomic_fetch_or
+	#define _ATOMIC_OR_FETCH  __atomic_or_fetch
+	#define _ATOMIC_FETCH_ADD __atomic_fetch_add
+	#define _ATOMIC_ADD_FETCH __atomic_add_fetch
+	#define _ATOMIC_FETCH_SUB __atomic_fetch_sub
+	#define _ATOMIC_SUB_FETCH __atomic_sub_fetch
 #endif
 
 #define AtomicCompilerFence(...) \
@@ -170,7 +306,7 @@ typedef enum atomic_fence {
 	)
 
 #if defined(__clang__) || defined(__GNUC__)
-#define IntrinBitScanReverse(Value)                   \
-	(sizeof(Value) == 8 ? 63 - __builtin_clzll(Value) \
-						: 31 - __builtin_clz(Value))
+	#define IntrinBitScanReverse(Value)                   \
+		(sizeof(Value) == 8 ? 63 - __builtin_clzll(Value) \
+							: 31 - __builtin_clz(Value))
 #endif

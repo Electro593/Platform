@@ -50,9 +50,6 @@ AttributeMacros:
   - pragma
   - section
   - used
-  - global
-  - persist
-  - internal
 BinPackArguments: false
 BinPackLongBracedList: true
 BinPackParameters: OnePerLine

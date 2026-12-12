@@ -126,11 +126,6 @@ typedef u32	 c32;
 
 #define SIZE_ALIGN_EXP (_WORD_SIZE == 64 ? 3 : 2)
 
-#define global	 static
-#define persist	 static
-#define internal static
-#define intrin	 static inline
-
 #define RETURNS(...)
 
 #define FORCE_CAST(OldType, Constant, NewType) \
@@ -202,37 +197,6 @@ typedef u32	 c32;
 		Stack_Pop();                                                    \
 	} while (0)
 
-#ifdef _DEBUG
-extern void Platform_Assert(
-	const char *File,
-	u32			Line,
-	const char *Expression,
-	const char *Message
-);
-	#define Assert(Expression, ...)    \
-		(void) ((Expression)           \
-				|| (Platform_Assert(   \
-						__FILE__,      \
-						__LINE__,      \
-						#Expression,   \
-						"" __VA_ARGS__ \
-					),                 \
-					STOP,              \
-					0))
-	#define STOP							  Intrin_DebugBreak()
-	#define NOP								  Intrin_Nop()
-	#define Debug_FillAllocated(Buffer, Size) _Mem_Set(Buffer, 0xDA, Size)
-	#define Debug_FillDeleted(Buffer, Size)	  _Mem_Set(Buffer, 0xDD, Size)
-	#define Debug_FillFreed(Buffer, Size)	  _Mem_Set(Buffer, 0xDF, Size)
-#else
-	#define Assert(...)						  (void) 0
-	#define STOP							  Platform_Exit(-1)
-	#define NOP								  (void) 0
-	#define Debug_FillAllocated(Buffer, Size) (void) 0
-	#define Debug_FillRemoved(Buffer, Size)	  (void) 0
-	#define Debug_FillFreed(Buffer, Size)	  (void) 0
-#endif
-
 #define NULL	((vptr) 0)
 #define FALSE	0
 #define TRUE	1
@@ -282,7 +246,7 @@ typedef struct type {
 } type;
 
 // TODO fix this whole mess up
-inline internal type
+static inline type
 MakeMemberType(type_id TypeID, u32 Offset, u16 Size)
 {
 	return (type) {
@@ -295,6 +259,38 @@ MakeMemberType(type_id TypeID, u32 Offset, u16 Size)
 
 typedef s08 (*cmp_func)(vptr A, vptr B, vptr Param);
 typedef usize (*hash_func)(vptr Data, vptr Param);
+
+#ifdef _DEBUG
+extern void Platform_Assert(
+	const char *File,
+	u32			Line,
+	const char *Expression,
+	const char *Message
+);
+	#define Assert(Expression, ...)    \
+		(void) ((Expression)           \
+				|| (Platform_Assert(   \
+						__FILE__,      \
+						__LINE__,      \
+						#Expression,   \
+						"" __VA_ARGS__ \
+					),                 \
+					STOP,              \
+					0))
+	#define STOP							  __asm__("int3")
+	#define NOP								  __asm__("nop")
+	#define Debug_FillAllocated(Buffer, Size) _Mem_Set(Buffer, 0xDA, Size)
+	#define Debug_FillDeleted(Buffer, Size)	  _Mem_Set(Buffer, 0xDD, Size)
+	#define Debug_FillFreed(Buffer, Size)	  _Mem_Set(Buffer, 0xDF, Size)
+#else
+	#include <platform/platform.h>
+	#define Assert(...)						  (void) 0
+	#define STOP							  Platform_Exit(-1)
+	#define NOP								  (void) 0
+	#define Debug_FillAllocated(Buffer, Size) (void) 0
+	#define Debug_FillRemoved(Buffer, Size)	  (void) 0
+	#define Debug_FillFreed(Buffer, Size)	  (void) 0
+#endif
 
 #ifdef _WIN32
 // Win32 depends on some weird symbols, so we add them here

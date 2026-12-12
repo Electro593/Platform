@@ -24,52 +24,16 @@
 ///  - string: String constructors and operations, including formatting.
 ///  - vector: Multi-dimensional primitive array operations.
 
-#if !defined(INCLUDE_SOURCE) && !defined(INCLUDE_HEADER)
-#include <shared.h>
+#include "bigint.spec.c"
+#include "string.spec.c"
+
 #include <platform/shared.h>
-
-#define INCLUDE_HEADER
-#include "main.c"
-#include <platform/main.c>
-#undef INCLUDE_HEADER
-
-#define INCLUDE_SOURCE
-#include "main.c"
-#undef INCLUDE_SOURCE
-#else
-#ifdef INCLUDE_SOURCE
-global util_state _G;
-global util_funcs _F;
-#endif
-
-#include <util/intrin.c>
-#include <util/scalar.c>
-#include <util/vector.c>
-#include <util/memory.c>
-#include <util/bigint.c>
-#include <util/string.c>
-#include <util/set.c>
-#include <util/msdf.c>
-#include <util/font.c>
-#include <util/file.c>
-#include <util/tls.c>
-
-#ifdef INCLUDE_HEADER
+#include <shared.h>
+#include <util/memory.h>
+#include <util/string.h>
+#include <util/tls.h>
 
 #define UTIL_MODULE_NAME CStringL("util")
-
-#define UTIL_FUNCS \
-    SCALAR_FUNCS   \
-    VECTOR_FUNCS   \
-    MEMORY_FUNCS   \
-    BIGINT_FUNCS   \
-    STRING_FUNCS   \
-    SET_FUNCS      \
-    MSDF_FUNCS     \
-    FONT_FUNCS     \
-    FILE_FUNCS     \
-	TLS_FUNCS      \
-	//
 
 typedef struct util_state {
 	usize StackSize;
@@ -80,61 +44,21 @@ typedef struct util_tls {
 	stack *Stack;
 } util_tls;
 
-typedef struct util_funcs {
-#define EXPORT(R, N, ...) R (*N)(__VA_ARGS__);
-#define X UTIL_FUNCS
-#include <x.h>
+static util_state _G;
 
-	b08 Initialized;
-} util_funcs;
-
-#if defined(_UTIL_MODULE)
-#define DEFAULT(R, N, ...) internal R N(__VA_ARGS__);
-#define X UTIL_FUNCS
-#include <x.h>
-#else
-#define EXPORT(R, N, ...) global R (*N)(__VA_ARGS__);
-#define X UTIL_FUNCS
-#include <x.h>
-#endif
-#endif
-
-#ifdef INCLUDE_SOURCE
-external void
+exported void
 Load(platform_state *Platform, platform_module *Module)
 {
-	if (Platform) {
-		platform_funcs *PlatformFuncs = Platform->Funcs;
-#define EXPORT(R, N, ...) N = PlatformFuncs->N;
-#define X PLATFORM_FUNCS
-#include <x.h>
-	}
-
-	if (!_F.Initialized) {
-		_F = (util_funcs){
-#define EXPORT(R, N, ...) N,
-#define X UTIL_FUNCS
-#include <x.h>
-			.Initialized = TRUE
-		};
-	}
-
-	if (Module) {
-		Module->Data  = &_G;
-		Module->Funcs = &_F;
-	}
+	if (Module) Module->Data = &_G;
 }
 
-#define TEST(FunctionName, TestName, TestCode)         \
-	static void Test_##FunctionName##_##TestName(void) \
-	{                                                  \
-		MAC_ALL TestCode                        \
-	}
+#define TEST(FunctionName, TestName, TestCode)                              \
+	static void Test_##FunctionName##_##TestName(void) { MAC_ALL TestCode }
 BIGINT_TESTS
 STRING_TESTS
 #undef TEST
 
-external void
+exported void
 Init(platform_state *Platform)
 {
 	b08 RunTests = FALSE;
@@ -148,9 +72,11 @@ Init(platform_state *Platform)
 	if (RunTests) {
 		Stack_Push();
 
-#define TEST(FunctionName, TestName, TestCode)                                           \
-		Platform_WriteConsole(CStringL("Testing " #FunctionName ": " #TestName "...\n")); \
-		Test_##FunctionName##_##TestName();
+#define TEST(FunctionName, TestName, TestCode)                    \
+	Platform_WriteConsole(                                        \
+		CStringL("Testing " #FunctionName ": " #TestName "...\n") \
+	);                                                            \
+	Test_##FunctionName##_##TestName();
 
 		Platform_WriteConsole(CStringL("\n===== BigInt Tests ======\n"));
 		BIGINT_TESTS
@@ -164,5 +90,3 @@ Init(platform_state *Platform)
 		Stack_Pop();
 	}
 }
-#endif
-#endif

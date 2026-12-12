@@ -7,50 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
-
-#define MSDF_PIXEL_HAS_ERROR 1
-
-typedef struct msdf_dist {
-	r32 Distance;
-	r32 Orthogonality;
-} msdf_dist;
-
-typedef struct msdf_segment {
-	v2r32 P1;
-	v2r32 P2;
-	v2r32 C1;
-	u08	  CPCount;
-} msdf_segment;
-
-typedef struct msdf_edge {
-	msdf_segment *Segments;
-	u32			  SegmentCount;
-	u08			  Color;
-} msdf_edge;
-
-typedef struct msdf_contour {
-	msdf_edge *Edges;
-	u32		   EdgeCount;
-} msdf_contour;
-
-typedef struct msdf_shape {
-	msdf_contour *Contours;
-	msdf_edge	 *Edges;
-	msdf_segment *Segments;
-	u32			  ContourCount;
-	u32			  EdgeCount;
-	u32			  SegmentCount;
-
-	v4s16 Bounds;
-} msdf_shape;
-
-#define MSDF_FUNCS \
-    EXPORT(void, MSDF_DrawShape, msdf_shape Shape, v2u32 *_SlotPos, v2u32 *_SlotSize, v4u08 *Bitmap, v2u32 BitmapOffset, u32 BitmapIndex, v2u32 BitmapSize)
-
-#endif
-
-#ifdef INCLUDE_SOURCE
+#include <util/msdf.h>
 
 internal v2r32
 MSDF_SegmentDir(msdf_segment Segment, r32 t)
@@ -68,7 +25,7 @@ MSDF_SegmentDir(msdf_segment Segment, r32 t)
 			return V2r32_Norm(V2r32_Add(V2r32_MulS(P2m2C1pP1, 2 * t), C1mP1t2));
 		}
 	}
-	return (v2r32){ 0 };
+	return (v2r32){0};
 }
 
 internal v2r32
@@ -91,7 +48,7 @@ MSDF_SegmentPoint(msdf_segment Segment, r32 t)
 			return V2r32_Add(V2r32_Add(Part1, Part2), Part3);
 		}
 	}
-	return (v2r32){ 0 };
+	return (v2r32){0};
 }
 
 internal s08
@@ -146,10 +103,10 @@ MSDF_SegmentDistances(v2r32 P, msdf_segment Segment, r32 *ts)
 internal msdf_dist
 MSDF_EdgeSignedDistance(v2r32 P, msdf_edge Edge, msdf_segment *SegmentOut)
 {
-	msdf_dist MinDist = { R32_MAX, 0 };
+	msdf_dist MinDist = {R32_MAX, 0};
 	for (u32 S = 0; S < Edge.SegmentCount; S++) {
 		msdf_segment Segment = Edge.Segments[S];
-		r32			 ts[5]	 = { 0, 1 };
+		r32			 ts[5]	 = {0, 1};
 		u32			 Count	 = MSDF_SegmentDistances(P, Segment, ts + 2);
 		for (u32 D = 0; D < Count + 2; D++) {
 			r32 t = ts[D];
@@ -161,7 +118,7 @@ MSDF_EdgeSignedDistance(v2r32 P, msdf_edge Edge, msdf_segment *SegmentOut)
 			r32	  Ortho	 = R32_Abs(V2r32_Cross(Dir, V2r32_DivS(DistVec, Dist)));
 			r32	  Sign	 = V2r32_Cross(Dir, V2r32_Sub(Point, P));
 			Dist		*= R32_Sign(Sign);
-			msdf_dist NewDist = { Dist, Ortho };
+			msdf_dist NewDist = {Dist, Ortho};
 			if (MSDF_Cmp(NewDist, MinDist) == LESS) {
 				MinDist		= NewDist;
 				*SegmentOut = Segment;
@@ -195,7 +152,7 @@ MSDF_SignedPseudoCubicDistances(v2r32 P, msdf_segment Segment, r32 *Dists)
 		if (LowEpsilon <= Roots[R] && Roots[R] <= HighEpsilon)
 			Dists[Count++] = _MSDF_SignedPseudoDistance(P, Segment, Roots[R]);
 
-	msdf_segment LinearSegment = { 0 };
+	msdf_segment LinearSegment = {0};
 	LinearSegment.P1		   = Segment.P1;
 	LinearSegment.P2		   = Segment.C1;
 	MSDF_LinearSegmentDistance(P, LinearSegment, Roots);
@@ -286,18 +243,14 @@ MSDF_FindErrors(u08 *ErrorMap, v4r32 *FloatMap, v2u32 Size, r32 Threshold)
 
 			P = FloatMap[INDEX_2D(X, Y, Size.X)];
 
-			L = HasL ? FloatMap[INDEX_2D(X - 1, Y, Size.X)] : (v4r32){ 0 };
-			B = HasB ? FloatMap[INDEX_2D(X, Y - 1, Size.X)] : (v4r32){ 0 };
-			R = HasR ? FloatMap[INDEX_2D(X + 1, Y, Size.X)] : (v4r32){ 0 };
-			T = HasT ? FloatMap[INDEX_2D(X, Y + 1, Size.X)] : (v4r32){ 0 };
-			LB =
-				HasLB ? FloatMap[INDEX_2D(X - 1, Y - 1, Size.X)] : (v4r32){ 0 };
-			LT =
-				HasLT ? FloatMap[INDEX_2D(X - 1, Y + 1, Size.X)] : (v4r32){ 0 };
-			RB =
-				HasRB ? FloatMap[INDEX_2D(X + 1, Y - 1, Size.X)] : (v4r32){ 0 };
-			RT =
-				HasRT ? FloatMap[INDEX_2D(X + 1, Y + 1, Size.X)] : (v4r32){ 0 };
+			L  = HasL ? FloatMap[INDEX_2D(X - 1, Y, Size.X)] : (v4r32){0};
+			B  = HasB ? FloatMap[INDEX_2D(X, Y - 1, Size.X)] : (v4r32){0};
+			R  = HasR ? FloatMap[INDEX_2D(X + 1, Y, Size.X)] : (v4r32){0};
+			T  = HasT ? FloatMap[INDEX_2D(X, Y + 1, Size.X)] : (v4r32){0};
+			LB = HasLB ? FloatMap[INDEX_2D(X - 1, Y - 1, Size.X)] : (v4r32){0};
+			LT = HasLT ? FloatMap[INDEX_2D(X - 1, Y + 1, Size.X)] : (v4r32){0};
+			RB = HasRB ? FloatMap[INDEX_2D(X + 1, Y - 1, Size.X)] : (v4r32){0};
+			RT = HasRT ? FloatMap[INDEX_2D(X + 1, Y + 1, Size.X)] : (v4r32){0};
 
 			LE = HasL && MSDF_HasSideError(P, L, Threshold);
 			BE = HasB && MSDF_HasSideError(P, B, Threshold);
@@ -324,7 +277,7 @@ MSDF_FixErrors(u08 *ErrorMap, v4r32 *FloatMap, v2u32 Size)
 			v4r32 F = FloatMap[I];
 			if (ErrorMap[I] & MSDF_PIXEL_HAS_ERROR) {
 				r32 M		= R32_Median(F.X, F.Y, F.Z);
-				FloatMap[I] = (v4r32){ M, M, M, F.W };
+				FloatMap[I] = (v4r32){M, M, M, F.W};
 			}
 		}
 	}
@@ -347,12 +300,12 @@ MSDF_DrawShape(
 
 	v2u32 SlotSize	= *_SlotSize;
 	v4s16 Bounds	= Shape.Bounds;
-	v2r32 Offset	= { 1, 1 };
-	*_SlotPos		= V2u32_Add(*_SlotPos, (v2u32){ 1, 1 });
-	*_SlotSize		= V2u32_Sub(*_SlotSize, (v2u32){ 2, 2 });
-	v2r32 SlotSizeR = { SlotSize.X, SlotSize.Y };
+	v2r32 Offset	= {1, 1};
+	*_SlotPos		= V2u32_Add(*_SlotPos, (v2u32){1, 1});
+	*_SlotSize		= V2u32_Sub(*_SlotSize, (v2u32){2, 2});
+	v2r32 SlotSizeR = {SlotSize.X, SlotSize.Y};
 	v2r32 Size		= V2r32_Sub(SlotSizeR, V2r32_MulS(Offset, 2));
-	v2r32 MaxBounds = { Bounds.Z - Bounds.X, Bounds.W - Bounds.Y };
+	v2r32 MaxBounds = {Bounds.Z - Bounds.X, Bounds.W - Bounds.Y};
 	v2r32 Scale		= V2r32_Div(Size, MaxBounds);
 	r32	  Range		= 4 / (Scale.X + Scale.Y);
 
@@ -360,14 +313,12 @@ MSDF_DrawShape(
 
 	for (u32 Y = 0; Y < SlotSize.Y; Y++) {
 		for (u32 X = 0; X < SlotSize.X; X++) {
-			v2r32 P = { (X - Offset.X + 0.5) / Scale.X + Bounds.X,
-				(Y - Offset.Y + 0.5) / Scale.Y + Bounds.Y };
-
-			msdf_dist Dists[3] = {
-				{ R32_MAX, 1 },
-				{ R32_MAX, 1 },
-				{ R32_MAX, 1 }
+			v2r32 P = {
+				(X - Offset.X + 0.5) / Scale.X + Bounds.X,
+				(Y - Offset.Y + 0.5) / Scale.Y + Bounds.Y
 			};
+
+			msdf_dist Dists[3] = {{R32_MAX, 1}, {R32_MAX, 1}, {R32_MAX, 1}};
 			msdf_edge Edges[3] = {
 				Shape.Contours[0].Edges[0],
 				Shape.Contours[0].Edges[0],
@@ -439,5 +390,3 @@ MSDF_DrawShape(
 		}
 	}
 }
-
-#endif

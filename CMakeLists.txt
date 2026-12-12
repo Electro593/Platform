@@ -39,6 +39,7 @@ target_compile_options(module INTERFACE
 	-Wno-error=unused-parameter
 	-Wno-error=unused-but-set-parameter
 	-Wno-error=unused-but-set-variable
+	-include${CMAKE_SOURCE_DIR}/Platform/src/shared.h
 	$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>
 	$<$<AND:$<C_COMPILER_ID:Clang>,$<BOOL:${SAVE_TEMPS}>,$<CONFIG:Debug>>:-Xclang -gsrc-hash=none>
 	$<$<CONFIG:Release>:-flto>
@@ -51,7 +52,8 @@ target_link_options(module INTERFACE
 )
 
 set(SOURCE_ROOTS)
-foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src" "${CMAKE_SOURCE_DIR}/src")
+# foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src" "${CMAKE_SOURCE_DIR}/src")
+foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src")
 	if(IS_DIRECTORY "${DIR}")
 		list(APPEND SOURCE_ROOTS "${DIR}")
 	endif()

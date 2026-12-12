@@ -7,125 +7,12 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
+#include <shared.h>
+#include <util/set.h>
+#include <util/intrin.h>
+#include <util/memory.h>
 
-typedef struct array_list {
-	vptr Data;
-	u32	 ValueSize;
-	u32	 Capacity;
-	u32	 Count;
-} array_list;
-
-#define ARRAY_LIST(Type) array_list
-
-#define ARRAY_LIST_FOREACH(...) _FOREACH(_ARRAY_LIST_FOREACH, 4, __VA_ARGS__)
-#define _ARRAY_LIST_FOREACH(List, value, Value, I)                            \
-	for (u32 I = 0; I < (List)->Count; I = (List)->Count)                     \
-		for (                                                                 \
-			value Value; I < (List)->Count                                    \
-						 && (Value = *(value *) ArrayList_At(List, I), TRUE); \
-			I++                                                               \
-		)
-
-typedef struct array_deque {
-	vptr Data;
-	u32	 ValueSize;
-	u32	 Capacity;
-	u32	 Count;
-	u32	 Front;
-} array_deque;
-
-#define ARRAY_DEQUE_FOREACH(...) _FOREACH(_ARRAY_DEQUE_FOREACH, 4, __VA_ARGS__)
-#define _ARRAY_DEQUE_FOREACH(I, value, Value, Deque)               \
-	for (u32 I = 0; I < (Deque)->Count; I = (Deque)->Count)        \
-		for (                                                      \
-			value Value;                                           \
-			I < (Deque)->Count                                     \
-			&& (Value = *(value *) ArrayDeque_At(Deque, I), TRUE); \
-			I++                                                    \
-		)
-
-typedef struct hashmap {
-	heap_handle *Data;
-	u32			 Capacity;
-	u32			 EntryCount;
-	u32			 EntrySize;
-	u32			 KeySize;
-	u32			 ValueSize;
-	r32			 ResizeRate;
-	r32			 ResizeThresh;
-
-	vptr	 CmpParam;
-	cmp_func Cmp;
-
-	vptr	  HashParam;
-	hash_func Hash;
-} hashmap;
-
-#define HASH_VACANT	 0
-#define HASH_DELETED 1
-
-#define HASHMAP_FOREACH(I, Hash, key, Key, value, Value, Map)          \
-	for (usize I = 0; I < (Map)->Capacity; I++)                        \
-		for (                                                          \
-			usize Hash =                                               \
-				*(usize *) ((Map)->Data->Data + (Map)->EntrySize * I); \
-			Hash >= 2;                                                 \
-		)                                                              \
-			for (                                                      \
-				key Key = *(key *) ((Map)->Data->Data                  \
-									+ (Map)->EntrySize * I             \
-									+ sizeof(usize));                  \
-				Hash;                                                  \
-			)                                                          \
-				for (                                                  \
-					value Value = *(value *) ((Map)->Data->Data        \
-											  + (Map)->EntrySize * I   \
-											  + sizeof(usize)          \
-											  + (Map)->KeySize);       \
-					Hash;                                              \
-					Hash = 0                                           \
-				)
-
-// clang-format off
-#define SET_FUNCS \
-	EXPORT(vptr,        BinarySearchArray,     vptr *Array, u32 Start, u32 End, vptr Target, type Type, cmp_func Func, vptr Param, u32 *IndexOut) \
-	EXPORT(void,        QuickSort,             vptr Data, usize ElementSize, usize ElementCount, s08 (*Cmp)(vptr A, vptr B)) \
-	INTERN(usize,       AlignReservedSize,     u32 ValueSize, u32 Capacity) \
-	EXPORT(array_list,  ArrayList_Init,        heap *Heap, u32 ValueSize, u32 InitialCapacity) \
-	INTERN(b08,         ArrayList_Validate,    array_list *List) \
-	EXPORT(void,        ArrayList_Reserve,     array_list *List, u32 MinCapacity) \
-	EXPORT(vptr,        ArrayList_At,          array_list *List, u32 Index) \
-	EXPORT(vptr,        ArrayList_Push,        array_list *List) \
-	EXPORT(void,        ArrayList_Pop,         array_list *List, vptr ValueOut) \
-	EXPORT(void,        ArrayList_Free,        array_list *List) \
-	INTERN(b08,         ArrayDeque_Validate,   array_deque *Deque) \
-	EXPORT(array_deque, ArrayDeque_Init,       heap *Heap, u32 ValueSize, u32 InitialCapacity) \
-	EXPORT(void,        ArrayDeque_Reserve,    array_deque *Deque, u32 MinCapacity) \
-	EXPORT(vptr,        ArrayDeque_At,         array_deque *Deque, u32 Index) \
-	EXPORT(vptr,        ArrayDeque_PeekFront,  array_deque *Deque) \
-	EXPORT(vptr,        ArrayDeque_PeekBack,   array_deque *Deque) \
-	EXPORT(vptr,        ArrayDeque_PushFront,  array_deque *Deque, vptr Value) \
-	EXPORT(vptr,        ArrayDeque_PushBack,   array_deque *Deque, vptr Value) \
-	EXPORT(void,        ArrayDeque_PopFront,   array_deque *Deque, vptr ValueOut) \
-	EXPORT(void,        ArrayDeque_PopBack,    array_deque *Deque, vptr ValueOut) \
-	EXPORT(void,        ArrayDeque_Free,       array_deque *Deque) \
-	EXPORT(hashmap,     HashMap_InitCustom,    heap *Heap, u32 KeySize, u32 ValueSize, u32 InitialCapacity, r32 ResizeThresh, r32 ResizeRate, hash_func HashFunc, vptr HashParam, cmp_func CmpFunc, vptr CmpParam) \
-	EXPORT(hashmap,     HashMap_InitStr,       heap *Heap, u32 ValueSize, u32 InitialCapacity) \
-	EXPORT(hashmap,     HashMap_Init,          heap *Heap, u32 KeySize, u32 ValueSize) \
-	EXPORT(vptr,        HashMap_GetRef,        hashmap *Map, vptr Key) \
-	EXPORT(b08,         HashMap_Get,           hashmap *Map, vptr Key, vptr ValueOut) \
-	EXPORT(bool,        HashMap_Set,           hashmap *Map, void *Key, void *Value, void *StoredKeyOut, void *PrevValueOut) \
-	EXPORT(b08,         HashMap_Remove,        hashmap *Map, vptr Key, vptr KeyOut, vptr ValueOut) \
-	EXPORT(vptr,        HashMap_Add,           hashmap *Map, vptr Key, vptr Value) \
-	EXPORT(void,        HashMap_Free,          hashmap *Map)
-// clang-format on
-
-#endif
-
-#ifdef INCLUDE_SOURCE
-
-internal vptr
+vptr
 BinarySearchArray(
 	vptr	*Array,
 	u32		 Start,
@@ -192,7 +79,7 @@ BinarySearchArray(
 	return Curr;
 }
 
-internal void
+void
 QuickSort(
 	vptr  Data,
 	usize ElementSize,
@@ -262,7 +149,7 @@ QuickSort(
 #undef QSORT_SWAP
 }
 
-internal usize
+static usize
 AlignReservedSize(u32 ValueSize, u32 Capacity)
 {
 	usize MinSize = (usize) Capacity * ValueSize;
@@ -278,7 +165,7 @@ AlignReservedSize(u32 ValueSize, u32 Capacity)
 	return AlignedSize;
 }
 
-internal array_list
+array_list
 ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 {
 	array_list List = {
@@ -291,7 +178,7 @@ ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 	return List;
 }
 
-internal b08
+static b08
 ArrayList_Validate(array_list *List)
 {
 	return List
@@ -303,7 +190,7 @@ ArrayList_Validate(array_list *List)
 			   == List->Capacity;
 }
 
-internal void
+void
 ArrayList_Reserve(array_list *List, u32 MinCapacity)
 {
 	Assert(ArrayList_Validate(List));
@@ -323,7 +210,7 @@ ArrayList_Reserve(array_list *List, u32 MinCapacity)
 	List->Capacity = NewCapacity;
 }
 
-internal vptr
+vptr
 ArrayList_At(array_list *List, u32 Index)
 {
 	Assert(ArrayList_Validate(List));
@@ -331,7 +218,7 @@ ArrayList_At(array_list *List, u32 Index)
 	return List->Data + Index * List->ValueSize;
 }
 
-internal vptr
+vptr
 ArrayList_Push(array_list *List)
 {
 	Assert(ArrayList_Validate(List));
@@ -343,7 +230,7 @@ ArrayList_Push(array_list *List)
 	return ArrayList_At(List, List->Count - 1);
 }
 
-internal void
+void
 ArrayList_Pop(array_list *List, vptr ValueOut)
 {
 	Assert(ArrayList_Validate(List));
@@ -355,7 +242,7 @@ ArrayList_Pop(array_list *List, vptr ValueOut)
 	List->Count--;
 }
 
-internal void
+void
 ArrayList_Free(array_list *List)
 {
 	if (!List || !List->Data) return;
@@ -363,7 +250,7 @@ ArrayList_Free(array_list *List)
 	Mem_Set(List, 0, sizeof(array_list));
 }
 
-internal array_deque
+array_deque
 ArrayDeque_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 {
 	array_deque Deque = {
@@ -377,7 +264,7 @@ ArrayDeque_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 	return Deque;
 }
 
-internal b08
+static b08
 ArrayDeque_Validate(array_deque *Deque)
 {
 	return Deque
@@ -393,7 +280,7 @@ ArrayDeque_Validate(array_deque *Deque)
 			   == Deque->Capacity;
 }
 
-internal void
+void
 ArrayDeque_Reserve(array_deque *Deque, u32 MinCapacity)
 {
 	Assert(ArrayDeque_Validate(Deque));
@@ -430,7 +317,7 @@ ArrayDeque_Reserve(array_deque *Deque, u32 MinCapacity)
 	Deque->Front	= 0;
 }
 
-internal vptr
+vptr
 ArrayDeque_At(array_deque *Deque, u32 Index)
 {
 	Assert(ArrayDeque_Validate(Deque));
@@ -439,15 +326,15 @@ ArrayDeque_At(array_deque *Deque, u32 Index)
 	return Deque->Data + Slot * Deque->ValueSize;
 }
 
-internal vptr
+vptr
 ArrayDeque_PeekFront(array_deque *Deque)
 { return ArrayDeque_At(Deque, 0); }
 
-internal vptr
+vptr
 ArrayDeque_PeekBack(array_deque *Deque)
 { return Assert(Deque), ArrayDeque_At(Deque, Deque->Count - 1); }
 
-internal vptr
+vptr
 ArrayDeque_PushFront(array_deque *Deque, vptr Value)
 {
 	Assert(ArrayDeque_Validate(Deque));
@@ -463,7 +350,7 @@ ArrayDeque_PushFront(array_deque *Deque, vptr Value)
 	return EntryRef;
 }
 
-internal vptr
+vptr
 ArrayDeque_PushBack(array_deque *Deque, vptr Value)
 {
 	Assert(ArrayDeque_Validate(Deque));
@@ -477,7 +364,7 @@ ArrayDeque_PushBack(array_deque *Deque, vptr Value)
 	return EntryRef;
 }
 
-internal void
+void
 ArrayDeque_PopFront(array_deque *Deque, vptr ValueOut)
 {
 	Assert(ArrayDeque_Validate(Deque));
@@ -491,7 +378,7 @@ ArrayDeque_PopFront(array_deque *Deque, vptr ValueOut)
 	if (Deque->Front == Deque->Capacity) Deque->Front = 0;
 }
 
-internal void
+void
 ArrayDeque_PopBack(array_deque *Deque, vptr ValueOut)
 {
 	Assert(ArrayDeque_Validate(Deque));
@@ -503,7 +390,7 @@ ArrayDeque_PopBack(array_deque *Deque, vptr ValueOut)
 	Deque->Count--;
 }
 
-internal void
+void
 ArrayDeque_Free(array_deque *Deque)
 {
 	if (!Deque || !Deque->Data) return;
@@ -511,7 +398,7 @@ ArrayDeque_Free(array_deque *Deque)
 	Mem_Set(Deque, 0, sizeof(array_deque));
 }
 
-internal usize
+usize
 HashMap_MemHash(vptr Data, vptr Param)
 {
 	u32 Hash = 5381;
@@ -520,7 +407,7 @@ HashMap_MemHash(vptr Data, vptr Param)
 	return Hash;
 }
 
-internal hashmap
+hashmap
 HashMap_InitCustom(
 	heap	 *Heap,
 	u32		  KeySize,
@@ -556,7 +443,7 @@ HashMap_InitCustom(
 	return Map;
 }
 
-internal hashmap
+hashmap
 HashMap_InitStr(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 {
 	return HashMap_InitCustom(
@@ -573,7 +460,7 @@ HashMap_InitStr(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 	);
 }
 
-internal hashmap
+hashmap
 HashMap_Init(heap *Heap, u32 KeySize, u32 ValueSize)
 {
 	return HashMap_InitCustom(
@@ -590,7 +477,7 @@ HashMap_Init(heap *Heap, u32 KeySize, u32 ValueSize)
 	);
 }
 
-internal vptr
+vptr
 HashMap_GetRef(hashmap *Map, vptr Key)
 {
 	if (Map->EntryCount == 0) return NULL;
@@ -618,7 +505,7 @@ HashMap_GetRef(hashmap *Map, vptr Key)
 	return NULL;
 }
 
-internal b08
+b08
 HashMap_Get(hashmap *Map, vptr Key, vptr ValueOut)
 {
 	vptr Value = HashMap_GetRef(Map, Key);
@@ -626,7 +513,7 @@ HashMap_Get(hashmap *Map, vptr Key, vptr ValueOut)
 	return !!Value;
 }
 
-internal bool
+bool
 HashMap_Set(
 	hashmap *Map,
 	void	*Key,
@@ -651,7 +538,7 @@ HashMap_Set(
 	return false;
 }
 
-internal b08
+b08
 HashMap_Remove(hashmap *Map, vptr Key, vptr KeyOut, vptr ValueOut)
 {
 	vptr Value = HashMap_GetRef(Map, Key);
@@ -668,7 +555,7 @@ HashMap_Remove(hashmap *Map, vptr Key, vptr KeyOut, vptr ValueOut)
 	return TRUE;
 }
 
-internal vptr
+vptr
 HashMap_AddWithHash(hashmap *Map, usize Hash, vptr Key, vptr Value)
 {
 	if (Hash < 2) Hash = 2;
@@ -698,7 +585,7 @@ HashMap_AddWithHash(hashmap *Map, usize Hash, vptr Key, vptr Value)
 	return NULL;
 }
 
-internal void
+void
 HashMap_Grow(hashmap *Map)
 {
 	u32 OldCapacity		 = Map->Capacity;
@@ -720,7 +607,7 @@ HashMap_Grow(hashmap *Map)
 	Heap_Free(OldData);
 }
 
-internal vptr
+vptr
 HashMap_Add(hashmap *Map, vptr Key, vptr Value)
 {
 	Map->EntryCount++;
@@ -731,11 +618,9 @@ HashMap_Add(hashmap *Map, vptr Key, vptr Value)
 	return HashMap_AddWithHash(Map, Hash, Key, Value);
 }
 
-internal void
+void
 HashMap_Free(hashmap *Map)
 {
 	Heap_Free(Map->Data);
 	Mem_Set(Map, 0, sizeof(hashmap));
 }
-
-#endif

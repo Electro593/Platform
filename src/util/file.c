@@ -7,16 +7,12 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
+#include <platform/platform.h>
+#include <shared.h>
+#include <util/file.h>
+#include <util/string.h>
 
-#define FILE_FUNCS \
-   EXPORT(string, File_Read, c08 *FileName, u64 Length, u64 Offset)
-
-#endif
-
-#ifdef INCLUDE_SOURCE
-
-internal string
+string
 File_Read(c08 *FileName, u64 Length, u64 Offset)
 {
 	file_handle FileHandle;
@@ -39,5 +35,3 @@ File_Read(c08 *FileName, u64 Length, u64 Offset)
 
 	return String;
 }
-
-#endif

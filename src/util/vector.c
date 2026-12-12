@@ -7,148 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifdef INCLUDE_HEADER
-
-#define MAC_FOR_ARGS_VEC X, Y, Z, W
-#define MAC_FOR_ARGS_MAT X, Y, Z, W
-
-#define DECLARE_VECTOR_TYPE(Count, Type) \
-   typedef union v##Count##Type {        \
-      struct {                           \
-         MAC_FOR(Type, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_DECLVAR, MAC_FOR_ARGS_VEC); \
-      };                                 \
-      Type E[Count];                     \
-   } v##Count##Type;
-
-#define DECLARE_MATRIX_TYPE(Rows, Cols, Type) \
-   typedef union m##Rows##x##Cols##Type {     \
-      v##Cols##Type V[Rows];                  \
-      Type E[Rows*Cols];                      \
-   } m##Rows##x##Cols##Type;
-
-DECLARE_VECTOR_TYPE(2, r32)
-DECLARE_VECTOR_TYPE(2, r64)
-DECLARE_VECTOR_TYPE(2, s16)
-DECLARE_VECTOR_TYPE(2, s32)
-DECLARE_VECTOR_TYPE(2, u16)
-DECLARE_VECTOR_TYPE(2, u32)
-
-DECLARE_VECTOR_TYPE(3, r32)
-DECLARE_VECTOR_TYPE(3, s32)
-DECLARE_VECTOR_TYPE(3, u08)
-DECLARE_VECTOR_TYPE(3, u32)
-
-DECLARE_VECTOR_TYPE(4, r32)
-DECLARE_VECTOR_TYPE(4, s16)
-DECLARE_VECTOR_TYPE(4, u08)
-DECLARE_VECTOR_TYPE(4, u32)
-
-DECLARE_MATRIX_TYPE(4, 4, r32);
-
-#undef DECLARE_MATRIX_TYPE
-#undef DECLARE_VECTOR_TYPE
-
-#define M4x4r32_I (m4x4r32){1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}
-
-#define DEFINE_VECTOR_CROSS(N, T)     DEFINE_VECTOR_CROSS_##N(T)
-
-#define VECTOR_FUNCS \
-   DEFINE_VECTOR_INIT(2, s32) \
-   DEFINE_VECTOR_ADD(2, s32) \
-   DEFINE_VECTOR_SUB(2, s32) \
-   \
-   DEFINE_VECTOR_ADD(2, r32) \
-   DEFINE_VECTOR_ADD(2, u32) \
-   DEFINE_VECTOR_ADD(2, s16) \
-   DEFINE_VECTOR_ADD(3, r32) \
-   DEFINE_VECTOR_ADD(3, s32) \
-   \
-   DEFINE_VECTOR_ADDS(3, r32) \
-   DEFINE_VECTOR_ADDS(4, r32) \
-   \
-   DEFINE_VECTOR_SUB(2, r32) \
-   DEFINE_VECTOR_SUB(3, r32) \
-   DEFINE_VECTOR_SUB(2, s16) \
-   DEFINE_VECTOR_SUB(2, u32) \
-   \
-   DEFINE_VECTOR_SUBS(3, r32) \
-   DEFINE_VECTOR_SUBS(3, s32) \
-   \
-   DEFINE_VECTOR_MUL(2, r32) \
-   DEFINE_VECTOR_MUL(3, r32) \
-   DEFINE_VECTOR_MUL(3, s32) \
-   \
-   DEFINE_VECTOR_MULS(2, r32) \
-   DEFINE_VECTOR_MULS(3, r32) \
-   DEFINE_VECTOR_MULS(4, r32) \
-   DEFINE_VECTOR_MULS(2, s16) \
-   \
-   DEFINE_VECTOR_DIV(2, r32) \
-   DEFINE_VECTOR_DIV(3, r32) \
-   DEFINE_VECTOR_DIV(3, s32) \
-   \
-   DEFINE_VECTOR_DIVS(2, r32) \
-   DEFINE_VECTOR_DIVS(3, r32) \
-   DEFINE_VECTOR_DIVS(4, r32) \
-   DEFINE_VECTOR_DIVS(3, u32) \
-   \
-   DEFINE_VECTOR_DOT(2, r32) \
-   DEFINE_VECTOR_DOT(2, s16) \
-   DEFINE_VECTOR_DOT(3, r32) \
-   DEFINE_VECTOR_DOT(4, r32) \
-   \
-   DEFINE_VECTOR_VOLUME(s32, S32) \
-   DEFINE_VECTOR_VOLUME(u32, U32) \
-   \
-   DEFINE_VECTOR_CROSS(2, r32) \
-   DEFINE_VECTOR_CROSS(3, r32) \
-   DEFINE_VECTOR_CROSS(2, s16) \
-   \
-   DEFINE_VECTOR_CAST(2, r32, r32) \
-   DEFINE_VECTOR_CAST(2, s16, r32) \
-   DEFINE_VECTOR_CAST(3, r32, r32) \
-   DEFINE_VECTOR_CAST(3, r32, s32) \
-   DEFINE_VECTOR_CAST(3, r32, u32) \
-   DEFINE_VECTOR_CAST(3, s32, r32) \
-   DEFINE_VECTOR_CAST(3, u32, r32) \
-   DEFINE_VECTOR_CAST(3, u32, s32) \
-   \
-   DEFINE_VECTOR_CLAMP(3, r32, R32) \
-   DEFINE_VECTOR_CLAMP(4, r32, R32) \
-   DEFINE_VECTOR_CLAMP(3, s32, S32) \
-   \
-   DEFINE_VECTOR_LERP(4, u08, U08) \
-   \
-   DEFINE_VECTOR_EQUAL(2, u32) \
-   DEFINE_VECTOR_EQUAL(3, r32) \
-   DEFINE_VECTOR_EQUAL(3, s32) \
-   DEFINE_VECTOR_EQUAL(4, u08) \
-   DEFINE_VECTOR_EQUAL(4, u32) \
-   \
-   DEFINE_VECTOR_ISZERO(2, u32) \
-   DEFINE_VECTOR_ISZERO(4, u08) \
-   DEFINE_VECTOR_ISZERO(4, u32) \
-   \
-   DEFINE_VECTOR_LEN(2, r32) \
-   DEFINE_VECTOR_LEN(2, s16) \
-   DEFINE_VECTOR_LEN(3, r32) \
-   \
-   DEFINE_VECTOR_NORM(2, r32) \
-   DEFINE_VECTOR_NORM(2, s16) \
-   DEFINE_VECTOR_NORM(3, r32) \
-   \
-   EXPORT(m4x4r32, M4x4r32_Translation,  r32 X, r32 Y, r32 Z) \
-   EXPORT(m4x4r32, M4x4r32_Scaling,      r32 X, r32 Y, r32 Z) \
-   EXPORT(m4x4r32, M4x4r32_Rotation,     r32 Theta, v3r32 Axis) \
-   EXPORT(m4x4r32, M4x4r32_Transpose,    m4x4r32 M) \
-   EXPORT(v4r32,   M4x4r32_MulMV,        m4x4r32 M, v4r32 V) \
-   EXPORT(m4x4r32, M4x4r32_Mul,          m4x4r32 A, m4x4r32 B) \
-   EXPORT(b08,     RayPlaneIntersection, v3r32 PlanePoint, v3r32 PlaneNormal, v3r32 RayPoint, v3r32 RayDir, r32 *T) \
-   EXPORT(b08,     RayRectIntersectionA, v3r32 RectStart, v3r32 RectEnd, v3r32 RectNormal, v3r32 RayPoint, v3r32 RayDir, r32 *T, v3r32 *Intersection)
-
-#endif
-
-#ifdef INCLUDE_SOURCE
+#include <util/vector.h>
 
 #undef DEFINE_VECTOR_INIT
 #undef DEFINE_VECTOR_ADD
@@ -171,195 +30,246 @@ DECLARE_MATRIX_TYPE(4, 4, r32);
 #undef DEFINE_VECTOR_LEN
 #undef DEFINE_VECTOR_NORM
 
-#define DEFINE_VECTOR_INIT(Count, Type) \
-   internal v##Count##Type \
-   V##Count##Type( \
-      MAC_FOR(Type, Count, MAC_FOR_OP_SEQ, MAC_FOR_FUNC_DECLVAR, MAC_FOR_ARGS_VEC)) \
-   { \
-      v##Count##Type Result; \
-      MAC_FOR(, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_V_ASSIGN, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_INIT(Count, Type)    \
+	v##Count##Type V##Count##Type(MAC_FOR( \
+		Type,                              \
+		Count,                             \
+		MAC_FOR_OP_SEQ,                    \
+		MAC_FOR_FUNC_DECLVAR,              \
+		MAC_FOR_ARGS_VEC                   \
+	))                                     \
+	{                                      \
+		v##Count##Type Result;             \
+		MAC_FOR(                           \
+			,                              \
+			Count,                         \
+			MAC_FOR_OP_SEP,                \
+			MAC_FOR_FUNC_V_ASSIGN,         \
+			MAC_FOR_ARGS_VEC               \
+		);                                 \
+		return Result;                     \
+	}
 
-#define DEFINE_VECTOR_ADD(Count, Type) \
-   internal v##Count##Type \
-   V##Count##Type##_Add(v##Count##Type A, \
-                        v##Count##Type B) \
-   { \
-      v##Count##Type Result; \
-      MAC_FOR(+, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_VV_OP, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_ADD(Count, Type)                                      \
+	v##Count##Type V##Count##Type##_Add(v##Count##Type A, v##Count##Type B) \
+	{                                                                       \
+		v##Count##Type Result;                                              \
+		MAC_FOR(                                                            \
+			+,                                                              \
+			Count,                                                          \
+			MAC_FOR_OP_SEP,                                                 \
+			MAC_FOR_FUNC_VV_OP,                                             \
+			MAC_FOR_ARGS_VEC                                                \
+		);                                                                  \
+		return Result;                                                      \
+	}
 
-#define DEFINE_VECTOR_ADDS(Count, Type) \
-   internal v##Count##Type \
-   V##Count##Type##_AddS(v##Count##Type V, \
-                         Type S) \
-   { \
-      v##Count##Type Result; \
-      MAC_FOR(+, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_VS_OP, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_ADDS(Count, Type)                            \
+	v##Count##Type V##Count##Type##_AddS(v##Count##Type V, Type S) \
+	{                                                              \
+		v##Count##Type Result;                                     \
+		MAC_FOR(                                                   \
+			+,                                                     \
+			Count,                                                 \
+			MAC_FOR_OP_SEP,                                        \
+			MAC_FOR_FUNC_VS_OP,                                    \
+			MAC_FOR_ARGS_VEC                                       \
+		);                                                         \
+		return Result;                                             \
+	}
 
-#define DEFINE_VECTOR_SUB(Count, Type) \
-   internal v##Count##Type \
-   V##Count##Type##_Sub(v##Count##Type A, \
-                        v##Count##Type B) \
-   { \
-      v##Count##Type Result; \
-      MAC_FOR(-, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_VV_OP, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_SUB(Count, Type)                                      \
+	v##Count##Type V##Count##Type##_Sub(v##Count##Type A, v##Count##Type B) \
+	{                                                                       \
+		v##Count##Type Result;                                              \
+		MAC_FOR(                                                            \
+			-,                                                              \
+			Count,                                                          \
+			MAC_FOR_OP_SEP,                                                 \
+			MAC_FOR_FUNC_VV_OP,                                             \
+			MAC_FOR_ARGS_VEC                                                \
+		);                                                                  \
+		return Result;                                                      \
+	}
 
-#define DEFINE_VECTOR_SUBS(Count, Type)                                            \
-   internal v##Count##Type                                                         \
-   V##Count##Type##_SubS(v##Count##Type V,                                         \
-                         Type S)                                                   \
-   {                                                                               \
-      v##Count##Type Result;                                                       \
-      MAC_FOR(-, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_VS_OP, MAC_FOR_ARGS_VEC); \
-      return Result;                                                               \
-   }
+#define DEFINE_VECTOR_SUBS(Count, Type)                            \
+	v##Count##Type V##Count##Type##_SubS(v##Count##Type V, Type S) \
+	{                                                              \
+		v##Count##Type Result;                                     \
+		MAC_FOR(                                                   \
+			-,                                                     \
+			Count,                                                 \
+			MAC_FOR_OP_SEP,                                        \
+			MAC_FOR_FUNC_VS_OP,                                    \
+			MAC_FOR_ARGS_VEC                                       \
+		);                                                         \
+		return Result;                                             \
+	}
 
-#define DEFINE_VECTOR_MUL(Count, Type) \
-   internal v##Count##Type \
-   V##Count##Type##_Mul(v##Count##Type A, \
-                        v##Count##Type B) \
-   { \
-      v##Count##Type Result; \
-      MAC_FOR(*, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_VV_OP, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_MUL(Count, Type)                                      \
+	v##Count##Type V##Count##Type##_Mul(v##Count##Type A, v##Count##Type B) \
+	{                                                                       \
+		v##Count##Type Result;                                              \
+		MAC_FOR(*,                                                          \
+				Count,                                                      \
+				MAC_FOR_OP_SEP,                                             \
+				MAC_FOR_FUNC_VV_OP,                                         \
+				MAC_FOR_ARGS_VEC);                                          \
+		return Result;                                                      \
+	}
 
-#define DEFINE_VECTOR_MULS(Count, Type) \
-   internal v##Count##Type \
-   V##Count##Type##_MulS(v##Count##Type V, \
-                         Type S) \
-   { \
-      v##Count##Type Result; \
-      MAC_FOR(*, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_VS_OP, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_MULS(Count, Type)                            \
+	v##Count##Type V##Count##Type##_MulS(v##Count##Type V, Type S) \
+	{                                                              \
+		v##Count##Type Result;                                     \
+		MAC_FOR(*,                                                 \
+				Count,                                             \
+				MAC_FOR_OP_SEP,                                    \
+				MAC_FOR_FUNC_VS_OP,                                \
+				MAC_FOR_ARGS_VEC);                                 \
+		return Result;                                             \
+	}
 
-#define DEFINE_VECTOR_DIV(Count, Type) \
-   internal v##Count##Type \
-   V##Count##Type##_Div(v##Count##Type A, \
-                        v##Count##Type B) \
-   { \
-      v##Count##Type Result; \
-      MAC_FOR(/, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_VV_OP, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_DIV(Count, Type)                                      \
+	v##Count##Type V##Count##Type##_Div(v##Count##Type A, v##Count##Type B) \
+	{                                                                       \
+		v##Count##Type Result;                                              \
+		MAC_FOR(                                                            \
+			/,                                                              \
+			Count,                                                          \
+			MAC_FOR_OP_SEP,                                                 \
+			MAC_FOR_FUNC_VV_OP,                                             \
+			MAC_FOR_ARGS_VEC                                                \
+		);                                                                  \
+		return Result;                                                      \
+	}
 
-#define DEFINE_VECTOR_DIVS(Count, Type) \
-   internal v##Count##Type \
-   V##Count##Type##_DivS(v##Count##Type V, \
-                         Type S) \
-   { \
-      v##Count##Type Result; \
-      MAC_FOR(/, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_VS_OP, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_DIVS(Count, Type)                            \
+	v##Count##Type V##Count##Type##_DivS(v##Count##Type V, Type S) \
+	{                                                              \
+		v##Count##Type Result;                                     \
+		MAC_FOR(                                                   \
+			/,                                                     \
+			Count,                                                 \
+			MAC_FOR_OP_SEP,                                        \
+			MAC_FOR_FUNC_VS_OP,                                    \
+			MAC_FOR_ARGS_VEC                                       \
+		);                                                         \
+		return Result;                                             \
+	}
 
 #define DEFINE_VECTOR_VOLUME(Type, TypeName) \
-   internal Type \
-   V3##Type##_Volume(v3##Type V) \
-   { \
-      return TypeName##_Abs(V.X) * TypeName##_Abs(V.Y) * TypeName##_Abs(V.Z); \
-   }
+	Type V3##Type##_Volume(v3##Type V)       \
+	{ return TypeName##_Abs(V.X) * TypeName##_Abs(V.Y) * TypeName##_Abs(V.Z); }
 
-#define DEFINE_VECTOR_DOT(Count, Type) \
-   internal Type \
-   V##Count##Type##_Dot(v##Count##Type A, \
-                        v##Count##Type B) \
-   { \
-      Type Result; \
-      Result = MAC_FOR(+, Count, MAC_FOR_OP_NAME, MAC_FOR_FUNC_VEC_DOT, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_DOT(Count, Type)                            \
+	Type V##Count##Type##_Dot(v##Count##Type A, v##Count##Type B) \
+	{                                                             \
+		Type Result;                                              \
+		Result = MAC_FOR(                                         \
+			+,                                                    \
+			Count,                                                \
+			MAC_FOR_OP_NAME,                                      \
+			MAC_FOR_FUNC_VEC_DOT,                                 \
+			MAC_FOR_ARGS_VEC                                      \
+		);                                                        \
+		return Result;                                            \
+	}
 
-#define DEFINE_VECTOR_CROSS_3(Type) \
-   internal v3##Type \
-   V3##Type##_Cross(v3##Type A, \
-                    v3##Type B) \
-   { \
-      v3##Type Result; \
-      Result.X = (A.Y*B.Z)-(A.Z*B.Y); \
-      Result.Y = (A.Z*B.X)-(A.X*B.Z); \
-      Result.Z = (A.X*B.Y)-(A.Y*B.X); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_CROSS_3(Type)                   \
+	v3##Type V3##Type##_Cross(v3##Type A, v3##Type B) \
+	{                                                 \
+		v3##Type Result;                              \
+		Result.X = (A.Y * B.Z) - (A.Z * B.Y);         \
+		Result.Y = (A.Z * B.X) - (A.X * B.Z);         \
+		Result.Z = (A.X * B.Y) - (A.Y * B.X);         \
+		return Result;                                \
+	}
 
-#define DEFINE_VECTOR_CROSS_2(Type) \
-   internal Type \
-   V2##Type##_Cross(v2##Type A, \
-                    v2##Type B) \
-   { \
-      Type Result; \
-      Result = (A.X*B.Y)-(A.Y*B.X); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_CROSS_2(Type)               \
+	Type V2##Type##_Cross(v2##Type A, v2##Type B) \
+	{                                             \
+		Type Result;                              \
+		Result = (A.X * B.Y) - (A.Y * B.X);       \
+		return Result;                            \
+	}
 
-#define DEFINE_VECTOR_CAST(Count, FromType, ToType) \
-   internal v##Count##ToType \
-   V##Count##FromType##_ToV##Count##ToType(v##Count##FromType V) \
-   { \
-      v##Count##ToType Result; \
-      MAC_FOR((ToType), Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_V_OP, MAC_FOR_ARGS_VEC); \
-      return Result; \
-   }
+#define DEFINE_VECTOR_CAST(Count, FromType, ToType)           \
+	v##Count##ToType V##Count##FromType##_ToV##Count##ToType( \
+		v##Count##FromType V                                  \
+	)                                                         \
+	{                                                         \
+		v##Count##ToType Result;                              \
+		MAC_FOR(                                              \
+			(ToType),                                         \
+			Count,                                            \
+			MAC_FOR_OP_SEP,                                   \
+			MAC_FOR_FUNC_V_OP,                                \
+			MAC_FOR_ARGS_VEC                                  \
+		);                                                    \
+		return Result;                                        \
+	}
 
-#define DEFINE_VECTOR_CLAMP(Count, Type, TypeName)                                        \
-   internal v##Count##Type                                                                \
-   V##Count##Type##_Clamp(v##Count##Type V, Type S, Type E)                               \
-   {                                                                                      \
-      v##Count##Type Result = V;                                                          \
-      MAC_FOR(TypeName, Count, MAC_FOR_OP_SEP, MAC_FOR_FUNC_CLAMP, MAC_FOR_ARGS_VEC); \
-      return Result;                                                                      \
-   }
+#define DEFINE_VECTOR_CLAMP(Count, Type, TypeName)                          \
+	v##Count##Type V##Count##Type##_Clamp(v##Count##Type V, Type S, Type E) \
+	{                                                                       \
+		v##Count##Type Result = V;                                          \
+		MAC_FOR(                                                            \
+			TypeName,                                                       \
+			Count,                                                          \
+			MAC_FOR_OP_SEP,                                                 \
+			MAC_FOR_FUNC_CLAMP,                                             \
+			MAC_FOR_ARGS_VEC                                                \
+		);                                                                  \
+		return Result;                                                      \
+	}
 
-#define DEFINE_VECTOR_LERP(Count, Type, TypeName)                                          \
-   internal v##Count##Type                                                                 \
-   V##Count##Type##_Lerp(v##Count##Type A,                                                 \
-                         v##Count##Type B,                                                 \
-                         r32 T)                                                            \
-   {                                                                                       \
-      return (v##Count##Type){                                                             \
-         MAC_FOR(TypeName, Count, MAC_FOR_OP_SEQ, MAC_FOR_FUNC_LERP, MAC_FOR_ARGS_VEC) \
-      };                                                                                   \
-   }
+#define DEFINE_VECTOR_LERP(Count, Type, TypeName) \
+	v##Count##Type V##Count##Type##_Lerp(         \
+		v##Count##Type A,                         \
+		v##Count##Type B,                         \
+		r32			   T                          \
+	)                                             \
+	{                                             \
+		return (v##Count##Type){MAC_FOR(          \
+			TypeName,                             \
+			Count,                                \
+			MAC_FOR_OP_SEQ,                       \
+			MAC_FOR_FUNC_LERP,                    \
+			MAC_FOR_ARGS_VEC                      \
+		)};                                       \
+	}
 
-#define DEFINE_VECTOR_EQUAL(Count, Type)                                                    \
-   internal b08                                                                             \
-   V##Count##Type##_IsEqual(v##Count##Type A,                                               \
-                            v##Count##Type B)                                               \
-   {                                                                                        \
-      return MAC_FOR(&&, Count, MAC_FOR_OP_NAME, MAC_FOR_FUNC_VV_EQ, MAC_FOR_ARGS_VEC); \
-   }
+#define DEFINE_VECTOR_EQUAL(Count, Type)                             \
+	b08 V##Count##Type##_IsEqual(v##Count##Type A, v##Count##Type B) \
+	{                                                                \
+		return MAC_FOR(                                              \
+				&&,                                                  \
+				Count,                                               \
+				MAC_FOR_OP_NAME,                                     \
+				MAC_FOR_FUNC_VV_EQ,                                  \
+				MAC_FOR_ARGS_VEC                                     \
+		);                                                           \
+	}
 
-#define DEFINE_VECTOR_ISZERO(Count, Type)                                      \
-   internal b08                                                                \
-   V##Count##Type##_IsZero(v##Count##Type V)                                   \
-   {                                                                           \
-      return V##Count##Type##_IsEqual(V, (v##Count##Type){0});                 \
-   }
+#define DEFINE_VECTOR_ISZERO(Count, Type)                        \
+	b08 V##Count##Type##_IsZero(v##Count##Type V)                \
+	{ return V##Count##Type##_IsEqual(V, (v##Count##Type){0}); }
 
-#define DEFINE_VECTOR_LEN(Count, Type)                          \
-   internal r32                                                 \
-   V##Count##Type##_Len(v##Count##Type V)                       \
-   {                                                            \
-      v##Count##r32 Vr32 = V##Count##Type##_ToV##Count##r32(V); \
-      return R32_sqrt(V##Count##r32_Dot(Vr32, Vr32));           \
-   }
+#define DEFINE_VECTOR_LEN(Count, Type)                            \
+	r32 V##Count##Type##_Len(v##Count##Type V)                    \
+	{                                                             \
+		v##Count##r32 Vr32 = V##Count##Type##_ToV##Count##r32(V); \
+		return R32_sqrt(V##Count##r32_Dot(Vr32, Vr32));           \
+	}
 
-#define DEFINE_VECTOR_NORM(Count, Type)                       \
-   internal v##Count##r32                                     \
-   V##Count##Type##_Norm(v##Count##Type V)                    \
-   {                                                          \
-      r32 L = V##Count##Type##_Len(V);                        \
-      v##Count##r32 CV = V##Count##Type##_ToV##Count##r32(V); \
-      return V##Count##r32_DivS(CV, L);                       \
-   }
+#define DEFINE_VECTOR_NORM(Count, Type)                         \
+	v##Count##r32 V##Count##Type##_Norm(v##Count##Type V)       \
+	{                                                           \
+		r32			  L	 = V##Count##Type##_Len(V);             \
+		v##Count##r32 CV = V##Count##Type##_ToV##Count##r32(V); \
+		return V##Count##r32_DivS(CV, L);                       \
+	}
 
 #define EXPORT(...)
 
@@ -387,7 +297,7 @@ VECTOR_FUNCS
 #undef DEFINE_VECTOR_NORM
 #undef EXPORT
 
-internal m4x4r32
+m4x4r32
 M4x4r32_Translation(r32 X, r32 Y, r32 Z)
 {
 	m4x4r32 Result	 = M4x4r32_I;
@@ -397,7 +307,7 @@ M4x4r32_Translation(r32 X, r32 Y, r32 Z)
 	return Result;
 }
 
-internal m4x4r32
+m4x4r32
 M4x4r32_Scaling(r32 X, r32 Y, r32 Z)
 {
 	m4x4r32 Result	 = M4x4r32_I;
@@ -407,7 +317,7 @@ M4x4r32_Scaling(r32 X, r32 Y, r32 Z)
 	return Result;
 }
 
-internal m4x4r32
+m4x4r32
 M4x4r32_Rotation(r32 Theta, v3r32 Axis)
 {
 	r32 X, Y, Z, C, S;
@@ -438,22 +348,22 @@ M4x4r32_Rotation(r32 Theta, v3r32 Axis)
 		Z * Z * (1 - C) + C,
 		0,
 	};
-	Result.V[3] = (v4r32){ 0, 0, 0, 1 };
+	Result.V[3] = (v4r32){0, 0, 0, 1};
 	return Result;
 }
 
-internal m4x4r32
+m4x4r32
 M4x4r32_Transpose(m4x4r32 M)
 {
 	m4x4r32 Result;
-	Result.V[0] = (v4r32){ M.V[0].E[0], M.V[1].E[0], M.V[2].E[0], M.V[3].E[0] };
-	Result.V[1] = (v4r32){ M.V[0].E[1], M.V[1].E[1], M.V[2].E[1], M.V[3].E[1] };
-	Result.V[2] = (v4r32){ M.V[0].E[2], M.V[1].E[2], M.V[2].E[2], M.V[3].E[2] };
-	Result.V[3] = (v4r32){ M.V[0].E[3], M.V[1].E[3], M.V[2].E[3], M.V[3].E[3] };
+	Result.V[0] = (v4r32){M.V[0].E[0], M.V[1].E[0], M.V[2].E[0], M.V[3].E[0]};
+	Result.V[1] = (v4r32){M.V[0].E[1], M.V[1].E[1], M.V[2].E[1], M.V[3].E[1]};
+	Result.V[2] = (v4r32){M.V[0].E[2], M.V[1].E[2], M.V[2].E[2], M.V[3].E[2]};
+	Result.V[3] = (v4r32){M.V[0].E[3], M.V[1].E[3], M.V[2].E[3], M.V[3].E[3]};
 	return Result;
 }
 
-internal v4r32
+v4r32
 M4x4r32_MulMV(m4x4r32 M, v4r32 V)
 {
 	v4r32 Result;
@@ -464,7 +374,7 @@ M4x4r32_MulMV(m4x4r32 M, v4r32 V)
 	return Result;
 }
 
-internal m4x4r32
+m4x4r32
 M4x4r32_Mul(m4x4r32 A, m4x4r32 B)
 {
 	B = M4x4r32_Transpose(B);
@@ -489,7 +399,7 @@ M4x4r32_Mul(m4x4r32 A, m4x4r32 B)
 	return Result;
 }
 
-internal b08
+b08
 RayPlaneIntersection(
 	v3r32 PlanePoint,
 	v3r32 PlaneNormal,
@@ -509,7 +419,7 @@ RayPlaneIntersection(
 	return TRUE;
 }
 
-internal b08
+b08
 RayRectIntersectionA(
 	v3r32  RectStart,
 	v3r32  RectEnd,
@@ -540,25 +450,3 @@ RayRectIntersectionA(
 		&& R32_Within(I.Y, RectStart.Y, RectEnd.Y, Epsilon)
 		&& R32_Within(I.Z, RectStart.Z, RectEnd.Z, Epsilon);
 }
-#endif
-
-#define DEFINE_VECTOR_INIT(N, T)      EXPORT(v##N##T,   V##N##T,               MAC_FOR(T, N, MAC_FOR_OP_SEQ, MAC_FOR_FUNC_DECLVAR, MAC_FOR_ARGS_VEC))
-#define DEFINE_VECTOR_ADD(N, T)       EXPORT(v##N##T,   V##N##T##_Add,         v##N##T, v##N##T)
-#define DEFINE_VECTOR_ADDS(N, T)      EXPORT(v##N##T,   V##N##T##_AddS,        v##N##T, T)
-#define DEFINE_VECTOR_SUB(N, T)       EXPORT(v##N##T,   V##N##T##_Sub,         v##N##T, v##N##T)
-#define DEFINE_VECTOR_SUBS(N, T)      EXPORT(v##N##T,   V##N##T##_SubS,        v##N##T, T)
-#define DEFINE_VECTOR_MUL(N, T)       EXPORT(v##N##T,   V##N##T##_Mul,         v##N##T, v##N##T)
-#define DEFINE_VECTOR_MULS(N, T)      EXPORT(v##N##T,   V##N##T##_MulS,        v##N##T, T)
-#define DEFINE_VECTOR_DIV(N, T)       EXPORT(v##N##T,   V##N##T##_Div,         v##N##T, v##N##T)
-#define DEFINE_VECTOR_DIVS(N, T)      EXPORT(v##N##T,   V##N##T##_DivS,        v##N##T, T)
-#define DEFINE_VECTOR_VOLUME(T, TN)   EXPORT(T,         V##3##T##_Volume,      v##3##T)
-#define DEFINE_VECTOR_DOT(N, T)       EXPORT(T,         V##N##T##_Dot,         v##N##T, v##N##T)
-#define DEFINE_VECTOR_CROSS_2(T)      EXPORT(T,         V##2##T##_Cross,       v##2##T, v##2##T)
-#define DEFINE_VECTOR_CROSS_3(T)      EXPORT(v##3##T,   V##3##T##_Cross,       v##3##T, v##3##T)
-#define DEFINE_VECTOR_CAST(N, FT, TT) EXPORT(v##N##TT,  V##N##FT##_ToV##N##TT, v##N##FT)
-#define DEFINE_VECTOR_CLAMP(N, T, TN) EXPORT(v##N##T,   V##N##T##_Clamp,       v##N##T, T, T)
-#define DEFINE_VECTOR_LERP(N, T, TN)  EXPORT(v##N##T,   V##N##T##_Lerp,        v##N##T, v##N##T, r32)
-#define DEFINE_VECTOR_EQUAL(N, T)     EXPORT(b08,       V##N##T##_IsEqual,     v##N##T, v##N##T)
-#define DEFINE_VECTOR_ISZERO(N, T)    EXPORT(b08,       V##N##T##_IsZero,      v##N##T)
-#define DEFINE_VECTOR_LEN(N, T)       EXPORT(r32,       V##N##T##_Len,         v##N##T)
-#define DEFINE_VECTOR_NORM(N, T)      EXPORT(v##N##r32, V##N##T##_Norm,        v##N##T)

@@ -133,21 +133,21 @@ typedef enum opengl_debug_severity {
 // TODO: GL types
 
 typedef void(func_OpenGL_DebugProc)(
-	u32					 Source,
-	u32					 Type,
-	u32					 ID,
-	u32					 Severity,
-	s32					 Length,
-	const char * nonnull Message,
-	void * nullable		 UserParam
+	u32			Source,
+	u32			Type,
+	u32			ID,
+	u32			Severity,
+	s32			Length,
+	const char *Message,
+	void	   *UserParam
 );
 
 #ifdef _LINUX
 // clang-format off
 #define OPENGL_FUNCS_EGL(X) \
-	X(EGLImageTargetRenderbufferStorageOES, void, u32 Target, void * nonnull EglImage) \
-	X(EGLImageTargetTexStorageEXT,          void, u32 Target, void * nonnull EglImage, s32 nonnull * Attribs) \
-	X(EGLImageTargetTexture2DOES,           void, u32 Target, void * nonnull EglImage)
+	X(EGLImageTargetRenderbufferStorageOES, void, u32 Target, void *  EglImage) \
+	X(EGLImageTargetTexStorageEXT,          void, u32 Target, void *  EglImage, s32  * Attribs) \
+	X(EGLImageTargetTexture2DOES,           void, u32 Target, void *  EglImage)
 // clang-format on
 #else
 	#define OPENGL_FUNCS_EGL(X)
@@ -163,13 +163,13 @@ typedef void(func_OpenGL_DebugProc)(
 	X(CullFace,         void,         u32 Mode) \
 	X(Disable,          void,         u32 Capability) \
 	X(DrawArrays,       void,         u32 Mode, s32 First, s32 Count) \
-	X(DrawElements,     void,         u32 Mode, s32 Count, u32 Type, void * nonnull Indices) \
+	X(DrawElements,     void,         u32 Mode, s32 Count, u32 Type, void *  Indices) \
 	X(Enable,           void,         u32 Capability) \
 	X(Finish,           void,         void) \
 	X(GetError,         opengl_error, void) \
-	X(GetFloatv,        void,         u32 Name, r32 * nonnull Data) \
-	X(GetIntegerv,      void,         u32 Name, s32 * nonnull Data) \
-	X(GenTextures,      void,         s32 Count, u32 * nonnull Ids) \
+	X(GetFloatv,        void,         u32 Name, r32 *  Data) \
+	X(GetIntegerv,      void,         u32 Name, s32 *  Data) \
+	X(GenTextures,      void,         s32 Count, u32 *  Ids) \
 	X(LineWidth,        void,         r32 Width) \
 	X(LogicOp,          void,         u32 OpCode) \
 	X(PolygonMode,      void,         u32 Face, u32 Mode) \
@@ -191,54 +191,54 @@ typedef void(func_OpenGL_DebugProc)(
 	X(BindSampler,                 void,                 u32 Unit, u32 Sampler) \
 	X(BindVertexArray,             void,                 u32 ArrayID) \
 	X(BlitFramebuffer,             void,                 s32 SrcX0, s32 SrcY0, s32 SrcX1, s32 SrcY1, s32 DestX0, s32 DestY0, s32 DestX1, s32 DestY1, u32 Mask, u32 Filter) \
-	X(BufferData,                  void,                 u32 Target, s64 Size, void * nonnull Data, u32 Usage) \
-	X(BufferSubData,               void,                 u32 Target, s64 Offset, s64 Size, void * nonnull Data) \
+	X(BufferData,                  void,                 u32 Target, s64 Size, void *  Data, u32 Usage) \
+	X(BufferSubData,               void,                 u32 Target, s64 Offset, s64 Size, void *  Data) \
 	X(CheckFramebufferStatus,      u32,                  u32 Target) \
 	X(CompileShader,               void,                 u32 Shader) \
 	X(CreateProgram,               u32,                  void) \
 	X(CreateShader,                u32,                  u32 Type) \
-	X(DebugMessageCallback,        void,                 func_OpenGL_DebugProc Callback, void * nullable UserParam) \
-	X(DebugMessageControl,         void,                 u32 Source, u32 Type, u32 Severity, s32 Count, u32 * nonnull Ids, bool Enabled) \
-	X(DeleteBuffers,               void,                 u32 Count, u32 * nonnull Buffers) \
-	X(DeleteFramebuffers,          void,                 u32 Count, u32 * nonnull Framebuffers) \
+	X(DebugMessageCallback,        void,                 func_OpenGL_DebugProc Callback, void *  UserParam) \
+	X(DebugMessageControl,         void,                 u32 Source, u32 Type, u32 Severity, s32 Count, u32 *  Ids, bool Enabled) \
+	X(DeleteBuffers,               void,                 u32 Count, u32 *  Buffers) \
+	X(DeleteFramebuffers,          void,                 u32 Count, u32 *  Framebuffers) \
 	X(DeleteProgram,               void,                 u32 Program) \
 	X(DeleteShader,                void,                 u32 Shader) \
 	X(DetachShader,                void,                 u32 Program, u32 Shader) \
-	X(DeleteRenderbuffers,         void,                 u32 Count, u32 * nonnull Renderbuffers) \
-	X(DeleteTextures,              void,                 u32 Count, u32 * nonnull Textures) \
-	X(DrawElementsBaseVertex,      void,                 u32 Mode, s32 Count, u32 Type, void * nonnull * nonnull Indices, s32 BaseVertex) \
+	X(DeleteRenderbuffers,         void,                 u32 Count, u32 *  Renderbuffers) \
+	X(DeleteTextures,              void,                 u32 Count, u32 *  Textures) \
+	X(DrawElementsBaseVertex,      void,                 u32 Mode, s32 Count, u32 Type, void *  *  Indices, s32 BaseVertex) \
 	X(EnableVertexAttribArray,     void,                 u32 Index) \
 	X(FramebufferRenderbuffer,     void,                 u32 Target, u32 Attachment, u32 RenderbufferTarget, u32 RenderbufferId) \
 	X(FramebufferTexture2D,        void,                 u32 Target, u32 Attachment, u32 TextureTarget, u32 TextureId, s32 Level) \
-	X(GenBuffers,                  void,                 s32 Count, u32 * nonnull BufferIDs) \
-	X(GenFramebuffers,             void,                 s32 Count, u32 * nonnull Ids) \
-	X(GenRenderbuffers,            void,                 s32 Count, u32 * nonnull Ids) \
-	X(GenSamplers,                 void,                 s32 Count, u32 * nonnull SamplerIDs) \
-	X(GenVertexArrays,             void,                 s32 Count, u32 * nonnull ArrayIDs) \
-	X(GetBufferParameteriv,        void,                 u32 Target, u32 Value, s32 * nonnull Data) \
-	X(GetProgramiv,                void,                 u32 Program, u32 ParamName, s32 * nonnull Param) \
-	X(GetProgramInfoLog,           void,                 u32 Program, s32 BufferSize, s32 * nonnull Length, const char * nonnull InfoLog) \
-	X(GetShaderiv,                 void,                 u32 Shader, u32 ParamName, s32 * nonnull Param) \
-	X(GetShaderInfoLog,            void,                 u32 Shader, s32 BufferSize, s32 * nonnull Length, const char * nonnull InfoLog) \
-	X(GetStringi,                  const char * nonnull, u32 Name, u32 Index) \
-	X(GetUniformLocation,          s32,                  u32 Program, const char * nonnull Name) \
+	X(GenBuffers,                  void,                 s32 Count, u32 *  BufferIDs) \
+	X(GenFramebuffers,             void,                 s32 Count, u32 *  Ids) \
+	X(GenRenderbuffers,            void,                 s32 Count, u32 *  Ids) \
+	X(GenSamplers,                 void,                 s32 Count, u32 *  SamplerIDs) \
+	X(GenVertexArrays,             void,                 s32 Count, u32 *  ArrayIDs) \
+	X(GetBufferParameteriv,        void,                 u32 Target, u32 Value, s32 *  Data) \
+	X(GetProgramiv,                void,                 u32 Program, u32 ParamName, s32 *  Param) \
+	X(GetProgramInfoLog,           void,                 u32 Program, s32 BufferSize, s32 *  Length, const char *  InfoLog) \
+	X(GetShaderiv,                 void,                 u32 Shader, u32 ParamName, s32 *  Param) \
+	X(GetShaderInfoLog,            void,                 u32 Shader, s32 BufferSize, s32 *  Length, const char *  InfoLog) \
+	X(GetStringi,                  const char * , u32 Name, u32 Index) \
+	X(GetUniformLocation,          s32,                  u32 Program, const char *  Name) \
 	X(LinkProgram,                 void,                 u32 Program) \
-	X(MultiDrawArrays,             void,                 u32 Mode, s32 * nonnull First, s32 * nonnull Count, s32 PrimitiveCount) \
-	X(MultiDrawElementsBaseVertex, void,                 u32 Mode, s32 * nonnull Count, u32 Type, void * nonnull * nonnull Indices, s32 PrimitiveCount, s32 * nonnull BaseVertex) \
+	X(MultiDrawArrays,             void,                 u32 Mode, s32 *  First, s32 *  Count, s32 PrimitiveCount) \
+	X(MultiDrawElementsBaseVertex, void,                 u32 Mode, s32 *  Count, u32 Type, void *  *  Indices, s32 PrimitiveCount, s32 *  BaseVertex) \
 	X(RenderbufferStorage,         void,                 u32 Target, u32 InternalFormat, ssize Width, ssize Height) \
 	X(TexBuffer,                   void,                 u32 Target, u32 InternalFormat, u32 Buffer) \
-	X(TexImage3D,                  void,                 u32 Target, s32 Level, s32 InternalFormat, s32 Width, s32 Height, s32 Depth, s32 Border, u32 Format, u32 Type, void * nonnull Pixels) \
+	X(TexImage3D,                  void,                 u32 Target, s32 Level, s32 InternalFormat, s32 Width, s32 Height, s32 Depth, s32 Border, u32 Format, u32 Type, void *  Pixels) \
 	X(SamplerParameteri,           void,                 u32 Sampler, u32 Name, s32 Param) \
-	X(ShaderSource,                void,                 u32 Shader, s32 Count, const char * nonnull * nonnull String, s32 * nonnull Length) \
+	X(ShaderSource,                void,                 u32 Shader, s32 Count, const char *  *  String, s32 *  Length) \
 	X(Uniform1f,                   void,                 s32 Location, r32 V0) \
 	X(Uniform1i,                   void,                 s32 Location, s32 V0) \
 	X(Uniform2ui,                  void,                 s32 Location, u32 V0, u32 V1) \
 	X(Uniform3f,                   void,                 s32 Location, r32 V0, r32 V1, r32 V2) \
 	X(Uniform4f,                   void,                 s32 Location, r32 V0, r32 V1, r32 V2, r32 V3) \
-	X(UniformMatrix4fv,            void,                 s32 Location, u32 Count, bool Transpose, const r32 * nonnull Value) \
+	X(UniformMatrix4fv,            void,                 s32 Location, u32 Count, bool Transpose, const r32 *  Value) \
 	X(UseProgram,                  void,                 u32 Program) \
-	X(VertexAttribPointer,         void,                 u32 Index, s32 Size, u32 Type, bool Normalized, s32 Stride, void * nonnull Offset) \
-	X(VertexAttribIPointer,        void,                 u32 Index, s32 Size, u32 Type, s32 Stride, void * nonnull Offset)
+	X(VertexAttribPointer,         void,                 u32 Index, s32 Size, u32 Type, bool Normalized, s32 Stride, void *  Offset) \
+	X(VertexAttribIPointer,        void,                 u32 Index, s32 Size, u32 Type, s32 Stride, void *  Offset)
 // clang-format on
 
 #define OPENGL_FUNCS(X) OPENGL_FUNCS_TYPE_1(X) OPENGL_FUNCS_TYPE_2(X)
