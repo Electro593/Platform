@@ -362,7 +362,8 @@ AllocateChunk(client *Client, u32 Id)
 	}
 
 	usize ChunkShift = 0;
-	if (Client->PageExp > SizeExp) ChunkShift = Client->PageExp - SizeExp;
+	if (Client->PageExp > SizeExp)
+		ChunkShift = Client->PageExp - CHUNK_SIZE_MIN_EXP;
 
 	if (!ChunkShift) {
 		AtomicStore(&Client->ObjectRefChunks[ChunkId], Data);
@@ -380,10 +381,10 @@ AllocateChunk(client *Client, u32 Id)
 	}
 
 	for (usize I = 0; I <= ChunkShift; I++) {
-		usize Exp = I ? CHUNK_SIZE_MIN_EXP + I - 1 : 0;
+		usize Offset = I ? (usize) 1 << (CHUNK_SIZE_MIN_EXP + I - 1) : 0;
 		AtomicStore(
 			&Client->ObjectRefChunks[Base + I],
-			(void *) ((u08 *) Data + ((usize) 1 << Exp))
+			(void *) ((u08 *) Data + Offset)
 		);
 	}
 
@@ -416,7 +417,8 @@ RegisterObject(client *Client, const object *Object)
 		ClientError(
 			Client,
 			WL_CLIENT_ERROR_NO_MEMORY,
-			"the object at %p is more than %#x bytes away from the heap's base",
+			"the object at %p is more than %#zx bytes away from the heap's "
+			"base",
 			Object,
 			MASK(_WORD_SIZE - REFCOUNT_BITS - 2 + SIZE_ALIGN_EXP)
 		);
@@ -455,7 +457,6 @@ InitializeObject(
 			"failed to allocate %zu bytes for object",
 			ObjectSize + BuiltinsSize + EventsSize
 		);
-		ReleaseQueue(Queue, false);
 		return nullptr;
 	}
 
@@ -514,7 +515,7 @@ CreateObject(
 	if (!GetInterfaceOffset(Client, Interface))
 		ObjectError(
 			Object,
-			WL_CLIENT_ERROR_UNREGISTERED_INTERFACE,
+			WL_CLIENT_ERROR_UNKNOWN_INTERFACE,
 			"interface %s must be registered before use",
 			Interface->Name
 		);

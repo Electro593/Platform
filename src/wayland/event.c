@@ -10,6 +10,7 @@
 #include "event.h"
 
 #include "client.h"
+#include "debug.h"
 
 #include <platform/linux/linux.h>
 #include <shared.h>
@@ -18,6 +19,7 @@
 #include <util/scalar.h>
 #include <util/string.h>
 #include <wayland.h>
+#include <wayland/core.h>
 #include <wayland/object.h>
 
 static usize
@@ -494,7 +496,7 @@ ReadEvent(client *Client)
 							Client,
 							Event,
 							AI,
-							WL_CLIENT_ERROR_UNREGISTERED_INTERFACE,
+							WL_CLIENT_ERROR_UNKNOWN_INTERFACE,
 							"interface %s must be registered",
 							Name
 						);
@@ -577,6 +579,8 @@ ReadEvent(client *Client)
 			default: Assert(false);
 		}
 	}
+
+	DebugEvent(Client, WL_DEBUG_EVENT_RECEIVED, Event);
 
 	Client->PartialEvent = nullptr;
 	return Event;
@@ -739,17 +743,27 @@ HandleEvent(client *Client, event *Event)
 	Assert(Event);
 
 	const void *Handler = nullptr;
+	object	   *Object	= nullptr;
+
 	if (Event->ObjectId) {
 		bool	IsDisplay = Event->ObjectId == MIN_CLIENT_OBJECT_ID;
 		object *Object	  = GetObject(Client, Event->ObjectId);
 		if (Object && (IsConnected(Client) || IsDisplay))
 			Handler = AtomicFetch(&Object->Wl.Events[Event->Opcode]);
-
-		if (Handler) {
-			usize StackSize = GetCallHandlerStackSize(Event);
-			CallHandler(Client, Event, StackSize, Handler);
-		}
 	}
 
-	DestroyEvent(Client, Event, true, Handler);
+	if (Handler) {
+		usize StackSize = GetCallHandlerStackSize(Event);
+		CallHandler(Client, Event, StackSize, Handler);
+		DebugEvent(Client, WL_DEBUG_EVENT_HANDLED, Event);
+		DestroyEvent(Client, Event, true, true);
+		return;
+	}
+
+	DebugEvent(
+		Client,
+		Object ? WL_DEBUG_EVENT_UNHANDLED : WL_DEBUG_EVENT_DROPPED_BY_OBJECT,
+		Event
+	);
+	DestroyEvent(Client, Event, true, false);
 }

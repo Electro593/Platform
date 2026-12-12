@@ -21,6 +21,7 @@
 #include <util/memory.h>
 #include <util/string.h>
 #include <wayland.h>
+#include <wayland/core.h>
 
 typedef struct client {
 	usize DataSize;
@@ -32,6 +33,12 @@ typedef struct client {
 	usize BufferSize;
 
 	atomic sys_fd Socket;
+
+	atomic wl_client_error			ClientError;
+	atomic wl_client_error_callback HandleError;
+
+	atomic wl_debug_kind	 DebugMask;
+	atomic wl_debug_callback HandleDebug;
 
 	mutex_handle		 RegistrationLock;
 	atomic usize		 RegisteredInterfaceCount;
@@ -75,11 +82,11 @@ bool IsConnected(const client *Client);
 bool Disconnect(client *Client);
 
 void ClientErrorV(
-	client		 *Client,
-	const object *Object,
-	u32			  Code,
-	string		  Format,
-	va_list		  Args
+	client		   *Client,
+	const object   *Object,
+	wl_client_error Code,
+	string			Format,
+	va_list			Args
 );
 void ClientError(client *Client, wl_client_error Code, char *Format, ...);
 

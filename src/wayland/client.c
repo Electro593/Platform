@@ -426,31 +426,35 @@ Disconnect(client *Client)
 
 void
 ClientErrorV(
-	client		 *Client,
-	const object *Object,
-	u32			  Code,
-	string		  Format,
-	va_list		  Args
+	client		   *Client,
+	const object   *Object,
+	wl_client_error Code,
+	string			Format,
+	va_list			Args
 )
 {
 	Disconnect(Client);
 	if (!Client->Display) return;
 
-	wl_display *WlDisplay = ClientDisplay(Client);
+	wl_client_error OldCode = WL_CLIENT_ERROR_NONE;
+	AtomicCompareExchangeStrong(
+		&Client->ClientError,
+		&OldCode,
+		Code,
+		ATOMIC_FENCE_STORE
+	);
 
-	void (*Error)(wl_display *, const wl_object *, u32, string) =
-		AtomicFetch(&WlDisplay->Events->Error);
+	wl_client_error_callback HandleError = AtomicFetch(&Client->HandleError);
+	if (!HandleError) return;
 
-	if (Error) {
-		Stack_Push();
-		Error(
-			WlDisplay,
-			Object ? &Object->Wl : (const wl_object *) WlDisplay,
-			Code,
-			FVString(Format, Args)
-		);
-		Stack_Pop();
-	}
+	Stack_Push();
+	HandleError(
+		ClientDisplay(Client),
+		Object ? &Object->Wl : nullptr,
+		Code,
+		FVString(Format, Args)
+	);
+	Stack_Pop();
 }
 
 void
@@ -607,18 +611,25 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 	Platform_CreateMutex(&Client->IdLock);
 	Platform_CreateMutex(&Client->OutLock);
 
-	Client->DefaultQueue = CreateQueue(Client);
-	Client->Display		 = CreateDisplayObject(Client);
-
-	if (!Client
-		|| !Client->RegisteredInterfaces
+	if (!Client->RegisteredInterfaces
 		|| !Client->InWords
 		|| !Client->InFiles
 		|| !Client->OutWords
-		|| !Client->OutFiles
-		|| !Client->DefaultQueue
-		|| !Client->Display)
+		|| !Client->OutFiles)
 	{
+		FreeClient(Client);
+		return nullptr;
+	}
+
+	Client->DefaultQueue = CreateQueue(Client);
+	if (!Client->DefaultQueue) {
+		FreeClient(Client);
+		return nullptr;
+	}
+
+	Client->Display = CreateDisplayObject(Client);
+	if (!Client->Display) {
+		ReleaseQueue(Client->DefaultQueue, true);
 		FreeClient(Client);
 		return nullptr;
 	}
@@ -666,7 +677,7 @@ DestroyClient(client *Client)
 	if (QueueCount > 1)
 		ClientError(
 			Client,
-			WL_CLIENT_ERROR_NOT_ALL_QUEUES_DESTROYED,
+			WL_CLIENT_ERROR_QUEUE_CLEANUP,
 			"there are still %zu created queues which have not been destroyed",
 			QueueCount - 1
 		);

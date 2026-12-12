@@ -10,6 +10,7 @@
 #include "request.h"
 
 #include "client.h"
+#include "debug.h"
 #include "object.h"
 #include "timeout.h"
 
@@ -21,6 +22,7 @@
 #include <util/scalar.h>
 #include <util/string.h>
 #include <wayland.h>
+#include <wayland/core.h>
 
 static void
 RequestError(request *Request, wl_client_error Code, char *Format, ...)
@@ -389,7 +391,7 @@ WriteFilesAndValidateV(request *Request, va_list Args)
 }
 
 static void
-HandleRequestV(const object *Object, u16 Opcode, va_list Args)
+HandleRequestV(const object *Object, u16 Opcode, va_list List)
 {
 	Assert(Object);
 	Assert(Opcode < Object->Wl.Interface->RequestCount);
@@ -404,20 +406,21 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 		.Timeout = StartTimeout(50)
 	};
 
-	va_list ArgsCopy;
-	VA_Copy(ArgsCopy, Args);
-	usize WordCount = WriteFilesAndValidateV(&Request, ArgsCopy);
-	VA_End(ArgsCopy);
-
+	va_list Args;
+	VA_Copy(Args, List);
+	usize WordCount = WriteFilesAndValidateV(&Request, Args);
+	VA_End(Args);
+	
 	if (Request.FilesOverflowed) {
 		Request.FilesOverflowed = false;
 		Request.FileCountToSkip = Request.FileCount - 1;
 		Request.FileCount		= 0;
 	}
-
+	
 	WriteWord(&Request, Object->Wl.Id);
 	WriteWord(&Request, (WordCount * sizeof(wl_uint)) << 16 | Opcode);
-
+	
+	VA_Copy(Args, List);
 	string Format = Request.Method->Format;
 	for (usize I = 1, CI = 0; I < Format.Length; I++) {
 		char C		  = Format.Text[I];
@@ -529,8 +532,46 @@ HandleRequestV(const object *Object, u16 Opcode, va_list Args)
 			default: Assert(false);
 		}
 	}
+	VA_End(Args);
 
 	Platform_UnlockMutex(&Client->OutLock);
+
+	VA_Copy(Args, List);
+	DebugRequest(Client, WL_DEBUG_REQUEST_QUEUED, &Request, Args);
+	VA_End(Args);
+
+	VA_Copy(Args, List);
+	for (usize I = 1, CI = 0; I < Format.Length; I++) {
+		char C		  = Format.Text[I];
+		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';
+		if (Nullable) I++;
+
+		switch (C) {
+			case 'i': VA_Next(Args, wl_int); break;
+			case 'u': VA_Next(Args, wl_uint); break;
+			case 'r': VA_Next(Args, wl_fixed); break;
+			case 'f': VA_Next(Args, wl_file); break;
+			case 's': VA_Next(Args, string); break;
+			case 'a': VA_Next(Args, wl_array); break;
+			case 'n':
+				const wl_interface *Interface =
+					Request.Method->Constructors[CI++];
+				if (!Interface) {
+					VA_Next(Args, const wl_interface *);
+					VA_Next(Args, wl_uint);
+				}
+				VA_Next(Args, wl_object **);
+				break;
+			case 'o': VA_Next(Args, const wl_object *); break;
+			case 'd':
+				wl_object *Destroyed = VA_Next(Args, wl_object *);
+				if (Destroyed && ObjectClient(ToObject(Destroyed)) == Client)
+					DestroyObject(ToObjectMut(Destroyed), true);
+				break;
+			default: Assert(false);
+		}
+	}
+	VA_End(Args);
 }
 
 void

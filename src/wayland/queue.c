@@ -10,6 +10,7 @@
 #include "queue.h"
 
 #include "client.h"
+#include "debug.h"
 #include "event.h"
 #include "object.h"
 #include "timeout.h"
@@ -20,6 +21,7 @@
 #include <util/memory.h>
 #include <util/string.h>
 #include <wayland.h>
+#include <wayland/core.h>
 
 queue *
 ToQueue(wl_queue *WlQueue)
@@ -154,6 +156,7 @@ ReleaseQueue(queue *Queue, bool Destroy)
 				while (Queue->Next) {
 					event *Event = Queue->Next;
 					Queue->Next	 = Event->Next;
+					DebugEvent(Client, WL_DEBUG_EVENT_DROPPED_BY_QUEUE, Event);
 					DestroyEvent(Client, Event, false, false);
 				}
 				Queue->Last = nullptr;
@@ -234,6 +237,7 @@ NextEvent(queue *Queue, timeout Timeout)
 				Event = PopEvent(Queue);
 				if (!Event) WakeReaders(Client);
 			} else {
+				DebugEvent(Client, WL_DEBUG_EVENT_DROPPED_BY_OBJECT, Event);
 				DestroyEvent(Client, Event, false, false);
 				Event = nullptr;
 			}

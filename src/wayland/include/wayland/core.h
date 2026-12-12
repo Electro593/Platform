@@ -36,15 +36,26 @@
 		DestroyObject(ToObjectMut((wl_object *) This), false);               \
 	})
 
-// TODO: Debug callback
-// Could be useful to split out the error callback from internal too
-
 // TODO: Expose manual poll
 
-// TODO: LastError builtin
-/// The error callback on client errors is not re-entrant!
+/// These are not re-entrant
+#define WL_CLIENT_ERROR_CALLBACK(Def, Btn, Req, Evt, C)  \
+	Def(WlClientErrorCallback, wl_client_error_callback)
+#define WL_DEBUG_CALLBACK(Def, Btn, Req, Evt, C) \
+	Def(WlDebugCallback, wl_debug_callback)
+
 #define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
 	Def(WlDisplay, wl_display)                                                 \
+	Btn(O(C, IsConnected, bool), {                                             \
+		if (!This) return false;                                               \
+		return IsConnected(ObjectClient(ToObject((const wl_object *) This)));  \
+	})                                                                         \
+	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                      \
+		if (!This) return nullptr;                                             \
+		queue *Queue =                                                         \
+			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));     \
+		return Queue ? &Queue->Wl : nullptr;                                   \
+	})                                                                         \
 	Btn(O(C, Sync, bool), I(Timeout), {                                        \
 		if (!This) return false;                                               \
 		client	   *Client = ObjectClient(ToObject((const wl_object *) This)); \
@@ -80,11 +91,32 @@
 			StartTimeout(Timeout)                                              \
 		);                                                                     \
 	})                                                                         \
-	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                      \
-		if (!This) return nullptr;                                             \
-		queue *Queue =                                                         \
-			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));     \
-		return Queue ? &Queue->Wl : nullptr;                                   \
+	Btn(O(C, ClientError, wl_client_error), {                                  \
+		if (!This) return WL_CLIENT_ERROR_NONE;                                \
+		return AtomicFetch(                                                    \
+			&ObjectClient(ToObject((const wl_object *) This))->ClientError     \
+		);                                                                     \
+	})                                                                         \
+	Btn(O(C, OnClientError), O(WL_CLIENT_ERROR_CALLBACK), {                    \
+		if (!This) return;                                                     \
+		return AtomicStore(                                                    \
+			&ObjectClient(ToObject((const wl_object *) This))->HandleError,    \
+			WlClientErrorCallback                                              \
+		);                                                                     \
+	})                                                                         \
+	Btn(O(C, MaskDebug), U(Mask, wl_debug_kind), {                             \
+		if (!This) return;                                                     \
+		return AtomicStore(                                                    \
+			&ObjectClient(ToObject((const wl_object *) This))->DebugMask,      \
+			Mask                                                               \
+		);                                                                     \
+	})                                                                         \
+	Btn(O(C, OnDebug), O(WL_DEBUG_CALLBACK), {                                 \
+		if (!This) return;                                                     \
+		return AtomicStore(                                                    \
+			&ObjectClient(ToObject((const wl_object *) This))->HandleDebug,    \
+			WlDebugCallback                                                    \
+		);                                                                     \
 	})                                                                         \
 	Req(O(C, Sync), N(WL_CALLBACK))                                            \
 	Req(O(C, GetRegistry), N(WL_REGISTRY))                                     \
@@ -704,6 +736,59 @@ WL_DECLARE_HEADER(WL_REGION)
 WL_DECLARE_HEADER(WL_SUBCOMPOSITOR)
 WL_DECLARE_HEADER(WL_SUBSURFACE)
 WL_DECLARE_HEADER(WL_FIXES)
+
+typedef enum wl_client_error {
+	WL_CLIENT_ERROR_NONE,
+
+	WL_CLIENT_ERROR_DISCONNECTED,
+	WL_CLIENT_ERROR_NO_MEMORY,
+	WL_CLIENT_ERROR_BUFFER_OVERFLOW,
+	WL_CLIENT_ERROR_QUEUE_CLEANUP,
+	WL_CLIENT_ERROR_TOO_MANY_INTERFACES,
+	WL_CLIENT_ERROR_TOO_MANY_OBJECTS,
+	WL_CLIENT_ERROR_TOO_MANY_REFS,
+	WL_CLIENT_ERROR_BAD_EVENT,
+	WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+	WL_CLIENT_ERROR_UNKNOWN_INTERFACE,
+	WL_CLIENT_ERROR_VERSION_NOT_SUPPORTED,
+	WL_CLIENT_ERROR_REQUEST_TOO_LARGE,
+	WL_CLIENT_ERROR_INVALID_ARGUMENT,
+} wl_client_error;
+
+typedef enum wl_debug_kind {
+	WL_DEBUG_REQUEST_QUEUED			 = 0x01,
+	WL_DEBUG_EVENT_RECEIVED			 = 0x02,
+	WL_DEBUG_EVENT_HANDLED			 = 0x04,
+	WL_DEBUG_EVENT_UNHANDLED		 = 0x08,
+	WL_DEBUG_EVENT_DROPPED_BY_OBJECT = 0x10,
+	WL_DEBUG_EVENT_DROPPED_BY_QUEUE	 = 0x20,
+
+	WL_DEBUG_REQUEST		  = WL_DEBUG_REQUEST_QUEUED,
+	WL_DEBUG_EVENT_DISPATCHED = WL_DEBUG_EVENT_HANDLED
+		| WL_DEBUG_EVENT_UNHANDLED,
+	WL_DEBUG_EVENT_DROPPED = WL_DEBUG_EVENT_DROPPED_BY_OBJECT
+		| WL_DEBUG_EVENT_DROPPED_BY_QUEUE,
+	WL_DEBUG_EVENT_DISCARDED = WL_DEBUG_EVENT_UNHANDLED
+		| WL_DEBUG_EVENT_DROPPED,
+	WL_DEBUG_EVENT = WL_DEBUG_EVENT_RECEIVED | WL_DEBUG_EVENT_DISPATCHED,
+} wl_debug_kind;
+
+typedef void (*wl_client_error_callback)(
+	const wl_display *Display,
+	const wl_object	 *Object,
+	wl_client_error	  Code,
+	wl_string		  Message
+);
+
+typedef void (*wl_debug_callback)(
+	const wl_display		  *Display,
+	wl_debug_kind			   Kind,
+	const wl_interface		  *Interface,
+	wl_uint					   ObjectId,
+	wl_uint					   Version,
+	const wl_interface_method *Method,
+	wl_string				   Args
+);
 
 WL_DEFINE_HEADER(WL_DISPLAY)
 WL_DEFINE_HEADER(WL_REGISTRY)
