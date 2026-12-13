@@ -35,7 +35,7 @@ RequestError(request *Request, wl_client_error Code, char *Format, ...)
 		Request->Object,
 		Code,
 		FStringL(
-			"in %s.Requests->%s: %s",
+			"in %s->Do->%s: %s",
 			Request->Object->Wl.Interface->Name,
 			Request->Method->Name,
 			CString(Format)
@@ -57,7 +57,7 @@ RequestArgError(request *Request, wl_client_error Code, char *Format, ...)
 		Request->Object,
 		Code,
 		FStringL(
-			"in %s.Requests->%s, argument %zu: %s",
+			"in %s->Do->%s, argument %zu: %s",
 			Request->Object->Wl.Interface->Name,
 			Request->Method->Name,
 			Request->ArgIndex + 1,
@@ -70,7 +70,7 @@ RequestArgError(request *Request, wl_client_error Code, char *Format, ...)
 }
 
 static void
-WriteWords(request *Request, usize DataSize, void *Data)
+WriteWords(request *Request, usize DataSize, const void *Data)
 {
 	Assert(Request);
 	Assert(!DataSize || Data);

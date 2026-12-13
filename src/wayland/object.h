@@ -34,8 +34,6 @@ typedef struct object_id_range {
 	u32						End;
 } object_id_range;
 
-WL_DEFINE_HEADER(WL_OBJECT)
-
 typedef struct object {
 	bool IsShim;
 

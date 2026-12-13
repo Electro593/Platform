@@ -229,7 +229,7 @@ EventArgError(
 		Object,
 		Code,
 		FStringL(
-			"in %s.Events->%s, argument %zu: %s",
+			"in %s->On->%s, argument %zu: %s",
 			Event->Interface->Name,
 			Event->Interface->Events[Event->Opcode].Name,
 			ArgIndex + 1,
@@ -751,7 +751,7 @@ HandleEvent(client *Client, event *Event)
 		bool IsDisplay = Event->ObjectId == MIN_CLIENT_OBJECT_ID;
 		Object		   = GetObject(Client, Event->ObjectId);
 		if (Object && (IsConnected(Client) || IsDisplay))
-			Handler = AtomicFetch(&Object->Wl.Events[Event->Opcode]);
+			Handler = AtomicFetch(&Object->Wl.On[Event->Opcode]);
 	}
 
 	if (Handler) {

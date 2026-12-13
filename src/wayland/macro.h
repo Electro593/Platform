@@ -369,53 +369,75 @@
 	_WL_ANON_N_REQUEST_ARGS(__VA_ARGS__) \
 	_WL_ARG_NAME_N(__VA_ARGS__)
 
-#define _WL_DECLARE_SINGLE_CTOR_STRUCT_METHOD(Meta, Ctor, ...)                        \
-	_WL_DISPATCH_ARG((Meta, _WL_ARG_TYPE_), Ctor) (* const                            \
-													   _WL_METHOD_NAME(__VA_ARGS__))( \
-		MAC_REST(_WL_MAP_ARGS(                                                        \
-			Meta,                                                                     \
-			_WL_SINGLE_CTOR_REQUEST_PARAM_,                                           \
-			MAC_NONE,                                                                 \
-			_WL_METHOD_ARGS(__VA_ARGS__)                                              \
-		))                                                                            \
+#define _WL_DECLARE_SINGLE_CTOR_METHOD_TYPE(Meta, Name, Ctor, ...) \
+	typedef _WL_DISPATCH_ARG((Meta, _WL_ARG_TYPE_), Ctor) (*Name)( \
+		MAC_REST(_WL_MAP_ARGS(                                     \
+			Meta,                                                  \
+			_WL_SINGLE_CTOR_REQUEST_PARAM_,                        \
+			MAC_NONE,                                              \
+			_WL_METHOD_ARGS(__VA_ARGS__)                           \
+		))                                                         \
 	);
-#define _WL_DECLARE_MULTI_CTOR_STRUCT_METHOD(Meta, Return, ...)          \
-	Return (* const _WL_METHOD_NAME(__VA_ARGS__))(MAC_REST(_WL_MAP_ARGS( \
-		Meta,                                                            \
-		_WL_MULTI_CTOR_REQUEST_PARAM_,                                   \
-		MAC_NONE,                                                        \
-		_WL_METHOD_ARGS(__VA_ARGS__)                                     \
+#define _WL_DECLARE_MULTI_CTOR_METHOD_TYPE(Meta, Name, Return, ...) \
+	typedef Return (*Name)(MAC_REST(_WL_MAP_ARGS(                   \
+		Meta,                                                       \
+		_WL_MULTI_CTOR_REQUEST_PARAM_,                              \
+		MAC_NONE,                                                   \
+		_WL_METHOD_ARGS(__VA_ARGS__)                                \
 	)));
-#define _WL_DECLARE_STRUCT_METHOD(Meta, Return, Ctors, ...)           \
-	MAC_IF_SINGLE(Ctors)                                              \
-	(_WL_DECLARE_SINGLE_CTOR_STRUCT_METHOD(Meta, Ctors, __VA_ARGS__), \
-	 _WL_DECLARE_MULTI_CTOR_STRUCT_METHOD(Meta, Return, __VA_ARGS__))
+#define _WL_DECLARE_METHOD_TYPE(Meta, Name, Return, Ctors, ...)           \
+	MAC_IF_SINGLE(Ctors)                                                  \
+	(_WL_DECLARE_SINGLE_CTOR_METHOD_TYPE(Meta, Name, Ctors, __VA_ARGS__), \
+	 _WL_DECLARE_MULTI_CTOR_METHOD_TYPE(Meta, Name, Return, __VA_ARGS__))
 
+#define _WL_REQUEST_TYPE_NAME(Meta, ...)          \
+	MAC_CAT2(                                     \
+		MAC_CAT2(_WL_META_TYPE(Meta), _request_), \
+		_WL_METHOD_NAME(__VA_ARGS__)              \
+	)
+#define _WL_DECLARE_REQUEST_TYPE(Meta, ...)       \
+	_WL_DECLARE_METHOD_TYPE(                      \
+		Meta,                                     \
+		_WL_REQUEST_TYPE_NAME(Meta, __VA_ARGS__), \
+		void,                                     \
+		_WL_METHOD_CTORS(Meta, __VA_ARGS__),      \
+		__VA_ARGS__                               \
+	)
 #define _WL_DECLARE_STRUCT_REQUEST(Meta, ...) \
-	_WL_DECLARE_STRUCT_METHOD(                \
-		Meta,                                 \
-		void,                                 \
-		_WL_METHOD_CTORS(Meta, __VA_ARGS__),  \
-		__VA_ARGS__                           \
-	)
+	const _WL_REQUEST_TYPE_NAME(Meta, __VA_ARGS__) _WL_METHOD_NAME(__VA_ARGS__);
 
-#define _WL_DECLARE_STRUCT_BUILTIN_(Meta, ...)  \
-	_WL_DECLARE_STRUCT_METHOD(                  \
-		Meta,                                   \
-		_WL_METHOD_BUILTIN_RETURN(__VA_ARGS__), \
-		_WL_METHOD_CTORS(Meta, __VA_ARGS__),    \
-		__VA_ARGS__                             \
+#define _WL_BUILTIN_TYPE_NAME(Meta, ...)          \
+	MAC_CAT2(                                     \
+		MAC_CAT2(_WL_META_TYPE(Meta), _builtin_), \
+		_WL_METHOD_NAME(__VA_ARGS__)              \
 	)
-#define _WL_DECLARE_STRUCT_BUILTIN(Meta, ...)                      \
-	_WL_DECLARE_STRUCT_BUILTIN_(Meta, MAC_ALLBUTLAST(__VA_ARGS__))
+#define _WL_DECLARE_BUILTIN_TYPE_(Meta, ...)      \
+	_WL_DECLARE_METHOD_TYPE(                      \
+		Meta,                                     \
+		_WL_BUILTIN_TYPE_NAME(Meta, __VA_ARGS__), \
+		_WL_METHOD_BUILTIN_RETURN(__VA_ARGS__),   \
+		_WL_METHOD_CTORS(Meta, __VA_ARGS__),      \
+		__VA_ARGS__                               \
+	)
+#define _WL_DECLARE_BUILTIN_TYPE(Meta, ...)                      \
+	_WL_DECLARE_BUILTIN_TYPE_(Meta, MAC_ALLBUTLAST(__VA_ARGS__))
+#define _WL_DECLARE_STRUCT_BUILTIN(Meta, ...) \
+	const _WL_BUILTIN_TYPE_NAME(Meta, __VA_ARGS__) _WL_METHOD_NAME(__VA_ARGS__);
 
-#define _WL_DECLARE_STRUCT_EVENT(Meta, ...)                    \
-	void (* atomic _WL_METHOD_NAME(__VA_ARGS__))(_WL_MAP_ARGS( \
-		Meta,                                                  \
-		_WL_EVENT_PARAM_,                                      \
-		MAC_COMMA,                                             \
-		_WL_METHOD_ARGS(__VA_ARGS__)                           \
+#define _WL_EVENT_TYPE_NAME(Meta, ...)          \
+	MAC_CAT2(                                   \
+		MAC_CAT2(_WL_META_TYPE(Meta), _event_), \
+		_WL_METHOD_NAME(__VA_ARGS__)            \
+	)
+#define _WL_DECLARE_EVENT_TYPE(Meta, ...)                                \
+	typedef void (*_WL_EVENT_TYPE_NAME(Meta, __VA_ARGS__))(_WL_MAP_ARGS( \
+		Meta,                                                            \
+		_WL_EVENT_PARAM_,                                                \
+		MAC_COMMA,                                                       \
+		_WL_METHOD_ARGS(__VA_ARGS__)                                     \
 	));
+#define _WL_DECLARE_STRUCT_EVENT(Meta, ...) \
+	atomic _WL_EVENT_TYPE_NAME(Meta, __VA_ARGS__) _WL_METHOD_NAME(__VA_ARGS__);
 
 #define _WL_SINGLE_CTOR_HEADER(Meta, Name, Ctor, ...)    \
 	static _WL_DISPATCH_ARG((Meta, _WL_ARG_TYPE_), Ctor) \
@@ -575,23 +597,26 @@
 #define WL_DEFINE_HEADER(Spec)                                            \
 	PUSH_WARNINGS()                                                       \
 	CLEAR_DEPRECATION_WARNING()                                           \
+	_WL_FOREACH_REQUEST(Spec, _WL_DECLARE_REQUEST_TYPE)                   \
+	_WL_FOREACH_EVENT(Spec, _WL_DECLARE_EVENT_TYPE)                       \
+	_WL_FOREACH_BUILTIN(Spec, _WL_DECLARE_BUILTIN_TYPE)                   \
 	struct _WL_DEPRECATED_ATTRIBUTE(Spec) _WL_TYPE(Spec) {                \
 		const wl_uint			   Id;                                    \
 		const wl_uint			   Version;                               \
 		const wl_interface * const Interface;                             \
 		wl_display * const		   Display;                               \
-		wl_queue *MAC_UNLESS (_WL_IS_BASE(Spec))(const) atomic Queue;     \
+		wl_queue * const atomic	   Queue;                                 \
 		MAC_IF (_WL_IS_BASE(Spec)) (const void * const, void *) UserData; \
 		MAC_IF (_WL_NO_REQUESTS(Spec))                                    \
-			(void (* const * const Requests)(void),                       \
+			(void (* const * const Do)(void),                             \
 			 struct {                                                     \
 				 _WL_FOREACH_REQUEST(Spec, _WL_DECLARE_STRUCT_REQUEST)    \
-			 } * const Requests);                                         \
+			 } * const Do);                                               \
 		MAC_IF (_WL_NO_EVENTS(Spec))                                      \
-			(void (* const atomic * const Events)(void),                  \
+			(void (* const atomic * const On)(void),                      \
 			 struct {                                                     \
 				 _WL_FOREACH_EVENT(Spec, _WL_DECLARE_STRUCT_EVENT)        \
-			 } * const Events);                                           \
+			 } * const On);                                               \
 		MAC_IF (_WL_IS_BASE(Spec))                                        \
 			(void (*Builtins[])(void);                                    \
 			 , _WL_FOREACH_BUILTIN(Spec, _WL_DECLARE_STRUCT_BUILTIN))     \

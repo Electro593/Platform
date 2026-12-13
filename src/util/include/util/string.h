@@ -231,9 +231,9 @@ exported string CNString(c08 *Text);
 
 /// @brief Same as `CString`, except the new string's data is allocated on the
 /// heap and copied in from the provided text.
-/// @param Text A pointer to the C string to use. Will be interpreted as ASCII.
+/// @param Src The string to copy.
 /// @return The newly constructed string.
-exported string HString(heap *Heap, c08 *Text);
+exported string HString(heap *Heap, string Src);
 
 /// @brief Constructs a new ASCII string with a stack-allocated buffer. The
 /// buffer will not be initialized.

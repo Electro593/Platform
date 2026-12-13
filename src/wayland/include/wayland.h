@@ -9,7 +9,6 @@
 
 #pragma once
 
-#include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
@@ -28,8 +27,8 @@ typedef struct wl_fixed {
 } wl_fixed;
 
 typedef struct wl_array {
-	wl_uint	 Size;
-	wl_uint *Data;
+	wl_uint					 Size;
+	const wl_uint * nullable Data;
 } wl_array;
 
 typedef struct wl_object wl_object;
@@ -57,9 +56,13 @@ typedef struct wl_interface {
 	void (* const * const VTable)(void);
 } wl_interface;
 
+struct wl_queue;
+typedef bool (*wl_queue_Next)(struct wl_queue *This, s32 Timeout);
+typedef void (*wl_queue_Free)(struct wl_queue *This);
+
 typedef struct wl_queue {
-	bool (* const Next)(struct wl_queue *This, s32 Timeout);
-	void (* const Destroy)(struct wl_queue *This);
+	const wl_queue_Next Next;
+	const wl_queue_Free Free;
 } wl_queue;
 
 exported wl_fixed WlFixed(s32 Whole, u08 Fraction);

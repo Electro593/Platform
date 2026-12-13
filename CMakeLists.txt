@@ -51,8 +51,7 @@ target_link_options(module INTERFACE
 )
 
 set(SOURCE_ROOTS)
-# foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src" "${CMAKE_SOURCE_DIR}/src")
-foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src")
+foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src" "${CMAKE_SOURCE_DIR}/src")
 	if(IS_DIRECTORY "${DIR}")
 		list(APPEND SOURCE_ROOTS "${DIR}")
 	endif()

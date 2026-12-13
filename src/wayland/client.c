@@ -739,6 +739,8 @@ RegisterInterface(client *Client, const wl_interface *Interface)
 const wl_interface *
 FindInterface(client *Client, string Name)
 {
+	if (!Name.Length) return nullptr;
+
 	const wl_interface *Interface = WL_INTERFACES_START;
 	while (Interface < WL_INTERFACES_END) {
 		if (!String_Cmp(Interface->Name, Name)) return Interface;

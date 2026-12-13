@@ -240,6 +240,15 @@ typedef enum type_id {
 	TYPEID_MEMBER = 0x10000000,
 } type_id;
 
+#define TYPE_U32                       \
+	(type) { TYPEID_U32, sizeof(u32) }
+#define TYPE_U64                       \
+	(type) { TYPEID_U64, sizeof(u64) }
+#define TYPE_VPTR                        \
+	(type) { TYPEID_VPTR, sizeof(vptr) }
+#define TYPE_STR                            \
+	(type) { TYPEID_STR, sizeof(string *) }
+
 typedef struct type {
 	type_id ID;
 	u16		Size;

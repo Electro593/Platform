@@ -235,11 +235,14 @@ CNString(c08 *Text)
 }
 
 string
-HString(heap *Heap, c08 *Text)
+HString(heap *Heap, string Src)
 {
-	usize Length = Mem_BytesUntil((u08 *) Text, 0);
-	c08	 *HText	 = Heap_AllocateA(Heap, Length + 1);
-	return CLEString(HText, Length, STRING_ENCODING_ASCII);
+	string New = Src;
+	if (Src.Text) {
+		New.Text = Heap_AllocateA(Heap, Src.Length);
+		Mem_Cpy(New.Text, Src.Text, Src.Length);
+	}
+	return Src;
 }
 
 string

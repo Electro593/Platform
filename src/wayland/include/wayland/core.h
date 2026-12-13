@@ -31,7 +31,7 @@
 			WlQueue ? ToQueue(WlQueue) : nullptr                             \
 		);                                                                   \
 	})                                                                       \
-	Btn(D(C, Destroy), {                                                     \
+	Btn(D(C, Free), {                                                        \
 		if (!This) return;                                                   \
 		DestroyObject(ToObjectMut((wl_object *) This), false);               \
 	})
@@ -43,6 +43,10 @@
 	Btn(O(C, IsConnected, bool), {                                             \
 		if (!This) return false;                                               \
 		return IsConnected(ObjectClient(ToObject((const wl_object *) This)));  \
+	})                                                                         \
+	Btn(O(C, Disconnect), {                                                    \
+		if (!This) return;                                                     \
+		return Disconnect(ObjectClient(ToObject((const wl_object *) This)));   \
 	})                                                                         \
 	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                      \
 		if (!This) return nullptr;                                             \
@@ -59,23 +63,23 @@
 		queue	 *Queue	  = ToQueue(WlQueue);                                  \
 		Shim->LinkQueue(Shim, WlQueue);                                        \
                                                                                \
-		wl_callback *WlCallback = Shim->Requests->Sync(Shim);                  \
+		wl_callback *WlCallback = Shim->Do->Sync(Shim);                        \
 		if (!WlCallback) {                                                     \
-			Shim->Destroy(Shim);                                               \
-			WlQueue->Destroy(WlQueue);                                         \
+			Shim->Free(Shim);                                                  \
+			WlQueue->Free(WlQueue);                                            \
 			return false;                                                      \
 		}                                                                      \
 		bool Done			 = false;                                          \
 		WlCallback->UserData = &Done;                                          \
-		AtomicStore(&WlCallback->Events->Done, DisplaySyncDone);               \
+		AtomicStore(&WlCallback->On->Done, DisplaySyncDone);                   \
                                                                                \
 		timeout Start = StartTimeout(Timeout);                                 \
 		if (Flush(Client, Start))                                              \
 			while (!Done && IsConnected(Client) && NextEvent(Queue, Start));   \
                                                                                \
-		if (!Done) WlCallback->Destroy(WlCallback);                            \
-		Shim->Destroy(Shim);                                                   \
-		WlQueue->Destroy(WlQueue);                                             \
+		if (!Done) WlCallback->Free(WlCallback);                               \
+		Shim->Free(Shim);                                                      \
+		WlQueue->Free(WlQueue);                                                \
 		return Done;                                                           \
 	})                                                                         \
 	Btn(O(C, Flush, bool), I(Timeout), {                                       \
@@ -114,7 +118,7 @@
 	})                                                                         \
 	Req(O(C, Sync), N(WL_CALLBACK))                                            \
 	Req(O(C, GetRegistry), N(WL_REGISTRY))                                     \
-	Evt(O(C, Error), O(WL_OBJECT), U(Code), S(Message))                        \
+	Evt(O(C, Error), O(, WL_OBJECT, TRUE), U(Code), S(Message))                \
 	Evt(O(C, DeleteId), U(Id))
 
 typedef enum wl_display_error : u32 {
@@ -124,17 +128,26 @@ typedef enum wl_display_error : u32 {
 	WL_DISPLAY_ERROR_IMPLEMENTATION = 3,
 } wl_display_error;
 
-#define WL_REGISTRY(Def, Btn, Req, Evt, C)               \
-	Def(WlRegistry, wl_registry, WL_DISPLAY)             \
-	Btn(O(C, Register), O(WL_INTERFACE), {               \
-		if (!This || !WlInterface) return;               \
-		RegisterInterface(                               \
-			ObjectClient(ToObject((wl_object *) This)),  \
-			WlInterface                                  \
-		);                                               \
-	})                                                   \
-	Req(O(C, Bind), U(Name), N(WL_OBJECT))               \
-	Evt(O(C, Global), U(Name), S(Interface), U(Version)) \
+// TODO: Builtins for error strings
+
+#define WL_REGISTRY(Def, Btn, Req, Evt, C)                    \
+	Def(WlRegistry, wl_registry, WL_DISPLAY)                  \
+	Btn(O(C, FindInterface, const wl_interface *), S(Name), { \
+		if (!This) return nullptr;                            \
+		return FindInterface(                                 \
+			ObjectClient(ToObject((const wl_object *) This)), \
+			Name                                              \
+		);                                                    \
+	})                                                        \
+	Btn(O(C, Register), O(WL_INTERFACE), {                    \
+		if (!This || !WlInterface) return;                    \
+		RegisterInterface(                                    \
+			ObjectClient(ToObject((const wl_object *) This)), \
+			WlInterface                                       \
+		);                                                    \
+	})                                                        \
+	Req(O(C, Bind), U(Name), N(WL_OBJECT))                    \
+	Evt(O(C, Global), U(Name), S(Interface), U(Version))      \
 	Evt(O(C, GlobalRemove), U(Name))
 
 #define WL_CALLBACK(Def, Btn, Req, Evt, C) \
@@ -767,6 +780,8 @@ typedef enum wl_debug_kind {
 	WL_DEBUG_EVENT = WL_DEBUG_EVENT_RECEIVED
 		| WL_DEBUG_EVENT_DISPATCHED
 		| WL_DEBUG_EVENT_DROPPED,
+	WL_DEBUG_METHOD = WL_DEBUG_REQUEST_QUEUED | WL_DEBUG_EVENT_RECEIVED,
+	WL_DEBUG_ALL	= WL_DEBUG_REQUEST | WL_DEBUG_EVENT
 } wl_debug_kind;
 
 typedef void (*wl_client_error_callback)(
@@ -786,6 +801,7 @@ typedef void (*wl_debug_callback)(
 	wl_string				   Args
 );
 
+WL_DEFINE_HEADER(WL_OBJECT)
 WL_DEFINE_HEADER(WL_DISPLAY)
 WL_DEFINE_HEADER(WL_REGISTRY)
 WL_DEFINE_HEADER(WL_CALLBACK)

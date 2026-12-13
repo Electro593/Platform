@@ -35,7 +35,7 @@ WlQueueNext(wl_queue *This, s32 Timeout)
 { return This && NextEvent(ToQueue(This), StartTimeout(Timeout)); }
 
 static void
-WlQueueDestroy(wl_queue *This)
+WlQueueFree(wl_queue *This)
 {
 	if (!This) return;
 	ReleaseQueue(ToQueue(This), true);
@@ -63,11 +63,8 @@ queue *
 CreateQueue(client *Client)
 {
 	Assert(Client);
-	queue QueueDefn = {
-		.Client = Client,
-		.Ref	= 1 << 1 | 0,
-		.Wl		= {WlQueueNext, WlQueueDestroy}
-	};
+	queue QueueDefn =
+		{.Client = Client, .Ref = 1 << 1 | 0, .Wl = {WlQueueNext, WlQueueFree}};
 
 	queue *Queue = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));
 	if (!Queue) {
