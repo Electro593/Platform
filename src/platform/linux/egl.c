@@ -7,10 +7,12 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "egl.h"
+
+#include "drm.h"
+#include "gbm.h"
+
 #include <platform/linux.h>
-#include <platform/linux/drm.h>
-#include <platform/linux/egl.h>
-#include <platform/linux/gbm.h>
 #include <platform/opengl.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -43,10 +45,11 @@ UnloadGbm(void)
 	if (G_LibEgl) dlclose(G_LibEgl);
 }
 
-bool
-InitEgl(gbm *Gbm, egl *EglOut)
+egl * nullable
+InitEgl(heap * nonnull Heap, drm_device * nonnull DrmDevice)
 {
-	egl Egl = {};
+	egl *Egl = Heap_AllocateA(Heap, sizeof(egl));
+	*Egl	 = (egl){.Heap = Heap};
 
 	egl_api Api = EGL_NONE;
 	egl_int Major, Minor;
@@ -70,7 +73,7 @@ InitEgl(gbm *Gbm, egl *EglOut)
 	// Query client extensions
 	{
 		string ClientExtensions =
-			CString(EglQueryString(Egl.Display, EGL_QUERY_EXTENSIONS));
+			CString(EglQueryString(Egl->Display, EGL_QUERY_EXTENSIONS));
 		if (ClientExtensions.Length) FPrintL("- Client Extensions:\n");
 		else FPrintL("- No Client Extensions\n");
 		while (ClientExtensions.Length) {
@@ -85,18 +88,18 @@ InitEgl(gbm *Gbm, egl *EglOut)
 	// Get the egl display
 	{
 		if (HasEglKhrPlatformGbm) {
-			Egl.Display =
-				EglGetPlatformDisplay(EGL_PLATFORM_GBM_KHR, Gbm->Device, NULL);
+			Egl->Display =
+				EglGetPlatformDisplay(EGL_PLATFORM_GBM_KHR, DrmDevice, NULL);
 		} else {
 			FPrintL(
 				"Client extension EGL_KHR_platform_bgm is not present. Falling "
 				"back to eglGetDisplay.\n"
 			);
 
-			Egl.Display = EglGetDisplay(Gbm->Device);
+			Egl->Display = EglGetDisplay(DrmDevice);
 		}
 
-		if (Egl.Display == EGL_NO_DISPLAY) {
+		if (Egl->Display == EGL_NO_DISPLAY) {
 			FPrintL("Failed to get egl display: code %#x\n", EglGetError());
 			goto error;
 		}
@@ -104,7 +107,7 @@ InitEgl(gbm *Gbm, egl *EglOut)
 
 	// Initialize egl
 	{
-		if (!EglInitialize(Egl.Display, &Major, &Minor)) {
+		if (!EglInitialize(Egl->Display, &Major, &Minor)) {
 			FPrintL("Failed to initialize egl: code %#x\n", EglGetError());
 			goto error;
 		}
@@ -112,11 +115,11 @@ InitEgl(gbm *Gbm, egl *EglOut)
 		FPrintL("Initialized egl v%d.%d\n", Major, Minor);
 		FPrintL(
 			"- Vendor: %s\n",
-			CString(EglQueryString(Egl.Display, EGL_QUERY_VENDOR))
+			CString(EglQueryString(Egl->Display, EGL_QUERY_VENDOR))
 		);
 		FPrintL(
 			"- Full Version: %s\n",
-			CString(EglQueryString(Egl.Display, EGL_QUERY_VERSION))
+			CString(EglQueryString(Egl->Display, EGL_QUERY_VERSION))
 		);
 
 		if (Major == 1 && Minor < 5) {
@@ -128,7 +131,7 @@ InitEgl(gbm *Gbm, egl *EglOut)
 	// Select client API
 	{
 		string ClientApis =
-			CString(EglQueryString(Egl.Display, EGL_QUERY_CLIENT_APIS));
+			CString(EglQueryString(Egl->Display, EGL_QUERY_CLIENT_APIS));
 		FPrintL("- Client APIs:\n");
 		string Cursor = ClientApis;
 		while (Cursor.Length) {
@@ -150,7 +153,7 @@ InitEgl(gbm *Gbm, egl *EglOut)
 	// Query display extensions
 	{
 		string Extensions =
-			CString(EglQueryString(Egl.Display, EGL_QUERY_EXTENSIONS));
+			CString(EglQueryString(Egl->Display, EGL_QUERY_EXTENSIONS));
 		FPrintL("- Extensions:\n");
 		string Cursor = Extensions;
 		while (Cursor.Length) {
@@ -177,7 +180,7 @@ InitEgl(gbm *Gbm, egl *EglOut)
 	// Select Config
 	{
 		egl_int ConfigCount = 0;
-		if (!EglGetConfigs(Egl.Display, NULL, 0, &ConfigCount)) {
+		if (!EglGetConfigs(Egl->Display, NULL, 0, &ConfigCount)) {
 			FPrintL(
 				"Failed to get egl config count: code %#x\n",
 				EglGetError()
@@ -211,9 +214,9 @@ InitEgl(gbm *Gbm, egl *EglOut)
 
 		egl_int		MatchCount = 0;
 		egl_boolean Success	   = EglChooseConfig(
-			Egl.Display,
+			Egl->Display,
 			ConfigAttribs,
-			&Egl.Config,
+			&Egl->Config,
 			1,
 			&MatchCount
 		);
@@ -248,23 +251,23 @@ InitEgl(gbm *Gbm, egl *EglOut)
 			EGL_CONTEXT_NONE,
 		};
 
-		Egl.Context = EglCreateContext(
-			Egl.Display,
-			Egl.Config,
+		Egl->Context = EglCreateContext(
+			Egl->Display,
+			Egl->Config,
 			EGL_NO_CONTEXT,
 			ContextAttribs
 		);
 
-		if (Egl.Context == EGL_NO_CONTEXT) {
+		if (Egl->Context == EGL_NO_CONTEXT) {
 			FPrintL("Failed to create egl context: code %#x\n", EglGetError());
 			goto error;
 		}
 
 		bool Success = EglMakeCurrent(
-			Egl.Display,
+			Egl->Display,
 			EGL_NO_SURFACE,
 			EGL_NO_SURFACE,
-			Egl.Context
+			Egl->Context
 		);
 		if (!Success) {
 			FPrintL(
@@ -292,11 +295,53 @@ InitEgl(gbm *Gbm, egl *EglOut)
 		REQEXT("GL_EXT_EGL_image_storage", HasGlExtEglImageStorage);
 	}
 
+	FPrintL("Successfully initialized egl!\n");
+	return Egl;
+
+error:
+	DeinitEgl(Egl);
+	return nullptr;
+
+#undef HASEXT
+#undef REQEXT
+}
+
+void
+DeinitEgl(egl * nullable Egl)
+{
+	if (!Egl) return;
+
+	if (Egl->Display != EGL_NO_DISPLAY) {
+		if (Egl->Context != EGL_NO_CONTEXT) {
+			if (EglGetCurrentContext() == Egl->Context) {
+				EglMakeCurrent(
+					Egl->Display,
+					EGL_NO_SURFACE,
+					EGL_NO_SURFACE,
+					EGL_NO_CONTEXT
+				);
+			}
+
+			EglDestroyContext(Egl->Display, Egl->Context);
+		}
+
+		EglTerminate(Egl->Display);
+	}
+
+	Heap_FreeA(Egl);
+}
+
+egl_window * nullable
+InitEglWindow(egl * nonnull Egl, gbm_window * nonnull Gbm)
+{
+	egl_window *EglWindow = Heap_AllocateA(Egl->Heap, sizeof(egl_window));
+	*EglWindow			  = (egl_window){.Egl = Egl, .Gbm = Gbm};
+
 	// Set up framebuffers
 	{
-		OpenGL_GenFramebuffers(2, Egl.FramebufferIds);
-		OpenGL_GenRenderbuffers(2, Egl.RenderbufferIds);
-		OpenGL_GenTextures(2, Egl.TextureIds);
+		OpenGL_GenFramebuffers(2, EglWindow->FramebufferIds);
+		OpenGL_GenRenderbuffers(2, EglWindow->RenderbufferIds);
+		OpenGL_GenTextures(2, EglWindow->TextureIds);
 
 		for (usize I = 0; I < 2; I++) {
 			gbm_bo *Bo = Gbm->BufferObjects[I];
@@ -388,8 +433,8 @@ InitEgl(gbm *Gbm, egl *EglOut)
 			}
 			ImageAttribs[2 * AI] = EGL_IMAGE_ATTRIB_NONE;
 
-			Egl.Images[I] = EglCreateImage(
-				Egl.Display,
+			EglWindow->Images[I] = EglCreateImage(
+				Egl->Display,
 				EGL_NO_CONTEXT,
 				EGL_IMAGE_TARGET_LINUX_DMA_BUF,
 				NULL,
@@ -398,7 +443,7 @@ InitEgl(gbm *Gbm, egl *EglOut)
 
 			for (s32 PI = 0; PI < PlaneCount; PI++) Sys_Close(BoFds[PI]);
 
-			if (!Egl.Images[I]) {
+			if (!EglWindow->Images[I]) {
 				FPrintL(
 					"Failed to create egl image %d: code %#x\n",
 					I,
@@ -407,22 +452,28 @@ InitEgl(gbm *Gbm, egl *EglOut)
 				goto error;
 			}
 
-			OpenGL_BindFramebuffer(GL_FRAMEBUFFER, Egl.FramebufferIds[I]);
-			OpenGL_BindTexture(GL_TEXTURE_2D, Egl.TextureIds[I]);
+			OpenGL_BindFramebuffer(
+				GL_FRAMEBUFFER,
+				EglWindow->FramebufferIds[I]
+			);
+			OpenGL_BindTexture(GL_TEXTURE_2D, EglWindow->TextureIds[I]);
 			OpenGL_EGLImageTargetTexStorageEXT(
 				GL_TEXTURE_2D,
-				Egl.Images[I],
+				EglWindow->Images[I],
 				NULL
 			);
 			OpenGL_FramebufferTexture2D(
 				GL_FRAMEBUFFER,
 				GL_COLOR_ATTACHMENT0,
 				GL_TEXTURE_2D,
-				Egl.TextureIds[I],
+				EglWindow->TextureIds[I],
 				0
 			);
 
-			OpenGL_BindRenderbuffer(GL_RENDERBUFFER, Egl.RenderbufferIds[I]);
+			OpenGL_BindRenderbuffer(
+				GL_RENDERBUFFER,
+				EglWindow->RenderbufferIds[I]
+			);
 			OpenGL_RenderbufferStorage(
 				GL_RENDERBUFFER,
 				GL_DEPTH24_STENCIL8,
@@ -433,7 +484,7 @@ InitEgl(gbm *Gbm, egl *EglOut)
 				GL_FRAMEBUFFER,
 				GL_DEPTH_ATTACHMENT,
 				GL_RENDERBUFFER,
-				Egl.RenderbufferIds[I]
+				EglWindow->RenderbufferIds[I]
 			);
 
 			u32 Status = OpenGL_CheckFramebufferStatus(GL_FRAMEBUFFER);
@@ -448,58 +499,29 @@ InitEgl(gbm *Gbm, egl *EglOut)
 		}
 	}
 
-	FPrintL("Successfully initialized egl!\n");
-	*EglOut = Egl;
-	return true;
-
 error:
-	DeinitEgl(&Egl);
-	return false;
-
-#undef HASEXT
-#undef REQEXT
+	DeinitEglWindow(EglWindow);
+	return nullptr;
 }
 
 void
-DeinitEgl(egl *Egl)
+DeinitEglWindow(egl_window * nullable EglWindow)
 {
-	if (!Egl) return;
+	if (!EglWindow) return;
 
-	if (Egl->Display == EGL_NO_DISPLAY) {
-		Assert(Egl->Context == EGL_NO_CONTEXT);
-		ARRAY_FOREACH (Egl->Images) Assert(It == EGL_NO_IMAGE);
-	} else {
-		ARRAY_FOREACH (Egl->Images)
-			if (It != EGL_NO_IMAGE) EglDestroyImage(Egl->Display, It);
+	ARRAY_FOREACH (EglWindow->Images)
+		if (It != EGL_NO_IMAGE) EglDestroyImage(EglWindow->Egl->Display, It);
 
-		if (Egl->Context != EGL_NO_CONTEXT) {
-			if (EglGetCurrentContext() == Egl->Context) {
-				OpenGL_DeleteRenderbuffers(
-					ARRAY_COUNT(Egl->RenderbufferIds),
-					Egl->RenderbufferIds
-				);
-				OpenGL_DeleteFramebuffers(
-					ARRAY_COUNT(Egl->FramebufferIds),
-					Egl->FramebufferIds
-				);
-				OpenGL_DeleteTextures(
-					ARRAY_COUNT(Egl->TextureIds),
-					Egl->TextureIds
-				);
-
-				EglMakeCurrent(
-					Egl->Display,
-					EGL_NO_SURFACE,
-					EGL_NO_SURFACE,
-					EGL_NO_CONTEXT
-				);
-			}
-
-			EglDestroyContext(Egl->Display, Egl->Context);
-		}
-
-		EglTerminate(Egl->Display);
-	}
-
-	Mem_Set(Egl, 0, sizeof(egl));
+	OpenGL_DeleteRenderbuffers(
+		ARRAY_COUNT(EglWindow->RenderbufferIds),
+		EglWindow->RenderbufferIds
+	);
+	OpenGL_DeleteFramebuffers(
+		ARRAY_COUNT(EglWindow->FramebufferIds),
+		EglWindow->FramebufferIds
+	);
+	OpenGL_DeleteTextures(
+		ARRAY_COUNT(EglWindow->TextureIds),
+		EglWindow->TextureIds
+	);
 }

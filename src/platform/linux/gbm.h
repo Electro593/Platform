@@ -10,7 +10,6 @@
 #pragma once
 
 #include <platform/linux.h>
-#include <platform/linux/drm.h>
 #include <shared.h>
 
 typedef struct gbm_device  gbm_device;
@@ -31,7 +30,7 @@ typedef enum gbm_bo_transfer_flags : u32 {
 	GBM_BO_TRANSFER_READ_WRITE = (GBM_BO_TRANSFER_READ | GBM_BO_TRANSFER_WRITE),
 } gbm_bo_transfer_flags;
 
-typedef struct gbm {
+typedef struct gbm_window {
 	gbm_device * nonnull Device;
 
 	u32		   Width;
@@ -39,7 +38,7 @@ typedef struct gbm {
 	drm_format Format;
 
 	gbm_bo * nonnull BufferObjects[2];
-} gbm;
+} gbm_window;
 
 /**
  * @brief Loads libgbm and its symbols.
@@ -91,13 +90,13 @@ sys_errno GetGbmError(void);
  * @retval true The buffers were successfully created and initialized.
  * @retval false Arguments were invalid, or a buffer could not be created.
  */
-bool InitGbm(
-	sys_fd				DrmFd,
-	u32					Width,
-	u32					Height,
-	drm_format			Format,
-	drm_format_modifier Modifier,
-	gbm * nonnull		GbmOut
+bool InitGbmWindow(
+	sys_fd				 DrmFd,
+	u32					 Width,
+	u32					 Height,
+	drm_format			 Format,
+	drm_format_modifier	 Modifier,
+	gbm_window * nonnull GbmOut
 );
 
 /**
@@ -105,7 +104,7 @@ bool InitGbm(
  *
  * @param[in] Gbm The buffers to free.
  */
-void DeinitGbm(gbm * nonnull Gbm);
+void DeinitGbmWindow(gbm_window * nonnull Gbm);
 
 // clang-format off
 #define GBM_IMPORTS(X) \

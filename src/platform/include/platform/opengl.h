@@ -10,6 +10,7 @@
 #pragma once
 
 #include <shared.h>
+#include "../../opengl.h"
 
 #define GL_ZERO				   0x0000
 #define GL_ONE				   0x0001
@@ -141,17 +142,6 @@ typedef void(func_OpenGL_DebugProc)(
 	const char *Message,
 	void	   *UserParam
 );
-
-#ifdef _LINUX
-// clang-format off
-#define OPENGL_FUNCS_EGL(X) \
-	X(EGLImageTargetRenderbufferStorageOES, void, u32 Target, void *  EglImage) \
-	X(EGLImageTargetTexStorageEXT,          void, u32 Target, void *  EglImage, s32  * Attribs) \
-	X(EGLImageTargetTexture2DOES,           void, u32 Target, void *  EglImage)
-// clang-format on
-#else
-	#define OPENGL_FUNCS_EGL(X)
-#endif
 
 // clang-format off
 #define OPENGL_FUNCS_TYPE_1(X) \

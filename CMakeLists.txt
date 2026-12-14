@@ -29,7 +29,6 @@ target_compile_options(module INTERFACE
 	-nostdinc -ffreestanding -fvisibility=hidden
 	-Wall -Wextra -Werror -Wshadow -Winvalid-pch
 	-ffast-math -funsigned-char -masm=intel
-	-Wno-error=cast-function-type
 	-Wno-error=sign-compare
 	-Wno-error=missing-braces
 	-Wno-error=unused-function

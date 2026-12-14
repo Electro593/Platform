@@ -242,21 +242,21 @@
 		)};                                       \
 	}
 
-#define DEFINE_VECTOR_EQUAL(Count, Type)                             \
-	b08 V##Count##Type##_IsEqual(v##Count##Type A, v##Count##Type B) \
-	{                                                                \
-		return MAC_FOR(                                              \
-				&&,                                                  \
-				Count,                                               \
-				MAC_FOR_OP_NAME,                                     \
-				MAC_FOR_FUNC_VV_EQ,                                  \
-				MAC_FOR_ARGS_VEC                                     \
-		);                                                           \
+#define DEFINE_VECTOR_EQUAL(Count, Type)                        \
+	b08 V##Count##Type##_Eq(v##Count##Type A, v##Count##Type B) \
+	{                                                           \
+		return MAC_FOR(                                         \
+				&&,                                             \
+				Count,                                          \
+				MAC_FOR_OP_NAME,                                \
+				MAC_FOR_FUNC_VV_EQ,                             \
+				MAC_FOR_ARGS_VEC                                \
+		);                                                      \
 	}
 
-#define DEFINE_VECTOR_ISZERO(Count, Type)                        \
-	b08 V##Count##Type##_IsZero(v##Count##Type V)                \
-	{ return V##Count##Type##_IsEqual(V, (v##Count##Type){0}); }
+#define DEFINE_VECTOR_ISZERO(Count, Type)                   \
+	b08 V##Count##Type##_IsZero(v##Count##Type V)           \
+	{ return V##Count##Type##_Eq(V, (v##Count##Type){0}); }
 
 #define DEFINE_VECTOR_LEN(Count, Type)                            \
 	r32 V##Count##Type##_Len(v##Count##Type V)                    \

@@ -154,6 +154,7 @@ exported b08 RayRectIntersectionA(
                                      \
 	DEFINE_VECTOR_LERP(4, u08, U08)  \
                                      \
+	DEFINE_VECTOR_EQUAL(2, s32)      \
 	DEFINE_VECTOR_EQUAL(2, u32)      \
 	DEFINE_VECTOR_EQUAL(3, r32)      \
 	DEFINE_VECTOR_EQUAL(3, s32)      \
@@ -197,8 +198,7 @@ exported b08 RayRectIntersectionA(
 	EXPORT(v##N##T, V##N##T##_Clamp, v##N##T, T, T)
 #define DEFINE_VECTOR_LERP(N, T, TN)                       \
 	EXPORT(v##N##T, V##N##T##_Lerp, v##N##T, v##N##T, r32)
-#define DEFINE_VECTOR_EQUAL(N, T)                    \
-	EXPORT(b08, V##N##T##_IsEqual, v##N##T, v##N##T)
+#define DEFINE_VECTOR_EQUAL(N, T)  EXPORT(b08, V##N##T##_Eq, v##N##T, v##N##T)
 #define DEFINE_VECTOR_ISZERO(N, T) EXPORT(b08, V##N##T##_IsZero, v##N##T)
 #define DEFINE_VECTOR_LEN(N, T)	   EXPORT(r32, V##N##T##_Len, v##N##T)
 #define DEFINE_VECTOR_NORM(N, T)   EXPORT(v##N##r32, V##N##T##_Norm, v##N##T)

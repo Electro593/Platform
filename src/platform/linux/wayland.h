@@ -9,8 +9,11 @@
 
 #pragma once
 
+#include "drm.h"
+#include "egl.h"
+#include "gbm.h"
+
 #include <platform/linux.h>
-#include <platform/linux/drm.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -24,11 +27,6 @@
 #include <wayland/unstable-relative-pointer-v1.h>
 
 // typedef struct wayland_window_state {
-// 	wayland_xdg_toplevel *XdgToplevel;
-
-// 	s32 Width;
-// 	s32 Height;
-
 // 	u32				  BackBufferIndex;
 // 	wayland_buffer	 *Buffers[2];
 // 	wayland_callback *FrameCallback;
@@ -39,18 +37,14 @@
 
 // 	gbm Gbm;
 // 	egl Egl;
-
-// 	usize						 DrmFormatsSize;
-// 	wayland_dmabuf_format_entry *DrmFormats;
-// 	ARRAY_LIST(wayland_dmabuf_tranche_entry) DrmTranches;
-
-// 	wayland_window_state Window;
-
-// 	s32						 PreferredBufferScale;
-// 	wayland_output_transform PreferredBufferTransform;
-// 	v2s32					 MaxWindowSize;
-// 	v2s32					 PreferredWindowSize;
 // } wayland_state;
+
+typedef struct surface_config {
+	v2s32	 Size;
+	v2s32	 Bounds;
+	wl_array States;
+	wl_array Capabilities;
+} surface_config;
 
 typedef struct buffer_fmt_mod {
 	drm_format			Format;
@@ -58,20 +52,20 @@ typedef struct buffer_fmt_mod {
 } buffer_fmt_mod;
 
 typedef struct buffer_tranche {
-	drm_device *Device;
-	array_list	FmtModIndices;
+	drm_device * nullable Device;
+	array_list			  FmtModIndices;
 
 	zwp_linux_dmabuf_feedback_v1_tranche_flags Flags;
 } buffer_tranche;
 
 typedef struct buffer_feedback {
-	bool						  IsDone;
-	zwp_linux_dmabuf_feedback_v1 *Feedback;
+	bool									IsDone;
+	zwp_linux_dmabuf_feedback_v1 * nullable Feedback;
 
 	usize					  FmtModCount;
 	buffer_fmt_mod * nullable FmtMods;
 
-	drm_device *MainDevice;
+	drm_device * nullable MainDevice;
 
 	buffer_tranche PartialTranche;
 	array_list	   Tranches;
@@ -84,10 +78,15 @@ typedef struct surface_state {
 
 	buffer_feedback Feedback;
 
-	v2s32 Size;
-	v2s32 Bounds;
-	wl_array States;
-	wl_array Capabilities;
+	s32					PreferredBufferScale;
+	wl_output_transform PreferredBufferTransform;
+
+	bool		   PendingResize;
+	surface_config PendingConfig;
+	surface_config Config;
+
+	gbm_window * nullable GbmWindow;
+	egl_window * nullable EglWindow;
 } surface_state;
 
 typedef struct seat_state {
@@ -95,8 +94,8 @@ typedef struct seat_state {
 	wl_seat_capability Capabilities;
 	string			   Name;
 
-	wl_pointer * nullable	 Pointer;
-	zwp_relative_pointer_v1 *RelPtr;
+	wl_pointer * nullable			   Pointer;
+	zwp_relative_pointer_v1 * nullable RelPtr;
 
 	wl_keyboard * nullable	  Keyboard;
 	wl_keyboard_keymap_format KeymapFormat;
@@ -126,6 +125,8 @@ typedef struct display_state {
 
 	wl_compositor * nullable Compositor;
 	xdg_wm_base * nullable	 WmBase;
+
+	egl * nullable Egl;
 } display_state;
 
 wl_display * nullable CreateWaylandDisplay(heap * nonnull Heap);

@@ -7,9 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "gbm.h"
+
 #include <platform/linux.h>
-#include <platform/linux/drm.h>
-#include <platform/linux/gbm.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
@@ -49,18 +49,18 @@ GetGbmError(void)
 { return *ErrnoLocation(); }
 
 bool
-InitGbm(
-	sys_fd				DrmFd,
-	u32					Width,
-	u32					Height,
-	drm_format			Format,
-	drm_format_modifier Modifier,
-	gbm * nonnull		GbmOut
+InitGbmWindow(
+	sys_fd				 DrmFd,
+	u32					 Width,
+	u32					 Height,
+	drm_format			 Format,
+	drm_format_modifier	 Modifier,
+	gbm_window * nonnull GbmOut
 )
 {
 	if (DrmFd < 0) return false;
 
-	gbm Gbm = {
+	gbm_window Gbm = {
 		.Width	= Width,
 		.Height = Height,
 		.Format = Format,
@@ -143,12 +143,12 @@ InitGbm(
 }
 
 void
-DeinitGbm(gbm * nonnull Gbm)
+DeinitGbmWindow(gbm_window * nonnull Gbm)
 {
 	ARRAY_FOREACH (Gbm->BufferObjects)
 		if (It) GbmBoDestroy(It);
 
 	if (Gbm->Device) GbmDeviceDestroy(Gbm->Device);
 
-	Mem_Set(Gbm, 0, sizeof(gbm));
+	Mem_Set(Gbm, 0, sizeof(gbm_window));
 }

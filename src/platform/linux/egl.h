@@ -9,8 +9,11 @@
 
 #pragma once
 
-#include <platform/linux/gbm.h>
+#include "drm.h"
+#include "gbm.h"
+
 #include <shared.h>
+#include <util/memory.h>
 
 typedef s64				egl_attrib;
 typedef u32				egl_boolean;
@@ -120,8 +123,6 @@ typedef enum egl_window_attrib				 egl_window_attrib;
 typedef enum egl_yuv_chroma_horizontal_siting_hint
 									  egl_yuv_chroma_horizontal_siting_hint;
 typedef enum egl_yuv_color_space_hint egl_yuv_color_space_hint;
-
-typedef struct egl egl;
 
 enum egl_api {
 	EGL_API_NONE	  = EGL_NONE,  // v1.0
@@ -338,18 +339,25 @@ enum egl_yuv_color_space_hint {
 	EGL_YUV_COLOR_SPACE_ITU_REC2020 = 0x3281,
 };
 
-struct egl {
-	gbm * nonnull Gbm;
+typedef struct egl {
+	heap * nonnull		 Heap;
+	drm_device * nonnull DrmDevice;
+
+	egl_display Display;
+	egl_context Context;
+	egl_config	Config;
+} egl;
+
+typedef struct egl_window {
+	egl * nonnull Egl;
+
+	gbm_window * nonnull Gbm;
 
 	egl_image Images[2];
 	u32		  FramebufferIds[2];
 	u32		  RenderbufferIds[2];
 	u32		  TextureIds[2];
-
-	egl_display Display;
-	egl_context Context;
-	egl_config	Config;
-};
+} egl_window;
 
 /**
  * @brief Loads libegl and its symbols.
@@ -367,7 +375,7 @@ struct egl {
  * been initialized.
  * @retval false libegl could not be loaded.
  */
-bool LoadEgl(void);
+bool LoadEgl();
 
 /**
  * @brief Unloads libegl and its symbols.
@@ -378,25 +386,14 @@ bool LoadEgl(void);
  * @warning Afterward, do not call any Egl functions unless LoadEgl() is called
  * successfully first.
  */
-void UnloadEgl(void);
+void UnloadEgl();
 
-/**
- * @brief Initializes and configures a new egl instance.
- *
- * @param[in] Gbm The buffers to use as framebuffers.
- * @param[out] EglOut The initialized egl instance on success, unmodified on
- * failure.
- * @retval true The egl instance was successfully initialized and made current.
- * @retval false The egl instance could not be initialized.
- */
-bool InitEgl(gbm * nonnull Gbm, egl * nonnull EglOut);
+egl * nullable InitEgl(heap * nonnull Heap, drm_device * nonnull DrmDevice);
+void		   DeinitEgl(egl		   *nullable Egl);
 
-/**
- * @brief Deinitializes and frees the given egl instance.
- *
- * @param[in] Egl The instance to terminate.
- */
-void DeinitEgl(egl * nonnull Egl);
+egl_window * nullable
+InitEglWindow(egl * nonnull Egl, gbm_window * nonnull Gbm);
+void DeinitEglWindow(egl_window * nullable EglWindow);
 
 // clang-format off
 #define EGL_IMPORTS(X) \
