@@ -53,10 +53,7 @@ WlArrayClone(heap *Heap, wl_array Array)
 
 void
 WlArrayFree(wl_array Array)
-{
-	// TODO: Accept const
-	Heap_FreeA((void *) Array.Data);
-}
+{ Heap_FreeA((void *) Array.Data); }
 
 wl_object *
 WlObjectBase(const wl_object *WlObject)

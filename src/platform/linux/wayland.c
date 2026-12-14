@@ -23,8 +23,8 @@
 #include <util/vector.h>
 #include <wayland/core.h>
 #include <wayland/protocol/core.h>
-#include <wayland/protocol/stable-linux-dmabuf-v1.h>
-#include <wayland/protocol/stable-xdg-shell.h>
+#include <wayland/protocol/stable_linux_dmabuf_v1.h>
+#include <wayland/protocol/stable_xdg_shell.h>
 #include <wayland/wire.h>
 
 // void
@@ -316,130 +316,6 @@ DestroyBufferFeedback(buffer_feedback * nonnull Feedback)
 
 	ArrayList_Free(&Feedback->Tranches);
 	if (Feedback->Feedback) Feedback->Feedback->Do->Destroy(Feedback->Feedback);
-}
-
-static void
-HandleDmabufFeedbackFormatTable(
-	zwp_linux_dmabuf_feedback_v1 * nonnull This,
-	wl_file								   Fd,
-	wl_uint								   Size
-)
-{
-	buffer_feedback *Feedback = This->UserData;
-
-	if (Feedback->FmtMods)
-		Sys_MUnmap(
-			Feedback->FmtMods,
-			Feedback->FmtModCount * sizeof(buffer_fmt_mod)
-		);
-
-	Feedback->FmtModCount = Size / sizeof(buffer_fmt_mod);
-	Feedback->FmtMods =
-		Sys_MMap(nullptr, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
-
-	if ((usize) Feedback->FmtMods >= (usize) -SYS_MAX_ERRNO)
-		Feedback->FmtMods = nullptr;
-
-	Sys_Close(Fd);
-}
-
-static void
-HandleDmabufFeedbackMainDevice(
-	zwp_linux_dmabuf_feedback_v1 * nonnull This,
-	wl_array							   Device
-)
-{
-	display_state	*State	  = This->Display->UserData;
-	buffer_feedback *Feedback = This->UserData;
-
-	sys_dev Dev = 0;
-	Mem_Cpy(&Dev, Device.Data, MIN(Device.Size, sizeof(sys_dev)));
-
-	FreeDrmNode(Feedback->MainDevice);
-	Feedback->MainDevice = OpenDrmRenderNodeFromDevice(State->Heap, Dev);
-}
-
-static void
-HandleDmabufFeedbackTrancheTargetDevice(
-	zwp_linux_dmabuf_feedback_v1 * nonnull This,
-	wl_array							   Device
-)
-{
-	display_state	*State	  = This->Display->UserData;
-	buffer_feedback *Feedback = This->UserData;
-
-	sys_dev Dev = 0;
-	Mem_Cpy(&Dev, Device.Data, MIN(Device.Size, sizeof(sys_dev)));
-
-	FreeDrmNode(Feedback->PartialTranche.Device);
-	Feedback->PartialTranche.Device =
-		OpenDrmRenderNodeFromDevice(State->Heap, Dev);
-}
-
-static void
-HandleDmabufFeedbackTrancheFormats(
-	zwp_linux_dmabuf_feedback_v1 * nonnull This,
-	wl_array							   Indices
-)
-{
-	display_state	*State	  = This->Display->UserData;
-	buffer_feedback *Feedback = This->UserData;
-
-	usize IndexCount = Indices.Size / sizeof(u16);
-	u16	 *Values	 = (u16 *) Indices.Data;
-
-	if (!Feedback->PartialTranche.FmtModIndices.Data)
-		Feedback->PartialTranche.FmtModIndices =
-			ArrayList_Init(State->Heap, sizeof(u16), IndexCount);
-
-	for (usize I = 0; I < IndexCount; I++)
-		ArrayList_Push(&Feedback->PartialTranche.FmtModIndices, &Values[I]);
-}
-
-static void
-HandleDmabufFeedbackTrancheFlags(
-	zwp_linux_dmabuf_feedback_v1 * nonnull	   This,
-	zwp_linux_dmabuf_feedback_v1_tranche_flags Flags
-)
-{
-	buffer_feedback *Feedback	   = This->UserData;
-	Feedback->PartialTranche.Flags = Flags;
-}
-
-static void
-HandleDmabufFeedbackTrancheDone(zwp_linux_dmabuf_feedback_v1 * nonnull This)
-{
-	buffer_feedback *Feedback = This->UserData;
-
-	if (Feedback->IsDone) {
-		Feedback->IsDone = false;
-
-		ARRAY_LIST_FOREACH (&Feedback->Tranches, buffer_tranche) {
-			FreeDrmNode(It.Device);
-			ArrayList_Free(&It.FmtModIndices);
-		}
-
-		ArrayList_Reset(&Feedback->Tranches);
-	}
-
-	ArrayList_Push(&Feedback->Tranches, &Feedback->PartialTranche);
-	Feedback->PartialTranche = (buffer_tranche){};
-}
-
-static void
-HandleDmabufFeedbackDone(zwp_linux_dmabuf_feedback_v1 * nonnull This)
-{
-	buffer_feedback *Feedback = This->UserData;
-	Feedback->IsDone		  = true;
-
-	if (Feedback->MainDevice) {
-		ARRAY_LIST_FOREACH_PTR (&Feedback->Tranches, buffer_tranche) {
-			if (!DrmDevicesAreEqual(Feedback->MainDevice, It->Device)) continue;
-			It->Flags |= ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING;
-		}
-		FreeDrmNode(Feedback->MainDevice);
-		Feedback->MainDevice = nullptr;
-	}
 }
 
 static void

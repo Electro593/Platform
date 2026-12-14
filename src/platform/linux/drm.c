@@ -7,9 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "drm.h"
-
 #include <platform/linux.h>
+#include <platform/linux/drm.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
@@ -34,22 +33,6 @@ DrmDevicesAreEqual(drm_node *A, drm_node *B)
 sys_drm_node_type
 DrmNodeType(drm_node * nonnull Device)
 { return SYS_DEV_MINOR(Device->Stat.SpecialDeviceId) >> 6; }
-
-static s32
-OpenDrmDevice(string Name)
-{
-	sys_fd Fd = Sys_Open(Name.Text, SYS_OPEN_READWRITE | SYS_OPEN_CLOEXEC, 0);
-	if (Fd < 0) return Fd;
-
-	sys_stat Stat;
-	s32		 Result = Sys_FileStat(Fd, &Stat);
-	if (Result < 0 || !SYS_STAT_MODE_IS_CHARACTER(Stat.Mode)) {
-		Sys_Close(Fd);
-		return -SYS_ENODEV;
-	}
-
-	return Fd;
-}
 
 drm_node_iterator * nullable
 IterateDrmNodes(heap * nonnull Heap, const sys_dev * nullable Dev)

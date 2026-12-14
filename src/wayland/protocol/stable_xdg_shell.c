@@ -9,7 +9,10 @@
 
 #include "protocol.h"
 
-#include <wayland/protocol/unstable-relative-pointer-v1.h>
+#include <wayland/protocol/stable_xdg_shell.h>
 
-WL_DEFINE_SOURCE(ZWP_RELATIVE_POINTER_MANAGER_V1)
-WL_DEFINE_SOURCE(ZWP_RELATIVE_POINTER_V1)
+WL_DEFINE_SOURCE(XDG_WM_BASE)
+WL_DEFINE_SOURCE(XDG_POSITIONER)
+WL_DEFINE_SOURCE(XDG_SURFACE)
+WL_DEFINE_SOURCE(XDG_TOPLEVEL)
+WL_DEFINE_SOURCE(XDG_POPUP)

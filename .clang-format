@@ -15,6 +15,7 @@ AlignConsecutiveDeclarations:
   Enabled: true
   AcrossEmptyLines: false
   AcrossComments: true
+  AlignFunctionDeclarations: false
   AlignFunctionPointers: false
 AlignConsecutiveMacros:
   Enabled: true

@@ -7,16 +7,15 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/shared.h>
+#pragma once
+
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
 #include <util/vector.h>
 #include <wayland/protocol/core.h>
 
-#pragma once
-
-typedef struct output_state {
+typedef struct wl_output_state {
 	v2s32 Position;
 	v2s32 PhysicalSize;
 	v2s32 HardwareSize;
@@ -31,21 +30,11 @@ typedef struct output_state {
 	string Description;
 	string Make;
 	string Model;
-} output_state;
+} wl_output_state;
 
-typedef struct wayland_output {
-	heap * nonnull		Heap;
-	wl_output * nonnull Shim;
+exported void
+WlOutputInit(wl_output * nonnull * nonnull This, heap * nonnull Heap);
+exported void WlOutputDestroy(wl_output * nonnull This);
 
-	mutex_handle StateLock;
-	output_state State;
-	output_state Pending;
-} wayland_output;
-
-exported wl_output *
-WlOutputInit(wl_output * nonnull WlOutput, heap * nonnull Heap);
-exported void WlOutputDestroy(wl_output * nonnull WlOutput);
-
-exported const output_state * nonnull
-WlOutputAcquire(wl_output * nonnull WlOutput);
-exported void WlOutputRelease(wl_output * nonnull WlOutput);
+exported const wl_output_state *WlOutputAcquireState(wl_output * nonnull This);
+exported void WlOutputReleaseState(wl_output * nonnull This);
