@@ -13,7 +13,6 @@
 #include "drm.h"
 #include "egl.h"
 #include "gbm.h"
-#include "wayland/output.h"
 
 #include <platform/linux.h>
 #include <platform/platform.h>
@@ -22,6 +21,7 @@
 #include <util/set.h>
 #include <util/string.h>
 #include <util/vector.h>
+#include <wayland/core.h>
 #include <wayland/protocol/core.h>
 #include <wayland/protocol/stable-linux-dmabuf-v1.h>
 #include <wayland/protocol/stable-xdg-shell.h>
@@ -686,7 +686,7 @@ HandleRegistryGlobal(
 	} else if (Interface == WlOutputInterface) {
 		wl_output *Output =
 			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 4));
-		WaylandOutput(Output);
+		Output = WlOutputInit(Output, State->Heap);
 		HashMap_Add(&State->Globals, &Name, &Output);
 	} else if (Interface == WlSeatInterface) {
 		wl_seat *Seat =
@@ -735,7 +735,7 @@ DestroyGlobal(wl_display * nonnull Display, wl_object * nonnull Global)
 		State->Fixes->Do->Destroy(State->Fixes);
 		State->Fixes = nullptr;
 	} else if (Global->Interface == WlOutputInterface) {
-		DestroyWaylandOutput(Object);
+		WlOutputDestroy(Object);
 	} else if (Global->Interface == WlSeatInterface) {
 		wl_seat *Seat = Object;
 		HandleSeatCapabilities(Seat, 0);

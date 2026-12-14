@@ -9,9 +9,12 @@
 
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/memory.h>
 #include <util/string.h>
 #include <util/vector.h>
 #include <wayland/protocol/core.h>
+
+#pragma once
 
 typedef struct output_state {
 	v2s32 Position;
@@ -31,15 +34,18 @@ typedef struct output_state {
 } output_state;
 
 typedef struct wayland_output {
-	wl_output * nonnull Wl;
+	heap * nonnull		Heap;
+	wl_output * nonnull Shim;
 
 	mutex_handle StateLock;
 	output_state State;
 	output_state Pending;
 } wayland_output;
 
-wayland_output * nonnull WaylandOutput(wl_output * nonnull Output);
-void					 DestroyWaylandOutput(wl_output						*nonnull Output);
+exported wl_output *
+WlOutputInit(wl_output * nonnull WlOutput, heap * nonnull Heap);
+exported void WlOutputDestroy(wl_output * nonnull WlOutput);
 
-const output_state * nonnull AcquireOutputState(wl_output * nonnull This);
-void						 ReleaseOutputState(wl_output						  *nonnull This);
+exported const output_state * nonnull
+WlOutputAcquire(wl_output * nonnull WlOutput);
+exported void WlOutputRelease(wl_output * nonnull WlOutput);

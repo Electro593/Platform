@@ -62,9 +62,9 @@ typedef void (*wl_queue_Merge)(struct wl_queue *This, struct wl_queue *Dest);
 typedef void (*wl_queue_Free)(struct wl_queue *This);
 
 typedef struct wl_queue {
-	const wl_queue_Next Next;
+	const wl_queue_Next	 Next;
 	const wl_queue_Merge Merge;
-	const wl_queue_Free Free;
+	const wl_queue_Free	 Free;
 } wl_queue;
 
 exported wl_fixed WlFixed(s32 Whole, u08 Fraction);
@@ -74,3 +74,5 @@ exported wl_fixed WlFixedFromR64(r64 Value);
 exported wl_array WlArray(wl_uint Size, void *Data);
 exported wl_array WlArrayClone(heap *Heap, wl_array Array);
 exported void	  WlArrayFree(wl_array Array);
+
+exported wl_object *WlObjectBase(const wl_object *WlObject);

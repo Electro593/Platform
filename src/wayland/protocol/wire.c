@@ -57,3 +57,12 @@ WlArrayFree(wl_array Array)
 	// TODO: Accept const
 	Heap_FreeA((void *) Array.Data);
 }
+
+wl_object *
+WlObjectBase(const wl_object *WlObject)
+{
+	if (!WlObject) return nullptr;
+	const object *Object = ToObject(WlObject);
+	object		 *Base	 = GetObject(ObjectClient(Object), WlObject->Id);
+	return Base ? &Base->Wl : nullptr;
+}
