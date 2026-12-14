@@ -46,7 +46,7 @@ typedef struct stack {
 
 exported vptr		  Mem_Set(vptr Dest, s32 Data, usize Size);
 exported vptr		  Mem_Cpy(vptr Dest, const void *Src, usize Size);
-exported s32		  Mem_Cmp(vptr A, vptr B, usize Size);
+exported s08		  Mem_Cmp(vptr A, vptr B, usize Size);
 exported usize		  Mem_BytesUntil(u08 *Data, u08 Byte);
 exported heap		 *Heap_GetHeap(heap_handle *Handle);
 exported heap_handle *Heap_GetHandleA(vptr Data);

@@ -216,10 +216,12 @@ s64 Platform_WindowCallback(
 );
 
 bool
-Platform_CreateWindow(const char * nonnull Name, u32 Width, u32 Height)
+Platform_CreateWindow(string Name, u32 Width, u32 Height)
 {
 	Assert(OpenGLFuncs.Initialized);
 	u32 Error = 0;
+
+	Name = FStringL("%s\0", Name);
 
 	win32_window_class_a WindowClass = {0};
 	WindowClass.Callback			 = Platform_WindowCallback;
@@ -227,13 +229,13 @@ Platform_CreateWindow(const char * nonnull Name, u32 Width, u32 Height)
 	WindowClass.Icon				 = Win32_LoadIconA(NULL, IDI_APPLICATION);
 	WindowClass.Cursor				 = Win32_LoadCursorA(NULL, IDC_ARROW);
 	WindowClass.Background = (win32_brush) Win32_GetStockObject(BRUSH_BLACK);
-	WindowClass.ClassName  = "VoxarcWindowClass";
+	WindowClass.ClassName  = Name.Text;
 	Win32_RegisterClassA(&WindowClass);
 
 	PrimaryWindow = Win32_CreateWindowExA(
 		0,
 		WindowClass.ClassName,
-		Name,
+		Name.Text,
 		WS_OVERLAPPED
 			| WS_SYSMENU
 			| WS_CAPTION

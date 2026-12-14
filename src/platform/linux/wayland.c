@@ -300,53 +300,53 @@ HandleXdgSurfaceConfigure(xdg_surface * nonnull This, wl_uint Serial)
 	// 		Wayland_ZwpLinuxBufferParamsV1_Destroy(BufferParams[I]);
 	// TODO
 
-// 	b08 GbmStatus = Gbm_Init(
-// 		_G.Wayland.DrmFd,
-// 		Width,
-// 		Height,
-// 		_G.Wayland.DrmFormat,
-// 		_G.Wayland.DrmFormatModifier,
-// 		&_G.Wayland.Gbm
-// 	);
+	// 	b08 GbmStatus = Gbm_Init(
+	// 		_G.Wayland.DrmFd,
+	// 		Width,
+	// 		Height,
+	// 		_G.Wayland.DrmFormat,
+	// 		_G.Wayland.DrmFormatModifier,
+	// 		&_G.Wayland.Gbm
+	// 	);
 
-// 	if (!GbmStatus) goto error;
-	
-// 	if (!Egl_Init(&_G.Wayland.Gbm, _G.Heap, &_G.Wayland.Egl)) goto error;
+	// 	if (!GbmStatus) goto error;
 
-// 	Buffer1 = _G.Wayland.Window.Buffers[0];
-// 	Buffer2 = _G.Wayland.Window.Buffers[1];
-// 	if (!Buffer1 || !Buffer2) goto error;
+	// 	if (!Egl_Init(&_G.Wayland.Gbm, _G.Heap, &_G.Wayland.Egl)) goto error;
 
-// 	Wayland_Surface_Commit(Surface);
+	// 	Buffer1 = _G.Wayland.Window.Buffers[0];
+	// 	Buffer2 = _G.Wayland.Window.Buffers[1];
+	// 	if (!Buffer1 || !Buffer2) goto error;
 
-// 	wayland_window_state *Window = &_G.Wayland.Window;
+	// 	Wayland_Surface_Commit(Surface);
 
-// 	Window->Initialized = TRUE;
-// 	Window->Surface		= Surface;
-// 	Window->XdgSurface	= XdgSurface;
-// 	Window->XdgToplevel = XdgToplevel;
-// 	Window->Width		= Width;
-// 	Window->Height		= Height;
+	// 	wayland_window_state *Window = &_G.Wayland.Window;
 
-// 	// Wait for the configure events to pass
-// 	Wayland_SyncAndHandleEvents();
+	// 	Window->Initialized = TRUE;
+	// 	Window->Surface		= Surface;
+	// 	Window->XdgSurface	= XdgSurface;
+	// 	Window->XdgToplevel = XdgToplevel;
+	// 	Window->Width		= Width;
+	// 	Window->Height		= Height;
 
-// 	Window->BackBufferIndex = 0;
-// 	Wayland_SwapBuffers();
+	// 	// Wait for the configure events to pass
+	// 	Wayland_SyncAndHandleEvents();
 
-// 	_G.Updates |= WINDOW_RESIZED;
+	// 	Window->BackBufferIndex = 0;
+	// 	Wayland_SwapBuffers();
 
-// 	return Surface;
+	// 	_G.Updates |= WINDOW_RESIZED;
 
-// error:
-// 	if (Buffer1) Wayland_Buffer_Destroy(Buffer1);
-// 	if (Buffer2) Wayland_Buffer_Destroy(Buffer2);
-// 	if (XdgToplevel) Wayland_XdgToplevel_Destroy(XdgToplevel);
-// 	if (XdgSurface) Wayland_XdgSurface_Destroy(XdgSurface);
-// 	if (Surface) Wayland_Surface_Destroy(Surface);
-// 	if (Feedback) Wayland_ZwpLinuxDmabufFeedbackV1_Destroy(Feedback);
-// 	Wayland_Disconnect();
-// 	return NULL;
+	// 	return Surface;
+
+	// error:
+	// 	if (Buffer1) Wayland_Buffer_Destroy(Buffer1);
+	// 	if (Buffer2) Wayland_Buffer_Destroy(Buffer2);
+	// 	if (XdgToplevel) Wayland_XdgToplevel_Destroy(XdgToplevel);
+	// 	if (XdgSurface) Wayland_XdgSurface_Destroy(XdgSurface);
+	// 	if (Surface) Wayland_Surface_Destroy(Surface);
+	// 	if (Feedback) Wayland_ZwpLinuxDmabufFeedbackV1_Destroy(Feedback);
+	// 	Wayland_Disconnect();
+	// 	return NULL;
 
 	This->Do->AckConfigure(This, Serial);
 }
@@ -795,6 +795,8 @@ CreateWaylandSurface(
 	if (!Display->IsConnected(Display)) return nullptr;
 	display_state *State = Display->UserData;
 	wl_queue	  *Queue = Display->CreateQueue(Display);
+
+	Title = FStringL("%s\0", Title);
 
 	wl_compositor *CompShim = State->Compositor->CreateShim(State->Compositor);
 	CompShim->LinkQueue(CompShim, Queue);

@@ -29,9 +29,7 @@ target_compile_options(module INTERFACE
 	-nostdinc -ffreestanding -fvisibility=hidden
 	-Wall -Wextra -Werror -Wshadow -Winvalid-pch
 	-ffast-math -funsigned-char -masm=intel
-	-fno-stack-check -fno-stack-protector -mno-stack-arg-probe
 	-Wno-error=cast-function-type
-	-Wno-error=comment
 	-Wno-error=sign-compare
 	-Wno-error=missing-braces
 	-Wno-error=unused-function
@@ -117,7 +115,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	if(SAVE_TEMPS AND UNIX)
 		add_custom_command(TARGET ${NAME} POST_BUILD
 			COMMAND objdump --source-comment -M intel $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.asm
-			COMMAND readelf -a -x .data -x .got.plt $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.dat
+			COMMAND readelf -a $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.dat
 		)
 	endif()
 endforeach()

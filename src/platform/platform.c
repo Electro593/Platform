@@ -8,7 +8,10 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include <platform/platform.h>
+#include <platform/shared.h>
 #include <shared.h>
+#include <util/memory.h>
+#include <util/set.h>
 #include <util/string.h>
 
 void
@@ -18,7 +21,7 @@ Platform_Stub(void)
 // These are simple implementations of various util functions that we need
 // to have access to before we load the util module.
 
-inline u32
+u32
 _Mem_BytesUntil(vptr P, c08 B)
 {
 	u32	 Count = 0;
@@ -27,7 +30,7 @@ _Mem_BytesUntil(vptr P, c08 B)
 	return Count;
 }
 
-inline string
+string
 _CString(c08 *Chars)
 {
 	u32 Length = _Mem_BytesUntil(Chars, 0);
@@ -38,7 +41,7 @@ _CString(c08 *Chars)
 	};
 }
 
-inline s08
+s08
 _Str_Cmp(vptr A, vptr B)
 {
 	if (!A && !B) return 0;
@@ -59,7 +62,7 @@ typedef struct _platform_buf {
 	c08			  _##BUF##Data[SIZE];                                          \
 	_platform_buf BUF = {.Size = 0, .Capacity = (SIZE), .Data = _##BUF##Data};
 
-inline string
+string
 _BufToStr(_platform_buf *Buf)
 {
 	if (!Buf || !Buf->Data) return EString();
@@ -71,27 +74,27 @@ _BufToStr(_platform_buf *Buf)
 	};
 }
 
-inline void
+void
 _ChrToBuf(_platform_buf *Buf, c08 Char)
 {
 	if (!Buf || !Buf->Data) return;
 	if (Buf->Size < Buf->Capacity) Buf->Data[Buf->Size++] = Char;
 }
 
-inline void
+void
 _StrToBuf(_platform_buf *Buf, c08 *Str)
 {
 	if (!Buf || !Buf->Data) return;
 	while (*Str && Buf->Size < Buf->Capacity) _ChrToBuf(Buf, *Str++);
 }
 
-inline void
+void
 _IntToBuf(_platform_buf *Buf, usize Value, u08 Radix)
 {
 	if (!Buf || !Buf->Data) return;
 	if (!Radix || Radix > 16) return;
 
-	static c08 *Encoding = "0123456789abcdef";
+	static const char *Encoding = "0123456789abcdef";
 
 	if (Radix == 16) _StrToBuf(Buf, "0x");
 	else if (Radix == 8) _StrToBuf(Buf, "0");
@@ -116,6 +119,24 @@ _IntToBuf(_platform_buf *Buf, usize Value, u08 Radix)
 
 	Buf->Size = NewSize;
 }
+
+vptr
+memset(vptr D, u08 B, usize Bytes)
+{
+	_Mem_Set(D, B, Bytes);
+	return D;
+}
+
+vptr
+memcpy(vptr D, vptr S, usize Bytes)
+{
+	_Mem_Cpy(D, S, Bytes);
+	return D;
+}
+
+s08
+memcmp(vptr A, vptr B, usize Bytes)
+{ return _Mem_Cmp(A, B, Bytes); }
 
 void
 Platform_Assert(c08 *File, u32 Line, c08 *Expression, c08 *Message)

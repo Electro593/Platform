@@ -10,6 +10,7 @@
 #include "wayland.h"
 
 #include <platform/linux/gbm.h>
+#include <util/vector.h>
 #if defined(_X64)
 
 __asm__(
@@ -116,13 +117,13 @@ Platform_LoadOpenGL(void)
 }
 
 bool
-Platform_CreateWindow(const char * nonnull Name, u32 Width, u32 Height)
+Platform_CreateWindow(string Name, u32 Width, u32 Height)
 {
 	Assert(OpenGLFuncs.Initialized);
 	if (!_G.Display) {
 		_G.Display = CreateWaylandDisplay(_G.Heap);
 		if (_G.Display && OpenGLFuncs.Initialized)
-			return CreateWaylandGLWindow(Name, Width, Height);
+			return CreateWaylandSurface(_G.Display, Name, Width, Height);
 	}
 	return false;
 }
@@ -589,19 +590,10 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	timestamp StartTime = Platform_GetTimestamp();
 
 	if (_G.ExecutionState == EXECUTION_INITIALIZING) {
-		HASHMAP_FOREACH (
-			I,
-			Hash,
-			string,
-			Key,
-			platform_module *,
-			Module,
-			&_G.ModuleTable
-		)
-		{
+		HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
 			stack Stack;
 			if (_G.UtilIsLoaded) Stack = *Stack_Get();
-			Module->Init(&_G);
+			It->Init(&_G);
 			if (_G.UtilIsLoaded) *Stack_Get() = Stack;
 		}
 
@@ -609,19 +601,10 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	}
 
 	while (_G.ExecutionState == EXECUTION_RUNNING) {
-		HASHMAP_FOREACH (
-			I,
-			Hash,
-			string,
-			Key,
-			platform_module *,
-			Module,
-			&_G.ModuleTable
-		)
-		{
+		HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
 			stack Stack;
 			if (_G.UtilIsLoaded) Stack = *Stack_Get();
-			Module->Update(&_G);
+			It->Update(&_G);
 			if (_G.UtilIsLoaded) *Stack_Get() = Stack;
 		}
 
@@ -633,23 +616,14 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 		// TODO: Handle paused execution
 	}
 
-	HASHMAP_FOREACH (
-		I,
-		Hash,
-		string,
-		Key,
-		platform_module *,
-		Module,
-		&_G.ModuleTable
-	)
-	{
-		if (Module->IsUtil) continue;
+	HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
+		if (It->IsUtil) continue;
 
 		stack Stack;
 		if (_G.UtilIsLoaded) Stack = *Stack_Get();
-		Module->Deinit(&_G);
+		It->Deinit(&_G);
 		if (_G.UtilIsLoaded) *Stack_Get() = Stack;
-		Platform_UnloadModule(Module);
+		Platform_UnloadModule(It);
 	}
 
 	DestroyWaylandDisplay(_G.Display);

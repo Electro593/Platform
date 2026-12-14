@@ -754,6 +754,8 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 
 	queue *Queue = nullptr;
 
+	bool Destroyed = false;
+
 	object_ref Ref = AtomicFetch(&Chunk[ChunkOffset], ATOMIC_FENCE_NONE);
 	while (true) {
 		unpacked_ref Unpacked = UnpackRef(Ref);
@@ -782,7 +784,8 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 			if (Destroy) {
 				Queue = UnlinkObjectQueue(Object);
 				if (Id == MIN_CLIENT_OBJECT_ID) DestroyClient(Client);
-				Destroy = false;
+				Destroyed = true;
+				Destroy	  = false;
 				continue;
 			}
 
@@ -795,7 +798,7 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 			}
 
 			if (Queue) ReleaseQueue(Queue, false);
-			if (Id == MIN_CLIENT_OBJECT_ID && !Unpacked.RefCount) {
+			if (Id == MIN_CLIENT_OBJECT_ID && Destroyed) {
 				usize QueueCount = AtomicFetch(&Client->QueueCount);
 				if (QueueCount > 1)
 					ClientError(

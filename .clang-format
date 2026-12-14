@@ -172,10 +172,11 @@ SpacesInParensOptions:
   Other: false
 SpacesInSquareBrackets: false
 StatementMacros:
-  - Def
   - Btn
-  - Req
+  - Def
   - Evt
+  - Req
+  - TEST
 TabWidth: 4
 TypeNames: []
 TypenameMacros:

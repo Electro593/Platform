@@ -7,6 +7,26 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "string.h"
+
+#include <shared.h>
+#include <util/intrin.h>
+#include <util/scalar.h>
+#include <util/string.h>
+
+fstring_format_status
+FString_UpdateParamReferences(fstring_format_list *FormatList, ...)
+{
+	va_list Args;
+	VA_Start(Args, FormatList);
+
+	fstring_format_status Result =
+		FVString_UpdateParamReferences(FormatList, Args);
+
+	VA_End(Args);
+	return Result;
+}
+
 // clang-format off
 #define STRING_TESTS                                                                                        \
 	TEST(FString_ParseFormatInt, ReportsNotPresentOnNonDigit, (                                             \

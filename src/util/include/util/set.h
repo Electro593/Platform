@@ -24,7 +24,7 @@ typedef struct array_list {
 
 #define ARRAY_LIST_FOREACH(...) _FOREACH(_ARRAY_LIST_FOREACH, 4, __VA_ARGS__)
 #define _ARRAY_LIST_FOREACH(List, value, Value, I)                            \
-	for (usize I = 0; (List) && I < (List)->Count; I = (List)->Count)         \
+	for (usize I = 0; (bool) (List) && I < (List)->Count; I = (List)->Count)  \
 		for (                                                                 \
 			value Value; I < (List)->Count                                    \
 						 && (Value = *(value *) ArrayList_At(List, I), TRUE); \
@@ -34,7 +34,7 @@ typedef struct array_list {
 #define ARRAY_LIST_FOREACH_PTR(...)                   \
 	_FOREACH(_ARRAY_LIST_FOREACH_PTR, 4, __VA_ARGS__)
 #define _ARRAY_LIST_FOREACH_PTR(List, value, Value, I)                         \
-	for (usize I = 0; (List) && I < (List)->Count; I = (List)->Count)          \
+	for (usize I = 0; (bool) (List) && I < (List)->Count; I = (List)->Count)   \
 		for (                                                                  \
 			value * Value; I < (List)->Count                                   \
 						   && (Value = (value *) ArrayList_At(List, I), TRUE); \
@@ -50,24 +50,24 @@ typedef struct array_deque {
 } array_deque;
 
 #define ARRAY_DEQUE_FOREACH(...) _FOREACH(_ARRAY_DEQUE_FOREACH, 4, __VA_ARGS__)
-#define _ARRAY_DEQUE_FOREACH(Deque, value, Value, I)                   \
-	for (u32 I = 0; (Deque) && I < (Deque)->Count; I = (Deque)->Count) \
-		for (                                                          \
-			value Value;                                               \
-			I < (Deque)->Count                                         \
-			&& (Value = *(value *) ArrayDeque_At(Deque, I), TRUE);     \
-			I++                                                        \
+#define _ARRAY_DEQUE_FOREACH(Deque, value, Value, I)                          \
+	for (u32 I = 0; (bool) (Deque) && I < (Deque)->Count; I = (Deque)->Count) \
+		for (                                                                 \
+			value Value;                                                      \
+			I < (Deque)->Count                                                \
+			&& (Value = *(value *) ArrayDeque_At(Deque, I), TRUE);            \
+			I++                                                               \
 		)
 
 #define ARRAY_DEQUE_FOREACH_PTR(...)                   \
 	_FOREACH(_ARRAY_DEQUE_FOREACH_PTR, 4, __VA_ARGS__)
-#define _ARRAY_DEQUE_FOREACH_PTR(Deque, value, Value, I)               \
-	for (u32 I = 0; (Deque) && I < (Deque)->Count; I = (Deque)->Count) \
-		for (                                                          \
-			value * Value;                                             \
-			I < (Deque)->Count                                         \
-			&& (Value = (value *) ArrayDeque_At(Deque, I), TRUE);      \
-			I++                                                        \
+#define _ARRAY_DEQUE_FOREACH_PTR(Deque, value, Value, I)                      \
+	for (u32 I = 0; (bool) (Deque) && I < (Deque)->Count; I = (Deque)->Count) \
+		for (                                                                 \
+			value * Value;                                                    \
+			I < (Deque)->Count                                                \
+			&& (Value = (value *) ArrayDeque_At(Deque, I), TRUE);             \
+			I++                                                               \
 		)
 
 typedef struct hashmap {
@@ -91,35 +91,39 @@ typedef struct hashmap {
 #define HASH_DELETED 1
 
 #define HASHMAP_FOREACH_KEY(...) _FOREACH(_HASHMAP_FOREACH_KEY, 4, __VA_ARGS__)
-#define _HASHMAP_FOREACH_KEY(Map, key, Key, I)                              \
-	for (usize I = 0; (Map) && I < (Map)->Capacity; I = (Map)->Capacity)    \
-		for (                                                               \
-			key Key; I < (Map)->Capacity                                    \
-					 && (Key = *(key *) ((Map)->Data->Data                  \
-										 + (Map)->EntrySize * I             \
-										 + sizeof(usize)),                  \
-						true);                                              \
-			I++                                                             \
-		)                                                                   \
+#define _HASHMAP_FOREACH_KEY(Map, key, Key, I)                                \
+	for (                                                                     \
+		usize I = 0; (bool) (Map) && I < (Map)->Capacity; I = (Map)->Capacity \
+	)                                                                         \
+		for (                                                                 \
+			key Key; I < (Map)->Capacity                                      \
+					 && (Key = *(key *) ((Map)->Data->Data                    \
+										 + (Map)->EntrySize * I               \
+										 + sizeof(usize)),                    \
+						true);                                                \
+			I++                                                               \
+		)                                                                     \
 			if (*(usize *) ((Map)->Data->Data + (Map)->EntrySize * I) >= 2)
 
 #define HASHMAP_FOREACH_VALUE(...)                   \
 	_FOREACH(_HASHMAP_FOREACH_VALUE, 4, __VA_ARGS__)
-#define _HASHMAP_FOREACH_VALUE(Map, value, Value, I)                        \
-	for (usize I = 0; (Map) && I < (Map)->Capacity; I = (Map)->Capacity)    \
-		for (                                                               \
-			value Value; I < (Map)->Capacity                                \
-						 && (Value = *(value *) ((Map)->Data->Data          \
-												 + (Map)->EntrySize * I     \
-												 + sizeof(usize)            \
-												 + (Map)->KeySize),         \
-							true);                                          \
-			I++                                                             \
-		)                                                                   \
+#define _HASHMAP_FOREACH_VALUE(Map, value, Value, I)                          \
+	for (                                                                     \
+		usize I = 0; (bool) (Map) && I < (Map)->Capacity; I = (Map)->Capacity \
+	)                                                                         \
+		for (                                                                 \
+			value Value; I < (Map)->Capacity                                  \
+						 && (Value = *(value *) ((Map)->Data->Data            \
+												 + (Map)->EntrySize * I       \
+												 + sizeof(usize)              \
+												 + (Map)->KeySize),           \
+							true);                                            \
+			I++                                                               \
+		)                                                                     \
 			if (*(usize *) ((Map)->Data->Data + (Map)->EntrySize * I) >= 2)
 
 #define HASHMAP_FOREACH(I, Hash, key, Key, value, Value, Map)          \
-	for (usize I = 0; (Map) && I < (Map)->Capacity; I++)               \
+	for (usize I = 0; (bool) (Map) && I < (Map)->Capacity; I++)        \
 		for (                                                          \
 			usize Hash =                                               \
 				*(usize *) ((Map)->Data->Data + (Map)->EntrySize * I); \

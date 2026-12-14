@@ -24,9 +24,7 @@
 ///  - string: String constructors and operations, including formatting.
 ///  - vector: Multi-dimensional primitive array operations.
 
-#include "bigint.spec.c"
 #include "module.h"
-#include "string.spec.c"
 
 #include <platform/platform.h>
 #include <platform/shared.h>
@@ -62,19 +60,11 @@ Init(platform_state *Platform)
 	if (RunTests) {
 		Stack_Push();
 
-#define TEST(FunctionName, TestName, TestCode)                    \
-	Platform_WriteConsole(                                        \
-		CStringL("Testing " #FunctionName ": " #TestName "...\n") \
-	);                                                            \
-	Test_##FunctionName##_##TestName();
-
 		Platform_WriteConsole(CStringL("\n===== BigInt Tests ======\n"));
 		// BIGINT_TESTS
 
 		Platform_WriteConsole(CStringL("\n===== String Tests ======\n"));
 		// STRING_TESTS
-
-#undef TEST
 
 		Platform_WriteConsole(CStringL("\nAll tests passed!\n"));
 		Stack_Pop();

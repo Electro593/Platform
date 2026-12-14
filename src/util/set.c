@@ -449,7 +449,7 @@ HashMap_InitCustom(
 	Map.Hash	  = HashFunc ? HashFunc : (hash_func) HashMap_MemHash;
 
 	Map.CmpParam = CmpFunc ? CmpParam : (vptr) (usize) Map.KeySize;
-	Map.Cmp		 = CmpFunc ? CmpFunc : (cmp_func) Mem_Cmp;
+	Map.Cmp		 = CmpFunc ? CmpFunc : (cmp_func) (void *) Mem_Cmp;
 
 	return Map;
 }

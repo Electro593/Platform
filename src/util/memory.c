@@ -96,7 +96,7 @@ Mem_Cpy(vptr Dest, const void *Src, usize Size)
 	return Dest;
 }
 
-s32
+s08
 Mem_Cmp(vptr A, vptr B, usize Size)
 {
 	u08 *APtr = A;

@@ -256,13 +256,11 @@ typedef enum file_mode {
 	FILE_CLEAR = 0x0010 | FILE_WRITE,
 } file_mode;
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Waddress"
 
 static inline void
 _Mem_Set(vptr D, u08 B, usize Bytes)
 {
-	if (Mem_Set) {
+	if ((bool)Mem_Set) {
 		Mem_Set(D, B, Bytes);
 		return;
 	}
@@ -273,7 +271,7 @@ _Mem_Set(vptr D, u08 B, usize Bytes)
 static inline void
 _Mem_Cpy(vptr D, vptr S, usize Bytes)
 {
-	if (Mem_Cpy) {
+	if ((bool)Mem_Cpy) {
 		Mem_Cpy(D, S, Bytes);
 		return;
 	}
@@ -285,7 +283,7 @@ _Mem_Cpy(vptr D, vptr S, usize Bytes)
 static inline s08
 _Mem_Cmp(vptr A, vptr B, usize Bytes)
 {
-	if (Mem_Cmp) return Mem_Cmp(A, B, Bytes);
+	if ((bool)Mem_Cmp) return Mem_Cmp(A, B, Bytes);
 	u08 *AB = A;
 	u08 *BB = B;
 	while (Bytes) {
@@ -296,28 +294,6 @@ _Mem_Cmp(vptr A, vptr B, usize Bytes)
 
 	return EQUAL;
 }
-
-#ifndef _NO_DEFINE_INTRINSICS
-vptr
-memset(vptr D, u08 B, usize Bytes)
-{
-	_Mem_Set(D, B, Bytes);
-	return D;
-}
-
-vptr
-memcpy(vptr D, vptr S, usize Bytes)
-{
-	_Mem_Cpy(D, S, Bytes);
-	return D;
-}
-
-s08
-memcmp(vptr A, vptr B, usize Bytes)
-{ return _Mem_Cmp(A, B, Bytes); }
-#endif
-
-#pragma GCC diagnostic pop
 
 struct platform_state {
 	bool CursorIsDisabled : 1;
@@ -354,7 +330,7 @@ struct platform_state {
 };
 
 exported void Platform_Exit(u32 ExitCode);
-exported bool Platform_CreateWindow(const char * nonnull Name, u32 Width, u32 Height);
+exported bool Platform_CreateWindow(string Name, u32 Width, u32 Height);
 exported void Platform_SwapBuffers(void);
 exported void Platform_Assert(
 	const char *File,

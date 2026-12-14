@@ -305,17 +305,17 @@ MergeQueues(queue *Src, queue *Dest)
 		if (Src > Dest) Platform_LockMutex(&Src->EventLock);
 
 		queue *Redirect = AtomicFetch(&Dest->Redirect, ATOMIC_FENCE_NONE);
-		if (!Redirect) {
-			usize Ref = AtomicFetch(&Src->Ref, ATOMIC_FENCE_NONE);
-			Platform_UnlockMutex(&Src->EventLock);
-			Platform_UnlockMutex(&Dest->EventLock);
-			if (Ref & 1) return;
-			break;
-		}
+		if (!Redirect) break;
 
 		Platform_UnlockMutex(&Src->EventLock);
 		Platform_UnlockMutex(&Dest->EventLock);
 		Dest = Redirect;
+	}
+
+	if (AtomicFetch(&Src->Ref, ATOMIC_FENCE_NONE) & 1) {
+		Platform_UnlockMutex(&Src->EventLock);
+		Platform_UnlockMutex(&Dest->EventLock);
+		return;
 	}
 
 	if (Src->Next && !(AtomicFetch(&Dest->Ref, ATOMIC_FENCE_NONE) & 1)) {

@@ -46,7 +46,7 @@
 	})                                                                         \
 	Btn(O(C, Disconnect), {                                                    \
 		if (!This) return;                                                     \
-		return Disconnect(ObjectClient(ToObject((const wl_object *) This)));   \
+		Disconnect(ObjectClient(ToObject((const wl_object *) This)));          \
 	})                                                                         \
 	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                      \
 		if (!This) return nullptr;                                             \
