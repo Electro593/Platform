@@ -53,7 +53,7 @@ WlClientErrorName(wl_client_error Code)
 		case WL_CLIENT_ERROR_DISCONNECTED	: return STR("disconnected");
 		case WL_CLIENT_ERROR_NO_MEMORY		: return STR("no memory");
 		case WL_CLIENT_ERROR_BUFFER_OVERFLOW: return STR("buffer overflow");
-		case WL_CLIENT_ERROR_QUEUE_CLEANUP	: return STR("queue cleanup");
+		case WL_CLIENT_ERROR_CLEANUP		: return STR("queue cleanup");
 		case WL_CLIENT_ERROR_TOO_MANY_INTERFACES:
 			return STR("too many interfaces");
 		case WL_CLIENT_ERROR_TOO_MANY_OBJECTS : return STR("too many objects");

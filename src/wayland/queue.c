@@ -175,8 +175,10 @@ ReleaseQueue(queue *Queue, bool Destroy)
 
 			if (!RefCount) {
 				Assert(Destroyed);
-				Assert(Queue->Redirect != Queue);
-				if (Queue->Redirect) ReleaseQueue(Queue->Redirect, false);
+				queue *Redirect =
+					AtomicFetch(&Queue->Redirect, ATOMIC_FENCE_NONE);
+				Assert(Redirect != Queue);
+				if (Redirect) ReleaseQueue(Redirect, false);
 				Platform_DestroyMutex(&Queue->EventLock);
 				Heap_FreeA(Queue);
 				if (!AtomicSubFetch(&Client->QueueCount, 1)) FreeClient(Client);
@@ -231,16 +233,22 @@ NextEvent(queue *Queue, timeout Timeout)
 			object *Object = GetObject(Client, Event->ObjectId);
 			if (Object) Target = AcquireObjectQueue(Object);
 			if (Target) {
-				Platform_LockMutex(&Target->EventLock);
 				queue *Dest = Target;
-				while (Dest->Redirect) Dest = Dest->Redirect;
+				while (true) {
+					Platform_LockMutex(&Dest->EventLock);
+					queue *Redirect =
+						AtomicFetch(&Dest->Redirect, ATOMIC_FENCE_NONE);
+					if (!Redirect) break;
+					Platform_UnlockMutex(&Dest->EventLock);
+					Dest = Redirect;
+				}
 				if (!(AtomicFetch(&Dest->Ref, ATOMIC_FENCE_NONE) & 1)) {
 					if (Dest->Next) Dest->Last->Next = Event;
 					else Dest->Next = Event;
 					Dest->Last = Event;
 					Queued	   = Event;
 				}
-				Platform_UnlockMutex(&Target->EventLock);
+				Platform_UnlockMutex(&Dest->EventLock);
 				ReleaseQueue(Target, false);
 			}
 
@@ -278,7 +286,6 @@ void
 MergeQueues(queue *Src, queue *Dest)
 {
 	if (!Dest) Dest = Src->Client->DefaultQueue;
-	if (Src == Dest) return;
 	if (Src->Client != Dest->Client) {
 		QueueError(
 			Src,
@@ -290,18 +297,41 @@ MergeQueues(queue *Src, queue *Dest)
 		return;
 	}
 
-	if (Src < Dest) Platform_LockMutex(&Src->EventLock);
-	Platform_LockMutex(&Dest->EventLock);
-	if (Src > Dest) Platform_LockMutex(&Src->EventLock);
-	if (Dest->Next) Dest->Next->Next = Src->Next;
-	else Dest->Next = Src->Next;
-	Dest->Last = Src->Last;
+	while (true) {
+		if (Src == Dest) return;
+
+		if (Src < Dest) Platform_LockMutex(&Src->EventLock);
+		Platform_LockMutex(&Dest->EventLock);
+		if (Src > Dest) Platform_LockMutex(&Src->EventLock);
+
+		queue *Redirect = AtomicFetch(&Dest->Redirect, ATOMIC_FENCE_NONE);
+		if (!Redirect) {
+			usize Ref = AtomicFetch(&Src->Ref, ATOMIC_FENCE_NONE);
+			Platform_UnlockMutex(&Src->EventLock);
+			Platform_UnlockMutex(&Dest->EventLock);
+			if (Ref & 1) return;
+			break;
+		}
+
+		Platform_UnlockMutex(&Src->EventLock);
+		Platform_UnlockMutex(&Dest->EventLock);
+		Dest = Redirect;
+	}
+
+	if (Src->Next && !(AtomicFetch(&Dest->Ref, ATOMIC_FENCE_NONE) & 1)) {
+		if (Dest->Last) Dest->Last->Next = Src->Next;
+		else Dest->Next = Src->Next;
+		Dest->Last = Src->Last;
+		Src->Next  = nullptr;
+		Src->Last  = nullptr;
+	}
+
+	AcquireQueue(Dest);
+	AtomicStore(&Src->Redirect, Dest);
+
 	Platform_UnlockMutex(&Src->EventLock);
 	Platform_UnlockMutex(&Dest->EventLock);
 
-	Src->Redirect = Dest;
-	AcquireQueue(Dest);
 	ReleaseQueue(Src, true);
-
 	WakeReaders(Dest->Client);
 }

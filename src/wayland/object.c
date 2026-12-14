@@ -86,11 +86,11 @@ AcquireObjectQueue(const object *Object)
 	client *Client = ObjectClient(Object);
 	Platform_LockMutex(&Client->QueueLock);
 
-	queue	 *Queue	  = nullptr;
+	queue	 *Queue	  = nullptr, *Redirect;
 	wl_queue *WlQueue = AtomicFetch(&Object->Wl.Queue, ATOMIC_FENCE_NONE);
 	if (WlQueue) {
 		Queue = ToQueue(WlQueue);
-		while (Queue->Redirect) Queue = Queue->Redirect;
+		while ((Redirect = AtomicFetch(&Queue->Redirect))) Queue = Redirect;
 		AcquireQueue(Queue);
 	}
 
@@ -795,6 +795,18 @@ ReleaseObject(client *Client, u32 Id, bool Destroy)
 			}
 
 			if (Queue) ReleaseQueue(Queue, false);
+			if (Id == MIN_CLIENT_OBJECT_ID && !Unpacked.RefCount) {
+				usize QueueCount = AtomicFetch(&Client->QueueCount);
+				if (QueueCount > 1)
+					ClientError(
+						Client,
+						WL_CLIENT_ERROR_CLEANUP,
+						"there are still %zu queue(s) being kept alive by "
+						"unfreed objects",
+						QueueCount - 1
+					);
+				if (!AtomicSubFetch(&Client->QueueCount, 1)) FreeClient(Client);
+			}
 			return;
 		}
 	}

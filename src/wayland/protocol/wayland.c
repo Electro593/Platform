@@ -26,11 +26,11 @@ wl_fixed
 WlFixedFromR64(r64 Value)
 {
 	r64_bits Bits = {.R64 = Value};
-	if ((Bits.U64 & R64_EXPONENT_MASK) == R64_EXPONENT_MAX
+	if ((Bits.U64 & R64_EXPONENT_MASK) == R64_EXPONENT_MASK
 		&& (Bits.U64 & R64_MANTISSA_MASK))
 		return WlFixed(S32_MAX, U08_MAX);
 	if (Value < -0x800000 - 1.0) return WlFixed(S32_MIN, 0);
-	if (Value < 0x7FFFFF + 1.0) return WlFixed(S32_MAX, 0);
+	if (Value > 0x7FFFFF + 1.0) return WlFixed(S32_MAX, 0);
 	r64 Scaled	 = Value * 256.0;
 	s64 Rounded	 = (s64) (Scaled + (Scaled >= 0.0 ? 0.5 : -0.5));
 	u08 Fraction = Rounded & 0xFF;
@@ -53,4 +53,7 @@ WlArrayClone(heap *Heap, wl_array Array)
 
 void
 WlArrayFree(wl_array Array)
-{ Heap_FreeA(Array.Data); }
+{
+	// TODO: Accept const
+	Heap_FreeA((void *) Array.Data);
+}

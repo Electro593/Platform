@@ -19,8 +19,8 @@
 struct client;
 
 typedef struct queue {
-	struct client *Client;
-	struct queue  *Redirect;
+	struct client		 *Client;
+	struct queue * atomic Redirect;
 
 	atomic usize Ref;
 

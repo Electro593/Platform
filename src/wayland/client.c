@@ -62,11 +62,9 @@ PollSocketForRead(sys_fd Socket, sys_fd EventFd, timeout Timeout)
 
 		if (Result < 0) return Result;
 
-		if (PollFds[1].RetEvents & SYS_POLLIN) {
-			u64 Value;
-			Sys_Read(EventFd, &Value, sizeof(Value));
-			return -SYS_EAGAIN;
-		}
+		u64 Event = 0;
+		if (PollFds[1].RetEvents & SYS_POLLIN)
+			Sys_Read(EventFd, &Event, sizeof(Event));
 
 		if (PollFds[0].RetEvents & (SYS_POLLERR | SYS_POLLNVAL))
 			return -SYS_ECONNRESET;
@@ -75,6 +73,7 @@ PollSocketForRead(sys_fd Socket, sys_fd EventFd, timeout Timeout)
 
 		if (PollFds[0].RetEvents & SYS_POLLHUP) return -SYS_ECONNRESET;
 
+		if (Event) return -SYS_EAGAIN;
 		return -SYS_ETIMEDOUT;
 	}
 }
@@ -680,15 +679,6 @@ DestroyClient(client *Client)
 	Client->OutFilesSize = 0;
 	Platform_UnlockMutex(&Client->OutLock);
 
-	usize QueueCount = AtomicSubFetch(&Client->QueueCount, 1);
-	if (QueueCount > 1)
-		ClientError(
-			Client,
-			WL_CLIENT_ERROR_QUEUE_CLEANUP,
-			"there are still %zu created queues which have not been destroyed",
-			QueueCount - 1
-		);
-
 	ReleaseQueue(Client->DefaultQueue, true);
 }
 
@@ -805,16 +795,19 @@ PollInternal(client *Client, timeout Timeout)
 			return nullptr;
 		}
 
-		if (Result == -SYS_EAGAIN)
+		if (Result == -SYS_EAGAIN) {
+			Flush(Client, StartTimeout(0));
 			Result = PollSocketForRead(
 				AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE),
 				Client->EventFd,
 				Timeout
 			);
+		}
 
+		if (Result == -SYS_EAGAIN) return nullptr;
 		if (Result == -SYS_ETIMEDOUT) return nullptr;
 
-		if (Result != -SYS_EAGAIN) {
+		if (Result) {
 			if (Disconnect(Client))
 				ClientError(
 					Client,
