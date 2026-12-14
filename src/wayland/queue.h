@@ -20,6 +20,7 @@ struct client;
 
 typedef struct queue {
 	struct client *Client;
+	struct queue  *Redirect;
 
 	atomic usize Ref;
 
@@ -37,3 +38,5 @@ void   AcquireQueue(queue *Queue);
 void   ReleaseQueue(queue *Queue, bool Destroy);
 
 bool NextEvent(queue *Queue, timeout Timeout);
+
+void MergeQueues(queue *Src, queue *Dest);

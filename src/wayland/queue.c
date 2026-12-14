@@ -35,6 +35,13 @@ WlQueueNext(wl_queue *This, s32 Timeout)
 { return This && NextEvent(ToQueue(This), StartTimeout(Timeout)); }
 
 static void
+WlQueueMerge(wl_queue *This, wl_queue *Dest)
+{
+	if (!This) return;
+	MergeQueues(ToQueue(This), Dest ? ToQueue(Dest) : nullptr);
+}
+
+static void
 WlQueueFree(wl_queue *This)
 {
 	if (!This) return;
@@ -63,8 +70,11 @@ queue *
 CreateQueue(client *Client)
 {
 	Assert(Client);
-	queue QueueDefn =
-		{.Client = Client, .Ref = 1 << 1 | 0, .Wl = {WlQueueNext, WlQueueFree}};
+	queue QueueDefn = {
+		.Client = Client,
+		.Ref	= 1 << 1 | 0,
+		.Wl		= {WlQueueNext, WlQueueMerge, WlQueueFree}
+	};
 
 	queue *Queue = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));
 	if (!Queue) {
@@ -165,6 +175,8 @@ ReleaseQueue(queue *Queue, bool Destroy)
 
 			if (!RefCount) {
 				Assert(Destroyed);
+				Assert(Queue->Redirect != Queue);
+				if (Queue->Redirect) ReleaseQueue(Queue->Redirect, false);
 				Platform_DestroyMutex(&Queue->EventLock);
 				Heap_FreeA(Queue);
 				if (!AtomicSubFetch(&Client->QueueCount, 1)) FreeClient(Client);
@@ -220,11 +232,13 @@ NextEvent(queue *Queue, timeout Timeout)
 			if (Object) Target = AcquireObjectQueue(Object);
 			if (Target) {
 				Platform_LockMutex(&Target->EventLock);
-				if (!(AtomicFetch(&Target->Ref, ATOMIC_FENCE_NONE) & 1)) {
-					if (Target->Next) Target->Last->Next = Event;
-					else Target->Next = Event;
-					Target->Last = Event;
-					Queued		 = Event;
+				queue *Dest = Target;
+				while (Dest->Redirect) Dest = Dest->Redirect;
+				if (!(AtomicFetch(&Dest->Ref, ATOMIC_FENCE_NONE) & 1)) {
+					if (Dest->Next) Dest->Last->Next = Event;
+					else Dest->Next = Event;
+					Dest->Last = Event;
+					Queued	   = Event;
 				}
 				Platform_UnlockMutex(&Target->EventLock);
 				ReleaseQueue(Target, false);
@@ -258,4 +272,36 @@ NextEvent(queue *Queue, timeout Timeout)
 
 	ReleaseQueue(Queue, false);
 	return false;
+}
+
+void
+MergeQueues(queue *Src, queue *Dest)
+{
+	if (!Dest) Dest = Src->Client->DefaultQueue;
+	if (Src == Dest) return;
+	if (Src->Client != Dest->Client) {
+		QueueError(
+			Src,
+			WL_CLIENT_ERROR_CROSSED_DISPLAYS,
+			"cannot merge into the queue at %p because it belongs to a "
+			"different display",
+			&Dest->Wl
+		);
+		return;
+	}
+
+	if (Src < Dest) Platform_LockMutex(&Src->EventLock);
+	Platform_LockMutex(&Dest->EventLock);
+	if (Src > Dest) Platform_LockMutex(&Src->EventLock);
+	if (Dest->Next) Dest->Next->Next = Src->Next;
+	else Dest->Next = Src->Next;
+	Dest->Last = Src->Last;
+	Platform_UnlockMutex(&Src->EventLock);
+	Platform_UnlockMutex(&Dest->EventLock);
+
+	Src->Redirect = Dest;
+	AcquireQueue(Dest);
+	ReleaseQueue(Src, true);
+
+	WakeReaders(Dest->Client);
 }

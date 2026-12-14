@@ -31,18 +31,16 @@ IsSocketConnected(sys_fd Socket)
 	if (Socket < 0) return false;
 
 	while (true) {
-		sys_pollfd Poll	  = {.FileDescriptor = Socket};
+		sys_pollfd Poll	  = {.Fd = Socket};
 		s32		   Result = Sys_Poll(&Poll, 1, 0);
 		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
 		Assert(Result >= 0);
-		return !(
-			Poll.ReturnedEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL)
-		);
+		return !(Poll.RetEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL));
 	}
 }
 
 static s32
-PollSocketForRead(sys_fd Socket, timeout Timeout)
+PollSocketForRead(sys_fd Socket, sys_fd EventFd, timeout Timeout)
 {
 	if (Socket < 0) return -SYS_ECONNRESET;
 
@@ -51,11 +49,11 @@ PollSocketForRead(sys_fd Socket, timeout Timeout)
 		if (Timeout.Milli > 0 && !TimeoutRemainingMilli(Timeout, &Remaining))
 			return -SYS_ETIMEDOUT;
 
-		sys_pollfd Poll = {
-			.FileDescriptor	 = Socket,
-			.RequestedEvents = SYS_POLLIN
+		sys_pollfd PollFds[] = {
+			{.Fd = Socket, .Events = SYS_POLLIN},
+			{.Fd = EventFd, .Events = SYS_POLLIN}
 		};
-		s32 Result = Sys_Poll(&Poll, 1, Remaining);
+		s32 Result = Sys_Poll(PollFds, ARRAY_COUNT(PollFds), Remaining);
 
 		if (Result == -SYS_EINTR) {
 			if (!Timeout.Milli) return -SYS_ETIMEDOUT;
@@ -64,12 +62,18 @@ PollSocketForRead(sys_fd Socket, timeout Timeout)
 
 		if (Result < 0) return Result;
 
-		if (Poll.ReturnedEvents & (SYS_POLLERR | SYS_POLLNVAL))
+		if (PollFds[1].RetEvents & SYS_POLLIN) {
+			u64 Value;
+			Sys_Read(EventFd, &Value, sizeof(Value));
+			return -SYS_EAGAIN;
+		}
+
+		if (PollFds[0].RetEvents & (SYS_POLLERR | SYS_POLLNVAL))
 			return -SYS_ECONNRESET;
 
-		if (Poll.ReturnedEvents & SYS_POLLIN) return 0;
+		if (PollFds[0].RetEvents & SYS_POLLIN) return 0;
 
-		if (Poll.ReturnedEvents & SYS_POLLHUP) return -SYS_ECONNRESET;
+		if (PollFds[0].RetEvents & SYS_POLLHUP) return -SYS_ECONNRESET;
 
 		return -SYS_ETIMEDOUT;
 	}
@@ -85,11 +89,8 @@ PollSocketForWrite(sys_fd Socket, timeout Timeout)
 		if (Timeout.Milli > 0 && !TimeoutRemainingMilli(Timeout, &Remaining))
 			return -SYS_ETIMEDOUT;
 
-		sys_pollfd Poll = {
-			.FileDescriptor	 = Socket,
-			.RequestedEvents = SYS_POLLOUT
-		};
-		s32 Result = Sys_Poll(&Poll, 1, Remaining);
+		sys_pollfd Poll	  = {.Fd = Socket, .Events = SYS_POLLOUT};
+		s32		   Result = Sys_Poll(&Poll, 1, Remaining);
 
 		if (Result == -SYS_EINTR) {
 			if (!Timeout.Milli) return -SYS_ETIMEDOUT;
@@ -98,10 +99,10 @@ PollSocketForWrite(sys_fd Socket, timeout Timeout)
 
 		if (Result < 0) return Result;
 
-		if (Poll.ReturnedEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL))
+		if (Poll.RetEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL))
 			return -SYS_ECONNRESET;
 
-		if (Poll.ReturnedEvents & SYS_POLLOUT) return 0;
+		if (Poll.RetEvents & SYS_POLLOUT) return 0;
 		return -SYS_ETIMEDOUT;
 	}
 }
@@ -395,6 +396,10 @@ void
 WakeReaders(client *Client)
 {
 	AtomicFetchAdd(&Client->InSerial, 1 << 1, ATOMIC_FENCE_STORE);
+
+	u64 Value = 1;
+	Sys_Write(Client->EventFd, &Value, sizeof(Value));
+
 	s32 Result = Sys_Futex(
 		&Client->InSerial,
 		SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
@@ -576,12 +581,13 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 	}
 
 	*Client = (client){
-		.DataSize			  = DataSize,
-		.Data				  = Data,
-		.Heap				  = Heap,
-		.PageExp			  = IntrinBitScanReverse(PageSize),
-		.BufferSize			  = PageSize,
-		.Socket				  = Socket,
+		.DataSize	= DataSize,
+		.Data		= Data,
+		.Heap		= Heap,
+		.PageExp	= IntrinBitScanReverse(PageSize),
+		.BufferSize = PageSize,
+		.Socket		= Socket,
+		.EventFd	= Sys_EventFd2(0, SYS_EFD_NONBLOCK | SYS_EFD_CLOEXEC),
 		.RegisteredInterfaces = (void *) ((u08 *) Data + HeapSize),
 		.QueueCount			  = 1,
 		.InWords			  = CreateRingBuffer(
@@ -611,7 +617,8 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 	Platform_CreateMutex(&Client->IdLock);
 	Platform_CreateMutex(&Client->OutLock);
 
-	if (!Client->RegisteredInterfaces
+	if (Client->EventFd < 0
+		|| !Client->RegisteredInterfaces
 		|| !Client->InWords
 		|| !Client->InFiles
 		|| !Client->OutWords
@@ -688,6 +695,7 @@ DestroyClient(client *Client)
 void
 FreeClient(client *Client)
 {
+	Sys_Close(Client->EventFd);
 	Sys_Close(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);
 
 	Platform_DestroyMutex(&Client->OutLock);
@@ -760,7 +768,7 @@ PollInternal(client *Client, timeout Timeout)
 {
 	Assert(Client);
 
-	while (true) {
+	while (IsConnected(Client)) {
 		event *Event = ReadEvent(Client);
 		if (Event) return Event;
 
@@ -800,12 +808,13 @@ PollInternal(client *Client, timeout Timeout)
 		if (Result == -SYS_EAGAIN)
 			Result = PollSocketForRead(
 				AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE),
+				Client->EventFd,
 				Timeout
 			);
 
 		if (Result == -SYS_ETIMEDOUT) return nullptr;
 
-		if (Result) {
+		if (Result != -SYS_EAGAIN) {
 			if (Disconnect(Client))
 				ClientError(
 					Client,
@@ -815,6 +824,8 @@ PollInternal(client *Client, timeout Timeout)
 			return nullptr;
 		}
 	}
+
+	return nullptr;
 }
 
 s32
@@ -822,7 +833,7 @@ FlushInternal(client *Client, timeout Timeout)
 {
 	Assert(Client);
 
-	while (true) {
+	while (IsConnected(Client)) {
 		if (!Client->OutWordsSize) return 0;
 
 		usize WordsSize = Client->OutWordsSize;
@@ -862,6 +873,8 @@ FlushInternal(client *Client, timeout Timeout)
 			return -SYS_ECONNRESET;
 		}
 	}
+
+	return -SYS_ECONNRESET;
 }
 
 bool

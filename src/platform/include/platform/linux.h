@@ -248,6 +248,12 @@ typedef struct sys_dirent64 {
 	c08					 Name[];
 } sys_dirent64;
 
+typedef enum sys_efd : s32 {
+	SYS_EFD_SEMAPHORE = 0x00001,
+	SYS_EFD_NONBLOCK  = 0x00800,
+	SYS_EFD_CLOEXEC	  = 0x80000,
+} sys_efd;
+
 typedef enum sys_fcntl_op {
 	SYS_F_DUPFD			= 0,
 	SYS_F_DUPFD_CLOEXEC = 1030
@@ -400,9 +406,9 @@ typedef struct sys_rusage {
 } sys_rusage;
 
 typedef struct sys_pollfd {
-	s32 FileDescriptor;
-	s16 RequestedEvents;
-	s16 ReturnedEvents;
+	sys_fd Fd;
+	s16	   Events;
+	s16	   RetEvents;
 } sys_pollfd;
 
 typedef enum sys_poll_event {
@@ -445,8 +451,8 @@ extern s32	 dlclose(void *Handle);
 
 // clang-format off
 #define LINUX_SYSCALLS \
-	SYSCALL(0,   Read,         ssize,   u32 FileDescriptor, c08 *Buffer, u64 Count) \
-	SYSCALL(1,   Write,        ssize,   u32 FileDescriptor, c08 *Buffer, u64 Count) \
+	SYSCALL(0,   Read,         ssize,   u32 FileDescriptor, void *Buffer, u64 Count) \
+	SYSCALL(1,   Write,        ssize,   u32 FileDescriptor, void *Buffer, u64 Count) \
 	SYSCALL(2,   Open,         s32,     c08 *Filename, sys_open_flags Flags, sys_open_mode Mode) \
 	SYSCALL(3,   Close,        s32,     u32 FileDescriptor) \
 	SYSCALL(5,   FileStat,     s32,     u32 FileDescriptor, sys_stat *Stat) \
@@ -476,6 +482,7 @@ extern s32	 dlclose(void *Handle);
 	SYSCALL(217, GetDirEnts64, ssize,   s32 Fd, sys_dirent64 *DirEntriesOut, u32 Count) \
 	SYSCALL(228, GetClockTime, s32,     sys_clock Clock, sys_timespec *Timespec) \
 	SYSCALL(231, ExitGroup,    s32,     s32 Status) \
+	SYSCALL(290, EventFd2,     sys_fd,  s32 InitVal, sys_efd Flags) \
 	SYSCALL(319, MemFdCreate,  sys_fd,  const c08 *Name, sys_mfd Flags) \
 	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)        \
 		// clang-format on

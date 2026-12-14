@@ -33,6 +33,7 @@ typedef struct client {
 	usize BufferSize;
 
 	atomic sys_fd Socket;
+	sys_fd		  EventFd;
 
 	atomic wl_client_error			ClientError;
 	atomic wl_client_error_callback HandleError;

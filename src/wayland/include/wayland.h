@@ -58,10 +58,12 @@ typedef struct wl_interface {
 
 struct wl_queue;
 typedef bool (*wl_queue_Next)(struct wl_queue *This, s32 Timeout);
+typedef void (*wl_queue_Merge)(struct wl_queue *This, struct wl_queue *Dest);
 typedef void (*wl_queue_Free)(struct wl_queue *This);
 
 typedef struct wl_queue {
 	const wl_queue_Next Next;
+	const wl_queue_Merge Merge;
 	const wl_queue_Free Free;
 } wl_queue;
 

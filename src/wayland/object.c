@@ -90,6 +90,7 @@ AcquireObjectQueue(const object *Object)
 	wl_queue *WlQueue = AtomicFetch(&Object->Wl.Queue, ATOMIC_FENCE_NONE);
 	if (WlQueue) {
 		Queue = ToQueue(WlQueue);
+		while (Queue->Redirect) Queue = Queue->Redirect;
 		AcquireQueue(Queue);
 	}
 
@@ -118,7 +119,8 @@ LinkObjectQueue(object *Object, queue *Queue)
 
 	Platform_LockMutex(&Client->QueueLock);
 	wl_queue *OldQueue = AtomicFetch(&Object->Wl.Queue, ATOMIC_FENCE_NONE);
-	if (OldQueue) AtomicStore(&Object->Wl.Queue, &Queue->Wl);
+	if (OldQueue)
+		AtomicStore((wl_queue * atomic *) &Object->Wl.Queue, &Queue->Wl);
 	Platform_UnlockMutex(&Client->QueueLock);
 
 	ReleaseQueue(OldQueue ? ToQueue(OldQueue) : Queue, false);
@@ -130,8 +132,11 @@ UnlinkObjectQueue(object *Object)
 	client *Client = ObjectClient(Object);
 
 	Platform_LockMutex(&Client->QueueLock);
-	wl_queue *WlQueue =
-		AtomicExchange(&Object->Wl.Queue, nullptr, ATOMIC_FENCE_NONE);
+	wl_queue *WlQueue = AtomicExchange(
+		(wl_queue * atomic *) &Object->Wl.Queue,
+		nullptr,
+		ATOMIC_FENCE_NONE
+	);
 	Platform_UnlockMutex(&Client->QueueLock);
 
 	return WlQueue ? ToQueue(WlQueue) : nullptr;
