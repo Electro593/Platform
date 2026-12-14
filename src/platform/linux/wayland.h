@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include <platform/linux.h>
+#include <platform/linux/drm.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -21,22 +23,7 @@
 #include <wayland/stable-xdg-shell.h>
 #include <wayland/unstable-relative-pointer-v1.h>
 
-// typedef struct wayland_dmabuf_tranche_entry {
-// 	wayland_array									   Device;
-// 	wayland_array									   FormatIndices;
-// 	wayland_zwp_linux_dmabuf_feedback_v1_tranche_flags Flags;
-// } wayland_dmabuf_tranche_entry;
-
-// typedef struct wayland_dmabuf_format_entry {
-// 	drm_format			Format;
-// 	drm_format_modifier Modifier;
-// } wayland_dmabuf_format_entry;
-
 // typedef struct wayland_window_state {
-// 	b08 Initialized;
-
-// 	wayland_surface		 *Surface;
-// 	wayland_xdg_surface	 *XdgSurface;
 // 	wayland_xdg_toplevel *XdgToplevel;
 
 // 	s32 Width;
@@ -49,14 +36,9 @@
 
 // typedef struct wayland_state {
 // 	s32					DrmFd;
-// 	drm_format			DrmFormat;
-// 	drm_format_modifier DrmFormatModifier;
 
 // 	gbm Gbm;
 // 	egl Egl;
-
-// 	mutex_handle SyncLock;
-// 	b08			 Syncing;
 
 // 	usize						 DrmFormatsSize;
 // 	wayland_dmabuf_format_entry *DrmFormats;
@@ -70,10 +52,46 @@
 // 	v2s32					 PreferredWindowSize;
 // } wayland_state;
 
+typedef struct buffer_fmt_mod {
+	drm_format			Format;
+	drm_format_modifier Modifier;
+} buffer_fmt_mod;
+
+typedef struct buffer_tranche {
+	drm_device *Device;
+	array_list	FmtModIndices;
+
+	zwp_linux_dmabuf_feedback_v1_tranche_flags Flags;
+} buffer_tranche;
+
+typedef struct buffer_feedback {
+	bool						  IsDone;
+	zwp_linux_dmabuf_feedback_v1 *Feedback;
+
+	usize					  FmtModCount;
+	buffer_fmt_mod * nullable FmtMods;
+
+	drm_device *MainDevice;
+
+	buffer_tranche PartialTranche;
+	array_list	   Tranches;
+} buffer_feedback;
+
 typedef struct surface_state {
+	wl_surface * nullable	Surface;
+	xdg_surface * nullable	XdgSurface;
+	xdg_toplevel * nullable XdgToplevel;
+
+	buffer_feedback Feedback;
+
+	v2s32 Size;
+	v2s32 Bounds;
+	wl_array States;
+	wl_array Capabilities;
 } surface_state;
 
 typedef struct seat_state {
+	wl_seat * nullable Seat;
 	wl_seat_capability Capabilities;
 	string			   Name;
 
@@ -94,26 +112,29 @@ typedef struct display_state {
 	heap * nonnull Heap;
 
 	wl_registry * nonnull Registry;
+	wl_fixes * nullable	  Fixes;
 	hashmap				  Globals;
 
 	thread_handle EventThread;
 
-	wl_compositor * nullable				   Compositor;
-	wl_fixes * nullable						   Fixes;
-	wl_seat * nullable						   Seat;
-	xdg_wm_base * nullable					   WmBase;
-	zwp_linux_dmabuf_v1 * nullable			   Dmabuf;
 	zwp_relative_pointer_manager_v1 * nullable RelPtrMgr;
 
-	seat_state SeatState;
+	zwp_linux_dmabuf_v1 * nullable Dmabuf;
+	hashmap						   LegacyFmtMods;
+	bool						   HasDefaultFeedback;
+	buffer_feedback				   DefaultFeedback;
 
-	wl_surface	 *Surface;
-	surface_state SurfaceState;
+	wl_compositor * nullable Compositor;
+	xdg_wm_base * nullable	 WmBase;
 } display_state;
 
-exported wl_display * nullable CreateWaylandDisplay(heap * nonnull Heap);
+wl_display * nullable CreateWaylandDisplay(heap * nonnull Heap);
+void				  DestroyWaylandDisplay(wl_display					*nullable Display);
 
-// exported void Wayland_Deinit(void);
-// exported wayland_surface *
-// Wayland_CreateGLWindow(c08 *Title, usize Width, usize Height);
-// exported void Wayland_SwapBuffers(void);
+wl_surface * nullable CreateWaylandSurface(
+	wl_display * nonnull Display,
+	string				 Title,
+	s32					 Width,
+	s32					 Height
+);
+void DestroyWaylandSurface(wl_surface * nullable Surface);

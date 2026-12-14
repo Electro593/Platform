@@ -16,6 +16,10 @@
 #include <util/string.h>
 #include <util/vector.h>
 
+#ifdef _LINUX
+	#include <wayland/core.h>
+#endif
+
 typedef void func_Module_Load(platform_state *State, platform_module *Module);
 typedef void func_Module_Init(platform_state *State);
 typedef void func_Module_Update(platform_state *State);
@@ -345,13 +349,12 @@ struct platform_state {
 #if defined(_LINUX)
 	usize PageSize;
 
-	// wayland_api_state WaylandApi;
-	// wayland_state	  Wayland;
+	wl_display *Display;
 #endif
 };
 
 exported void Platform_Exit(u32 ExitCode);
-exported void Platform_CreateWindow(c08 *Name, u32 Width, u32 Height);
+exported bool Platform_CreateWindow(const char * nonnull Name, u32 Width, u32 Height);
 exported void Platform_SwapBuffers(void);
 exported void Platform_Assert(
 	const char *File,

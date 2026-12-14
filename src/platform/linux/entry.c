@@ -7,6 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "wayland.h"
+
+#include <platform/linux/gbm.h>
 #if defined(_X64)
 
 __asm__(
@@ -99,6 +102,7 @@ Platform_LoadOpenGL(void)
 		Sys_Exit(-1);
 	}
 
+	LoadGbm();
 	LoadEgl();
 
 #define X(N, R, ...)                                                  \
@@ -111,17 +115,22 @@ Platform_LoadOpenGL(void)
 	return &OpenGLFuncs;
 }
 
-void
-Platform_CreateWindow(c08 *Name, u32 Width, u32 Height)
+bool
+Platform_CreateWindow(const char * nonnull Name, u32 Width, u32 Height)
 {
 	Assert(OpenGLFuncs.Initialized);
-	if (Wayland_TryInit()) Wayland_CreateGLWindow(Name, Width, Height);
+	if (!_G.Display) {
+		_G.Display = CreateWaylandDisplay(_G.Heap);
+		if (_G.Display && OpenGLFuncs.Initialized)
+			return CreateWaylandGLWindow(Name, Width, Height);
+	}
+	return false;
 }
 
 void
 Platform_SwapBuffers(void)
 {
-	if (Wayland_IsConnected()) Wayland_SwapBuffers();
+	if (_G.Display && _G.Display->IsConnected(_G.Display)) SwapWaylandBuffers();
 }
 
 vptr
@@ -643,7 +652,9 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 		Platform_UnloadModule(Module);
 	}
 
-	Wayland_Deinit();
+	DestroyWaylandDisplay(_G.Display);
+	UnloadEgl();
+	UnloadGbm();
 
 	Heap_FreeA(_G.Args);
 	HashMap_Free(&_G.EnvTable);

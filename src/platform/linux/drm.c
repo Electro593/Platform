@@ -10,6 +10,7 @@
 #include <platform/linux.h>
 #include <platform/linux/drm.h>
 #include <shared.h>
+#include <util/memory.h>
 #include <util/string.h>
 
 #define DRM_DEV_MAJOR 226
@@ -26,6 +27,13 @@
 #define DRM_IOCTL_BASE		'd'
 #define DRM_IOCTL_GET_MAGIC DRM_IOR(0x02, u32)
 
+typedef struct drm_device {
+	sys_dev Dev;
+	sys_fd	Fd;
+
+	string Path;
+} drm_device;
+
 static s32
 DrmIoCtl(sys_fd Fd, usize Op, void * nonnull Data)
 {
@@ -41,26 +49,15 @@ s32
 GetDrmMagicNumber(sys_fd Fd, u32 * nonnull MagicOut)
 { return DrmIoCtl(Fd, DRM_IOCTL_GET_MAGIC, MagicOut); }
 
-drm_node_type
-GetDrmNodeType(sys_fd Fd)
+bool
+DrmDevicesAreEqual(drm_device *A, drm_device *B)
 {
-	sys_stat Stat;
-	s32		 Result = Sys_FileStat(Fd, &Stat);
-	if (Result < 0) return Result;
-
-	s32 Major = SYS_DEV_MAJOR(Stat.SpecialDeviceId);
-	s32 Minor = SYS_DEV_MINOR(Stat.SpecialDeviceId);
-
-	if (Major != DRM_DEV_MAJOR) return -SYS_EINVAL;
-
-	drm_node_type NodeType = Minor >> 6;
-	if (NodeType >= 0 && NodeType < DRM_NODE_TYPE_COUNT) return NodeType;
-
-	return -SYS_ENODEV;
+	if (!A || !B) return A == B;
+	return !String_Cmp(A->Path, B->Path);
 }
 
-sys_fd
-OpenDrmDriver(string Name)
+static s32
+OpenDrmDevice(string Name)
 {
 	sys_fd Fd = Sys_Open(Name.Text, SYS_OPEN_READWRITE | SYS_OPEN_CLOEXEC, 0);
 	if (Fd < 0) return Fd;
@@ -75,15 +72,13 @@ OpenDrmDriver(string Name)
 	return Fd;
 }
 
-s32
-CloseDrmDriver(sys_fd Fd)
-{ return Sys_Close(Fd); }
-
-s32
-OpenDrmRenderNodeFromDevice(sys_dev DeviceId)
+drm_device * nullable
+OpenDrmRenderNodeFromDevice(heap * nonnull Heap, sys_dev Dev)
 {
-	u32 Major = SYS_DEV_MAJOR(DeviceId);
-	u32 Minor = SYS_DEV_MINOR(DeviceId);
+	Stack_Push();
+
+	u32 Major = SYS_DEV_MAJOR(Dev);
+	u32 Minor = SYS_DEV_MINOR(Dev);
 
 	string PathName = FNStringL("/sys/dev/char/%d:%d/device/drm", Major, Minor);
 	sys_fd PathFd	= Sys_Open(
@@ -91,36 +86,43 @@ OpenDrmRenderNodeFromDevice(sys_dev DeviceId)
 		SYS_OPEN_READONLY | SYS_OPEN_DIRECTORY | SYS_OPEN_CLOEXEC,
 		0
 	);
-	if (PathFd < 0) return PathFd;
-	ssize FdResult = 0;
+	if (PathFd < 0) return nullptr;
 
 	sys_dirent64		   DirEntries[16];
 	sys_dirent64 * nonnull Entry;
 	while (true) {
-		FdResult = Sys_GetDirEnts64(PathFd, DirEntries, sizeof(DirEntries));
-		if (FdResult < 0) break;
-		if (FdResult == 0) {
-			FdResult = -SYS_ENODEV;
-			break;
-		}
+		ssize Result = Sys_GetDirEnts64(PathFd, DirEntries, sizeof(DirEntries));
+		if (Result <= 0) break;
 
 		Entry = DirEntries;
-		while (FdResult > 0) {
+		while (Result > 0) {
 			string EntryName = CString(Entry->Name);
 			if (String_BeginsWith(EntryName, CStringL("renderD"))) {
-				string Path		= FNStringL("/dev/dri/%s", EntryName);
-				sys_fd DriverFd = OpenDrmDriver(Path);
-				if (DriverFd >= 0) {
+				string Path = FNStringL("/dev/dri/%s", EntryName);
+				sys_fd Fd	= OpenDrmDevice(Path);
+				if (Fd >= 0) {
 					Sys_Close(PathFd);
-					return DriverFd;
+					drm_device *Device =
+						Heap_AllocateA(Heap, sizeof(drm_device));
+					*Device = (drm_device){Dev, Fd, HString(Heap, PathName)};
+					Stack_Pop();
+					return Device;
 				}
 			}
 
-			FdResult -= Entry->EntrySize;
-			Entry	  = (void *) ((usize) Entry + Entry->EntrySize);
+			Result -= Entry->EntrySize;
+			Entry	= (void *) ((usize) Entry + Entry->EntrySize);
 		}
 	}
 
 	Sys_Close(PathFd);
-	return FdResult;
+	return nullptr;
+}
+
+void
+CloseDrmDevice(drm_device * nullable Device)
+{
+	if (!Device) return;
+	Sys_Close(Device->Fd);
+	Heap_FreeA(Device->Path.Text);
 }

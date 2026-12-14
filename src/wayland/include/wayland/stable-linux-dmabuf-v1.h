@@ -80,12 +80,12 @@ typedef enum zwp_linux_buffer_params_v1_flags : u32 {
 		ZWP_LINUX_DMABUF_V1)                                  \
 	Req(D(C, Destroy))                                        \
 	Evt(O(C, Done))                                           \
-	Evt(O(C, Format_table), F(Fd), U(Size))                   \
-	Evt(O(C, Main_device, 1, 6), A(Device))                   \
-	Evt(O(C, Tranche_done))                                   \
-	Evt(O(C, Tranche_target_device), A(Device))               \
-	Evt(O(C, Tranche_formats), A(Indices))                    \
-	Evt(O(C, Tranche_flags),                                  \
+	Evt(O(C, FormatTable), F(Fd), U(Size))                    \
+	Evt(O(C, MainDevice, 1, 6), A(Device))                    \
+	Evt(O(C, TrancheDone))                                    \
+	Evt(O(C, TrancheTargetDevice), A(Device))                 \
+	Evt(O(C, TrancheFormats), A(Indices))                     \
+	Evt(O(C, TrancheFlags),                                   \
 		U(Flags, zwp_linux_dmabuf_feedback_v1_tranche_flags))
 
 typedef enum zwp_linux_dmabuf_feedback_v1_tranche_flags : u32 {

@@ -221,8 +221,8 @@ ArrayList_At(array_list *List, u32 Index)
 	return List->Data + Index * List->ValueSize;
 }
 
-vptr
-ArrayList_Push(array_list *List)
+void
+ArrayList_Push(array_list *List, void *Value)
 {
 	Assert(ArrayList_Validate(List));
 	Assert(List->Count + 1 > 0);
@@ -230,7 +230,8 @@ ArrayList_Push(array_list *List)
 	ArrayList_Reserve(List, List->Count + 1);
 	List->Count++;
 
-	return ArrayList_At(List, List->Count - 1);
+	void *Ref = ArrayList_At(List, List->Count - 1);
+	Mem_Cpy(Ref, Value, List->ValueSize);
 }
 
 void
@@ -243,6 +244,13 @@ ArrayList_Pop(array_list *List, vptr ValueOut)
 	Debug_FillDeleted(EntryRef, List->ValueSize);
 
 	List->Count--;
+}
+
+void
+ArrayList_Reset(array_list *List)
+{
+	if (!List) return;
+	List->Count = 0;
 }
 
 void

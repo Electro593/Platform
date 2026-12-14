@@ -215,8 +215,8 @@ s64 Platform_WindowCallback(
 	s64			 LParam
 );
 
-void
-Platform_CreateWindow(c08 *Name, u32 Width, u32 Height)
+bool
+Platform_CreateWindow(const char * nonnull Name, u32 Width, u32 Height)
 {
 	Assert(OpenGLFuncs.Initialized);
 	u32 Error = 0;
@@ -343,6 +343,8 @@ Platform_CreateWindow(c08 *Name, u32 Width, u32 Height)
 
 	Success = WGL_MakeCurrent(DeviceContext, RenderContext);
 	Assert(Success || !(Error = Win32_GetLastError()));
+
+	return true;
 }
 
 void

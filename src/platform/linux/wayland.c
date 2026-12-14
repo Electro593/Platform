@@ -12,6 +12,7 @@
 #include "../module.h"
 
 #include <platform/linux.h>
+#include <platform/linux/drm.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -37,79 +38,18 @@
 // }
 
 // void
-// Wayland_XdgSurface_Configure(wayland_xdg_surface *This, u32 Serial)
+// Wayland_Callback_Done_Frame(wayland_callback *This, u32 CallbackData)
 // {
-// 	Wayland_DebugLog(
-// 		This,
-// 		"Requested configure. Acknowledging with serial "
-// 		"%u\n",
-// 		Serial
-// 	);
+// 	Wayland_DebugLog(This, "Notified of frame at time %d\n", CallbackData);
 
-// 	Wayland_XdgSurface_AckConfigure(This, Serial);
-// }
+// 	wayland_window_state *Window = &_G.Wayland.Window;
 
-// void
-// Wayland_XdgToplevel_Configure(
-// 	wayland_xdg_toplevel *This,
-// 	s32					  Width,
-// 	s32					  Height,
-// 	wayland_array		  States
-// )
-// {
-// 	Wayland_DebugLog(
-// 		This,
-// 		"Requested configure with dimensions %dx%d and "
-// 		"states:",
-// 		Width,
-// 		Height
-// 	);
+// 	wayland_callback *FrameCallback = Wayland_Surface_Frame(Window->Surface);
+// 	FrameCallback->Done				= Wayland_Callback_Done_Frame;
+// 	Wayland_LinkEventQueue((vptr) FrameCallback, &_G.Wayland.EventQueue);
 
-// 	for (usize I = 0; I < States.Size / 4; I++)
-// 		FPrintL("%s %d", CString(I ? "," : ""), States.Data[I]);
-// 	FPrintL("\n");
-// }
-
-// void
-// Wayland_XdgToplevel_Close(wayland_xdg_toplevel *This)
-// {
-// 	Wayland_DebugLog(This, "Requested to close\n");
-
-// 	_G.ExecutionState		 = EXECUTION_ENDED;
-// 	_G.Wayland.ThreadRunning = FALSE;
-// }
-
-// void
-// Wayland_XdgToplevel_ConfigureBounds(
-// 	wayland_xdg_toplevel *This,
-// 	s32					  Width,
-// 	s32					  Height
-// )
-// {
-// 	Wayland_DebugLog(
-// 		This,
-// 		"Requested to constrain bounds to %dx%d\n",
-// 		Width,
-// 		Height
-// 	);
-
-// 	if (Width || Height) {
-// 		_G.Wayland.MaxWindowSize.X = Width;
-// 		_G.Wayland.MaxWindowSize.Y = Height;
-// 	}
-// }
-
-// void
-// Wayland_XdgToplevel_WmCapabilities(
-// 	wayland_xdg_toplevel *This,
-// 	wayland_array		  Capabilities
-// )
-// {
-// 	Wayland_DebugLog(This, "Advertized window manager capabilities:");
-
-// 	for (usize I = 0; I < Capabilities.Size / 4; I++)
-// 		FPrintL("%s %d", CString(I ? "," : ""), Capabilities.Data[I]);
-// 	FPrintL("\n");
+// 	Window->FrameCallback = FrameCallback;
+// 	Wayland_SwapBuffers();
 // }
 
 // void
@@ -136,170 +76,328 @@
 // Wayland_ZwpLinuxBufferParamsV1_Failed(wayland_zwp_linux_buffer_params_v1
 // *This) { Wayland_DebugLog(This, "Failed to create dmabuf buffer\n"); }
 
-// void
-// Wayland_ZwpLinuxDmabufFeedbackV1_Done(
-// 	wayland_zwp_linux_dmabuf_feedback_v1 *This
-// )
-// {
-// 	Wayland_DebugLog(This, "Feedback is complete\n");
+static void
+DestroyBufferFeedback(buffer_feedback * nonnull Feedback)
+{
+	if (Feedback->FmtMods)
+		Sys_MUnmap(
+			Feedback->FmtMods,
+			Feedback->FmtModCount * sizeof(buffer_fmt_mod)
+		);
 
-// 	if (_G.Wayland.DrmFormat) {
-// 		c08 *C = (c08 *) &_G.Wayland.DrmFormat;
-// 		Wayland_DebugLog(
-// 			This,
-// 			"- Selected Format: %#x ('%c%c%c%c')\n",
-// 			_G.Wayland.DrmFormat,
-// 			C[0],
-// 			C[1],
-// 			C[2],
-// 			C[3]
-// 		);
-// 		Wayland_DebugLog(
-// 			This,
-// 			"- Selected Modifier: %0#18llx\n",
-// 			_G.Wayland.DrmFormatModifier
-// 		);
-// 	}
+	CloseDrmDevice(Feedback->MainDevice);
+	CloseDrmDevice(Feedback->PartialTranche.Device);
+	ArrayList_Free(&Feedback->PartialTranche.FmtModIndices);
 
-// 	Sys_MUnmap(_G.Wayland.DrmFormats, _G.Wayland.DrmFormatsSize);
-// 	_G.Wayland.DrmFormats	  = NULL;
-// 	_G.Wayland.DrmFormatsSize = 0;
-// }
+	ARRAY_LIST_FOREACH (&Feedback->Tranches, buffer_tranche) {
+		CloseDrmDevice(Feedback->PartialTranche.Device);
+		ArrayList_Free(&It.FmtModIndices);
+	}
 
-// void
-// Wayland_ZwpLinuxDmabufFeedbackV1_FormatTable(
-// 	wayland_zwp_linux_dmabuf_feedback_v1 *This,
-// 	s32									  Fd,
-// 	u32									  Size
-// )
-// {
-// 	Wayland_DebugLog(This, "Sent format table (fd %d, %d bytes)\n", Fd, Size);
+	ArrayList_Free(&Feedback->Tranches);
+	if (Feedback->Feedback) Feedback->Feedback->Do->Destroy(Feedback->Feedback);
 
-// 	vptr FormatData =
-// 		Sys_MMap(NULL, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
-// 	Assert(FormatData && (usize) FormatData <= (usize) -4096);
-// 	Sys_Close(Fd);
+	*Feedback = (buffer_feedback){};
+}
 
-// 	_G.Wayland.DrmFormatsSize = Size;
-// 	_G.Wayland.DrmFormats	  = FormatData;
-// }
+static void
+HandleDmabufFeedbackFormatTable(
+	zwp_linux_dmabuf_feedback_v1 * nonnull This,
+	wl_file								   Fd,
+	wl_uint								   Size
+)
+{
+	buffer_feedback *Feedback = This->UserData;
 
-// void
-// Wayland_ZwpLinuxDmabufFeedbackV1_MainDevice(
-// 	wayland_zwp_linux_dmabuf_feedback_v1 *This,
-// 	wayland_array						  Device
-// )
-// {
-// 	Wayland_DebugLog(
-// 		This,
-// 		"Sent main device (%d bytes, %#llx)\n",
-// 		Device.Size,
-// 		*(u64 *) Device.Data
+	if (Feedback->FmtMods)
+		Sys_MUnmap(
+			Feedback->FmtMods,
+			Feedback->FmtModCount * sizeof(buffer_fmt_mod)
+		);
+
+	Feedback->FmtModCount = Size / sizeof(buffer_fmt_mod);
+	Feedback->FmtMods =
+		Sys_MMap(nullptr, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
+
+	if ((usize) Feedback->FmtMods >= (usize) -SYS_MAX_ERRNO)
+		Feedback->FmtMods = nullptr;
+
+	Sys_Close(Fd);
+}
+
+static void
+HandleDmabufFeedbackMainDevice(
+	zwp_linux_dmabuf_feedback_v1 * nonnull This,
+	wl_array							   Device
+)
+{
+	display_state	*State	  = This->Display->UserData;
+	buffer_feedback *Feedback = This->UserData;
+
+	sys_dev Dev = 0;
+	Mem_Cpy(&Dev, Device.Data, MIN(Device.Size, sizeof(sys_dev)));
+
+	CloseDrmDevice(Feedback->MainDevice);
+	Feedback->MainDevice = OpenDrmRenderNodeFromDevice(State->Heap, Dev);
+}
+
+static void
+HandleDmabufFeedbackTrancheTargetDevice(
+	zwp_linux_dmabuf_feedback_v1 * nonnull This,
+	wl_array							   Device
+)
+{
+	display_state	*State	  = This->Display->UserData;
+	buffer_feedback *Feedback = This->UserData;
+
+	sys_dev Dev = 0;
+	Mem_Cpy(&Dev, Device.Data, MIN(Device.Size, sizeof(sys_dev)));
+
+	CloseDrmDevice(Feedback->PartialTranche.Device);
+	Feedback->PartialTranche.Device =
+		OpenDrmRenderNodeFromDevice(State->Heap, Dev);
+}
+
+static void
+HandleDmabufFeedbackTrancheFormats(
+	zwp_linux_dmabuf_feedback_v1 * nonnull This,
+	wl_array							   Indices
+)
+{
+	display_state	*State	  = This->Display->UserData;
+	buffer_feedback *Feedback = This->UserData;
+
+	usize IndexCount = Indices.Size / sizeof(u16);
+	u16	 *Values	 = (u16 *) Indices.Data;
+
+	if (!Feedback->PartialTranche.FmtModIndices.Data)
+		Feedback->PartialTranche.FmtModIndices =
+			ArrayList_Init(State->Heap, sizeof(u16), IndexCount);
+
+	for (usize I = 0; I < IndexCount; I++)
+		ArrayList_Push(&Feedback->PartialTranche.FmtModIndices, &Values[I]);
+}
+
+static void
+HandleDmabufFeedbackTrancheFlags(
+	zwp_linux_dmabuf_feedback_v1 * nonnull	   This,
+	zwp_linux_dmabuf_feedback_v1_tranche_flags Flags
+)
+{
+	buffer_feedback *Feedback	   = This->UserData;
+	Feedback->PartialTranche.Flags = Flags;
+}
+
+static void
+HandleDmabufFeedbackTrancheDone(zwp_linux_dmabuf_feedback_v1 * nonnull This)
+{
+	buffer_feedback *Feedback = This->UserData;
+
+	if (Feedback->IsDone) {
+		Feedback->IsDone = false;
+
+		ARRAY_LIST_FOREACH (&Feedback->Tranches, buffer_tranche) {
+			CloseDrmDevice(It.Device);
+			ArrayList_Free(&It.FmtModIndices);
+		}
+
+		ArrayList_Reset(&Feedback->Tranches);
+	}
+
+	ArrayList_Push(&Feedback->Tranches, &Feedback->PartialTranche);
+	Feedback->PartialTranche = (buffer_tranche){};
+}
+
+static void
+HandleDmabufFeedbackDone(zwp_linux_dmabuf_feedback_v1 * nonnull This)
+{
+	buffer_feedback *Feedback = This->UserData;
+	Feedback->IsDone		  = true;
+
+	if (Feedback->MainDevice) {
+		ARRAY_LIST_FOREACH_PTR (&Feedback->Tranches, buffer_tranche) {
+			if (!DrmDevicesAreEqual(Feedback->MainDevice, It->Device)) continue;
+			It->Flags |= ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING;
+			break;
+		}
+		CloseDrmDevice(Feedback->MainDevice);
+		Feedback->MainDevice = nullptr;
+	}
+}
+
+static void
+HandleDmabufFormat(zwp_linux_dmabuf_v1 * nonnull This, drm_format Format)
+{
+	display_state *State = This->Display->UserData;
+	HashMap_Set(
+		&State->LegacyFmtMods,
+		&(buffer_fmt_mod){Format, DRM_FORMAT_MOD_INVALID},
+		nullptr,
+		nullptr,
+		nullptr
+	);
+}
+
+static void
+HandleDmabufModifier(
+	zwp_linux_dmabuf_v1 * nonnull This,
+	drm_format					  Format,
+	wl_uint						  ModifierHigh,
+	wl_uint						  ModifierLow
+)
+{
+	display_state *State = This->Display->UserData;
+	HashMap_Set(
+		&State->LegacyFmtMods,
+		&(buffer_fmt_mod){Format, (u64) ModifierHigh << 32 | ModifierLow},
+		nullptr,
+		nullptr,
+		nullptr
+	);
+}
+
+static void
+HandleXdgSurfaceConfigure(xdg_surface * nonnull This, wl_uint Serial)
+{
+	// 	if (!_G.Wayland.DrmFormat) goto error;
+
+	// 	Wayland_ZwpLinuxDmabufFeedbackV1_Destroy(Feedback);
+	// 	Feedback = NULL;
+
+	// 	usize BufferSize = 4 * Width * Height;
+
+	// 	wayland_zwp_linux_buffer_params_v1 *BufferParams[2];
+	// 	for (usize I = 0; I < 2; I++) {
+	// 		BufferParams[I] =
+	// 			Wayland_ZwpLinuxDmabufV1_CreateParams(_G.Wayland.ZwpLinuxDmabufV1);
+	// 		BufferParams[I]->Created = Wayland_ZwpLinuxBufferParamsV1_Created;
+	// 		BufferParams[I]->Failed	 = Wayland_ZwpLinuxBufferParamsV1_Failed;
+	// 		Wayland_LinkEventQueue((vptr) BufferParams[I],
+	// &_G.Wayland.EventQueue);
+
+	// 		gbm_bo *Bo = _G.Wayland.Gbm.BufferObjects[I];
+	// 		Wayland_ZwpLinuxBufferParamsV1_Add(
+	// 			BufferParams[I],
+	// 			Gbm_BoGetFd(Bo),
+	// 			0,
+	// 			0,
+	// 			Gbm_BoGetStride(Bo),
+	// 			Gbm_BoGetModifier(Bo) >> 32,
+	// 			Gbm_BoGetModifier(Bo) & 0xFFFFFFFF
+	// 		);
+	// 		Wayland_ZwpLinuxBufferParamsV1_Create(
+	// 			BufferParams[I],
+	// 			Gbm_BoGetWidth(Bo),
+	// 			Gbm_BoGetHeight(Bo),
+	// 			Gbm_BoGetFormat(Bo),
+	// 			0
+	// 		);
+	// 	}
+
+	// 	Wayland_SyncAndHandleEvents();
+
+	// 	for (usize I = 0; I < 2; I++)
+	// 		Wayland_ZwpLinuxBufferParamsV1_Destroy(BufferParams[I]);
+	// TODO
+
+// 	b08 GbmStatus = Gbm_Init(
+// 		_G.Wayland.DrmFd,
+// 		Width,
+// 		Height,
+// 		_G.Wayland.DrmFormat,
+// 		_G.Wayland.DrmFormatModifier,
+// 		&_G.Wayland.Gbm
 // 	);
-// }
 
-// void
-// Wayland_ZwpLinuxDmabufFeedbackV1_TrancheDone(
-// 	wayland_zwp_linux_dmabuf_feedback_v1 *This
-// )
-// { Wayland_DebugLog(This, "Tranche feedback is complete\n"); }
+// 	if (!GbmStatus) goto error;
+	
+// 	if (!Egl_Init(&_G.Wayland.Gbm, _G.Heap, &_G.Wayland.Egl)) goto error;
 
-// void
-// Wayland_ZwpLinuxDmabufFeedbackV1_TrancheTargetDevice(
-// 	wayland_zwp_linux_dmabuf_feedback_v1 *This,
-// 	wayland_array						  Device
-// )
-// {
-// 	Wayland_DebugLog(
-// 		This,
-// 		"Sent tranche target device (%d bytes, %#llx)\n",
-// 		Device.Size,
-// 		*(u64 *) Device.Data
-// 	);
+// 	Buffer1 = _G.Wayland.Window.Buffers[0];
+// 	Buffer2 = _G.Wayland.Window.Buffers[1];
+// 	if (!Buffer1 || !Buffer2) goto error;
 
-// 	Assert(Device.Size == sizeof(sys_dev));
-// 	sys_dev DeviceId = Device.Data[0];
-// 	if (Device.Size == 8) DeviceId |= (sys_dev) Device.Data[1] << 32;
-
-// 	s32 Fd = Drm_OpenRenderNodeFromDevice(DeviceId);
-// 	if (Fd < 0) {
-// 		Wayland_DebugLog(This, "Failed to open device node! code %d\n", -Fd);
-// 		goto error;
-// 	}
-
-// 	s32 NodeType = Drm_GetNodeType(Fd);
-// 	if (NodeType < 0) goto error;
-
-// 	_G.Wayland.DrmFd = Fd;
-// 	return;
-
-// error:
-// 	if (Fd >= 0) Drm_CloseDriver(Fd);
-// }
-
-// void
-// Wayland_ZwpLinuxDmabufFeedbackV1_TrancheFormats(
-// 	wayland_zwp_linux_dmabuf_feedback_v1 *This,
-// 	wayland_array						  Indices
-// )
-// {
-// 	Wayland_DebugLog(This, "Sent supported format indices for this tranche\n");
-
-// 	if (_G.Wayland.DrmFormat) return;
-
-// 	u16	 *IndicesData = (u16 *) Indices.Data;
-// 	usize IndexCount  = Indices.Size / sizeof(u16);
-// 	for (usize I = 0; I < IndexCount; I++) {
-// 		u16 Index = IndicesData[I];
-
-// 		wayland_dmabuf_format_entry Format = _G.Wayland.DrmFormats[Index];
-
-// 		b08 FormatMatches	= Format.Format == DRM_FORMAT_XRGB8888
-// 						   || Format.Format == DRM_FORMAT_XBGR8888
-// 						   || Format.Format == DRM_FORMAT_ARGB8888;
-// 		b08 ModifierMatches = Format.Modifier == DRM_FORMAT_MOD_INVALID;
-// 		if (FormatMatches && ModifierMatches) {
-// 			_G.Wayland.DrmFormat		 = Format.Format;
-// 			_G.Wayland.DrmFormatModifier = Format.Modifier;
-// 		}
-// 		c08 *C = (c08 *) &Format.Format;
-// 		Wayland_DebugLog(
-// 			This,
-// 			"- Format %#x ('%c%c%c%c'), Modifier %0#18llx\n",
-// 			Format.Format,
-// 			C[0],
-// 			C[1],
-// 			C[2],
-// 			C[3],
-// 			Format.Modifier
-// 		);
-// 	}
-// }
-
-// void
-// Wayland_ZwpLinuxDmabufFeedbackV1_TrancheFlags(
-// 	wayland_zwp_linux_dmabuf_feedback_v1			  *This,
-// 	wayland_zwp_linux_dmabuf_feedback_v1_tranche_flags Flags
-// )
-// { Wayland_DebugLog(This, "Sent flags for this tranche: %#x\n", Flags); }
-
-// void
-// Wayland_Callback_Done_Frame(wayland_callback *This, u32 CallbackData)
-// {
-// 	Wayland_DebugLog(This, "Notified of frame at time %d\n", CallbackData);
+// 	Wayland_Surface_Commit(Surface);
 
 // 	wayland_window_state *Window = &_G.Wayland.Window;
 
-// 	wayland_callback *FrameCallback = Wayland_Surface_Frame(Window->Surface);
-// 	FrameCallback->Done				= Wayland_Callback_Done_Frame;
-// 	Wayland_LinkEventQueue((vptr) FrameCallback, &_G.Wayland.EventQueue);
+// 	Window->Initialized = TRUE;
+// 	Window->Surface		= Surface;
+// 	Window->XdgSurface	= XdgSurface;
+// 	Window->XdgToplevel = XdgToplevel;
+// 	Window->Width		= Width;
+// 	Window->Height		= Height;
 
-// 	Window->FrameCallback = FrameCallback;
+// 	// Wait for the configure events to pass
+// 	Wayland_SyncAndHandleEvents();
+
+// 	Window->BackBufferIndex = 0;
 // 	Wayland_SwapBuffers();
-// }
+
+// 	_G.Updates |= WINDOW_RESIZED;
+
+// 	return Surface;
+
+// error:
+// 	if (Buffer1) Wayland_Buffer_Destroy(Buffer1);
+// 	if (Buffer2) Wayland_Buffer_Destroy(Buffer2);
+// 	if (XdgToplevel) Wayland_XdgToplevel_Destroy(XdgToplevel);
+// 	if (XdgSurface) Wayland_XdgSurface_Destroy(XdgSurface);
+// 	if (Surface) Wayland_Surface_Destroy(Surface);
+// 	if (Feedback) Wayland_ZwpLinuxDmabufFeedbackV1_Destroy(Feedback);
+// 	Wayland_Disconnect();
+// 	return NULL;
+
+	This->Do->AckConfigure(This, Serial);
+}
 
 static void
-HandleWmBasePing(xdg_wm_base * nonnull This, u32 Serial)
+HandleXdgToplevelConfigure(
+	xdg_toplevel * nonnull This,
+	wl_int				   Width,
+	wl_int				   Height,
+	wl_array			   States
+)
+{
+	display_state *State		= This->Display->UserData;
+	surface_state *SurfaceState = This->UserData;
+	if (Width && Height) SurfaceState->Size = V2s32(Width, Height);
+	WlArrayFree(SurfaceState->States);
+	SurfaceState->States = WlArrayClone(State->Heap, States);
+}
+
+static void
+HandleXdgToplevelClose(xdg_toplevel * nonnull This)
+{
+	surface_state *SurfaceState = This->UserData;
+	DestroyWaylandSurface(SurfaceState->Surface);
+}
+
+static void
+HandleXdgToplevelConfigureBounds(
+	xdg_toplevel * nonnull This,
+	wl_int				   Width,
+	wl_int				   Height
+)
+{
+	surface_state *SurfaceState = This->UserData;
+	SurfaceState->Bounds		= V2s32(Width, Height);
+}
+
+static void
+HandleXdgToplevelWmCapabilities(
+	xdg_toplevel * nonnull This,
+	wl_array			   Capabilities
+)
+{
+	display_state *State		= This->Display->UserData;
+	surface_state *SurfaceState = This->UserData;
+	WlArrayFree(SurfaceState->Capabilities);
+	SurfaceState->Capabilities = WlArrayClone(State->Heap, Capabilities);
+}
+
+static void
+HandleXdgWmBasePing(xdg_wm_base * nonnull This, wl_uint Serial)
 { This->Do->Pong(This, Serial); }
 
 static void
@@ -313,9 +411,8 @@ HandleRelPtrRelativeMotion(
 	wl_fixed						  DeltaYUnaccel
 )
 {
-	(void) This;
-	(void) MicroTimeHigh, (void) MicroTimeLow;
-	(void) DeltaXUnaccel, (void) DeltaYUnaccel;
+	(void) This, (void) MicroTimeHigh, (void) MicroTimeLow,
+		(void) DeltaXUnaccel, (void) DeltaYUnaccel;
 	_G.CursorPos = V2s32_Add(_G.CursorPos, V2s32(DeltaX.Whole, DeltaY.Whole));
 }
 
@@ -351,12 +448,10 @@ HandleKeyboardEnter(
 	wl_array			  Keys
 )
 {
-	(void) Serial, (void) Keys;
-	display_state *State = This->Display->UserData;
-	if (State->Surface == Surface) {
-		_G.FocusState		= FOCUS_CLIENT;
-		_G.CursorIsDisabled = true;	 // TODO: Properly capture cursor
-	}
+	(void) This, (void) Serial, (void) Surface, (void) Keys;
+	_G.FocusState		= FOCUS_CLIENT;
+	_G.CursorIsDisabled = true;	 // TODO: Properly capture cursor
+								 // TODO: Keys
 }
 
 static void
@@ -366,13 +461,10 @@ HandleKeyboardLeave(
 	wl_surface * nullable Surface
 )
 {
-	(void) Serial;
-	display_state *State = This->Display->UserData;
-	if (State->Surface == Surface) {
-		_G.FocusState = FOCUS_NONE;
-		Mem_Set(_G.Keys, 0, sizeof(_G.Keys));
-		Mem_Set(_G.Buttons, 0, sizeof(_G.Buttons));
-	}
+	(void) This, (void) Serial, (void) Surface;
+	_G.FocusState = FOCUS_NONE;
+	Mem_Set(_G.Keys, 0, sizeof(_G.Keys));
+	Mem_Set(_G.Buttons, 0, sizeof(_G.Buttons));
 }
 
 static void
@@ -444,43 +536,49 @@ HandleRegistryGlobal(
 
 	if (Interface == WlCompositorInterface) {
 		State->Compositor =
-			(wl_compositor *)
-				This->Do->Bind(This, Name, Interface, MAX(Version, 7));
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 7));
 		HashMap_Add(&State->Globals, &Name, &State->Compositor);
 	} else if (Interface == WlFixesInterface) {
 		State->Fixes =
-			(wl_fixes *) This->Do->Bind(This, Name, Interface, MAX(Version, 2));
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 2));
 		HashMap_Add(&State->Globals, &Name, &State->Fixes);
 	} else if (Interface == WlSeatInterface) {
-		State->Seat =
-			(wl_seat *) This->Do->Bind(This, Name, Interface, MAX(Version, 11));
-		State->Seat->On->Capabilities = HandleSeatCapabilities;
-		State->Seat->On->Name		  = HandleSeatName;
-		State->Seat->UserData		  = &State->SeatState;
-		HashMap_Add(&State->Globals, &Name, &State->Seat);
+		wl_seat *Seat =
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 11));
+		Seat->On->Capabilities = HandleSeatCapabilities;
+		Seat->On->Name		   = HandleSeatName;
+		seat_state *SeatState = Heap_AllocateA(State->Heap, sizeof(seat_state));
+		*SeatState			  = (seat_state){.Seat = Seat};
+		Seat->UserData		  = SeatState;
+		HashMap_Add(&State->Globals, &Name, &Seat);
 	} else if (Interface == XdgWmBaseInterface) {
 		State->WmBase =
-			(xdg_wm_base *)
-				This->Do->Bind(This, Name, Interface, MAX(Version, 1));
-		State->WmBase->On->Ping = HandleWmBasePing;
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 1));
+		State->WmBase->On->Ping = HandleXdgWmBasePing;
 		HashMap_Add(&State->Globals, &Name, &State->WmBase);
 	} else if (Interface == ZwpLinuxDmabufV1Interface) {
 		State->Dmabuf =
-			(zwp_linux_dmabuf_v1 *)
-				This->Do->Bind(This, Name, Interface, MAX(Version, 6));
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 6));
+		if (State->Dmabuf->Version < 4) {
+			State->Dmabuf->On->Format	= HandleDmabufFormat;
+			State->Dmabuf->On->Modifier = HandleDmabufModifier;
+			State->LegacyFmtMods =
+				HashMap_Init(State->Heap, sizeof(buffer_fmt_mod), 0);
+			This->Display->Sync(This->Display, -1);
+		}
 		HashMap_Add(&State->Globals, &Name, &State->Dmabuf);
 	} else if (Interface == ZwpRelativePointerManagerV1Interface) {
 		State->RelPtrMgr =
-			(zwp_relative_pointer_manager_v1 *)
-				This->Do->Bind(This, Name, Interface, MAX(Version, 1));
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 1));
 		HashMap_Add(&State->Globals, &Name, &State->RelPtrMgr);
 	}
 }
 
 static void
-DestroyGlobal(display_state * nonnull State, wl_object * nonnull Global)
+DestroyGlobal(wl_display * nonnull Display, wl_object * nonnull Global)
 {
-	void *Object = Global;
+	display_state *State  = Display->UserData;
+	void		  *Object = Global;
 
 	if (Object == State->Compositor) {
 		if (State->Compositor->Version >= 7)
@@ -490,14 +588,15 @@ DestroyGlobal(display_state * nonnull State, wl_object * nonnull Global)
 	} else if (Object == State->Fixes) {
 		State->Fixes->Do->Destroy(State->Fixes);
 		State->Fixes = nullptr;
-	} else if (Object == State->Seat) {
-		HandleSeatCapabilities(State->Seat, 0);
-		seat_state *SeatState = State->Seat->UserData;
+	} else if (Global->Interface == WlSeatInterface) {
+		wl_seat *Seat = Object;
+		HandleSeatCapabilities(Seat, 0);
+		seat_state *SeatState = Seat->UserData;
 		Heap_FreeA(SeatState->Name.Text);
-		SeatState->Name = NString();
-		if (State->Seat->Version >= 5) State->Seat->Do->Release(State->Seat);
-		else State->Seat->Free(State->Seat);
-		State->Seat = nullptr;
+		Heap_FreeA(SeatState);
+
+		if (Seat->Version >= 5) Seat->Do->Release(Seat);
+		else Seat->Free(Seat);
 	} else if (Object == State->WmBase) {
 		State->WmBase->Do->Destroy(State->WmBase);
 		State->WmBase = nullptr;
@@ -515,12 +614,15 @@ HandleRegistryGlobalRemove(wl_registry * nonnull This, wl_uint Name)
 {
 	display_state *State = This->Display->UserData;
 
+	void *Global;
+	bool  Removed = HashMap_Remove(&State->Globals, &Name, nullptr, &Global);
+
+	if (Removed && Global != State->Fixes) DestroyGlobal(This->Display, Global);
+
 	if (State->Fixes && State->Fixes->Version >= 2)
 		State->Fixes->Do->AckGlobalRemove(State->Fixes, This, Name);
 
-	void *Global;
-	if (HashMap_Remove(&State->Globals, &Name, nullptr, &Global))
-		DestroyGlobal(State, Global);
+	if (Removed && Global == State->Fixes) DestroyGlobal(This->Display, Global);
 }
 
 static void
@@ -611,24 +713,7 @@ HandleEvents(void * nonnull Data)
 {
 	wl_display *Display = Data;
 	while (Display->Queue->Next(Display->Queue, -1));
-	return 0;
-}
-
-static void
-DestroyDisplay(wl_display * nonnull Display)
-{
-	display_state *State = Display->UserData;
-
-	if (State->Fixes)
-		State->Fixes->Do->DestroyRegistry(State->Fixes, State->Registry);
-	else State->Registry->Free(State->Registry);
-
-	HASHMAP_FOREACH_VALUE (&State->Globals, wl_object *)
-		DestroyGlobal(State, It);
-
-	HashMap_Free(&State->Globals);
-	Heap_FreeA(State);
-	Display->Free(Display);
+	return Display->IsConnected(Display) ? 0 : -1;
 }
 
 wl_display * nullable
@@ -656,23 +741,140 @@ CreateWaylandDisplay(heap * nonnull Heap)
 
 	Display->Sync(Display, -1);
 
-	if (!State->WmBase
+	if (!State->Compositor
+		|| !State->WmBase
 		|| !State->Dmabuf
 		|| !State->RelPtrMgr
 		|| !Display->IsConnected(Display))
 	{
-		DestroyDisplay(Display);
+		DestroyWaylandDisplay(Display);
 		return nullptr;
 	}
 
 	b08 Success =
 		Platform_CreateThread(&State->EventThread, HandleEvents, Display);
 	if (!Success) {
-		DestroyDisplay(Display);
+		DestroyWaylandDisplay(Display);
 		return nullptr;
 	}
 
 	return Display;
+}
+
+void
+DestroyWaylandDisplay(wl_display * nullable Display)
+{
+	if (!Display) return;
+	display_state *State = Display->UserData;
+
+	Display->Disconnect(Display);
+	Platform_JoinThread(State->EventThread);
+
+	if (State->Fixes)
+		State->Fixes->Do->DestroyRegistry(State->Fixes, State->Registry);
+	else State->Registry->Free(State->Registry);
+
+	HASHMAP_FOREACH_VALUE (&State->Globals, wl_object *)
+		DestroyGlobal(Display, It);
+
+	DestroyBufferFeedback(&State->DefaultFeedback);
+
+	HashMap_Free(&State->Globals);
+	Heap_FreeA(State);
+	Display->Free(Display);
+}
+
+wl_surface * nullable
+CreateWaylandSurface(
+	wl_display * nonnull Display,
+	string				 Title,
+	s32					 Width,
+	s32					 Height
+)
+{
+	if (!Display->IsConnected(Display)) return nullptr;
+	display_state *State = Display->UserData;
+	wl_queue	  *Queue = Display->CreateQueue(Display);
+
+	wl_compositor *CompShim = State->Compositor->CreateShim(State->Compositor);
+	CompShim->LinkQueue(CompShim, Queue);
+	wl_surface *Surface = CompShim->Do->CreateSurface(CompShim);
+	CompShim->Free(CompShim);
+
+	// TODO: Handle buffer scale & transform
+	surface_state *SurfaceState =
+		Heap_AllocateA(State->Heap, sizeof(surface_state));
+	*SurfaceState = (surface_state){
+		.Surface = Surface,
+		.Size	 = V2s32(MAX(Width, 0), MAX(Height, 0))
+	};
+	Surface->UserData = &SurfaceState;
+
+	if (State->Dmabuf->Version < 4) {
+		// TODO: Find render nodes manually
+	} else {
+		zwp_linux_dmabuf_feedback_v1 *Feedback =
+			State->Dmabuf->Do->GetSurfaceFeedback(
+				State->Dmabuf,
+				SurfaceState->Surface
+			);
+		Feedback->On->Done		  = HandleDmabufFeedbackDone;
+		Feedback->On->FormatTable = HandleDmabufFeedbackFormatTable;
+		Feedback->On->MainDevice  = HandleDmabufFeedbackMainDevice;
+		Feedback->On->TrancheDone = HandleDmabufFeedbackTrancheDone;
+		Feedback->On->TrancheTargetDevice =
+			HandleDmabufFeedbackTrancheTargetDevice;
+		Feedback->On->TrancheFormats = HandleDmabufFeedbackTrancheFormats;
+		Feedback->On->TrancheFlags	 = HandleDmabufFeedbackTrancheFlags;
+		DestroyBufferFeedback(&SurfaceState->Feedback);
+		SurfaceState->Feedback.Feedback = Feedback;
+		Feedback->UserData				= &SurfaceState->Feedback;
+	}
+
+	xdg_surface *XdgSurface = SurfaceState->XdgSurface =
+		State->WmBase->Do->GetXdgSurface(State->WmBase, Surface);
+	XdgSurface->On->Configure = HandleXdgSurfaceConfigure;
+	XdgSurface->UserData	  = SurfaceState;
+
+	xdg_toplevel *XdgToplevel = SurfaceState->XdgToplevel =
+		XdgSurface->Do->GetToplevel(XdgSurface);
+	XdgToplevel->On->Configure		 = HandleXdgToplevelConfigure;
+	XdgToplevel->On->Close			 = HandleXdgToplevelClose;
+	XdgToplevel->On->ConfigureBounds = HandleXdgToplevelConfigureBounds;
+	XdgToplevel->On->WmCapabilities	 = HandleXdgToplevelWmCapabilities;
+	XdgToplevel->Do->SetTitle(XdgToplevel, Title);
+	XdgToplevel->Do->SetAppId(XdgToplevel, Title);
+	XdgToplevel->UserData = SurfaceState;
+
+	if (Width < 0 || Height < 0) {
+		XdgToplevel->Do->SetMaximized(XdgToplevel);
+	} else {
+		XdgToplevel->Do->SetMinSize(XdgToplevel, Width, Height);
+		XdgToplevel->Do->SetMaxSize(XdgToplevel, Width, Height);
+	}
+
+	Queue->Merge(Queue, nullptr);
+	return Surface;
+}
+
+void
+DestroyWaylandSurface(wl_surface * nullable Surface)
+{
+	if (!Surface) return;
+
+	surface_state *SurfaceState = Surface->UserData;
+
+	DestroyBufferFeedback(&SurfaceState->Feedback);
+
+	if (SurfaceState->XdgToplevel)
+		SurfaceState->XdgToplevel->Do->Destroy(SurfaceState->XdgToplevel);
+	if (SurfaceState->XdgSurface)
+		SurfaceState->XdgSurface->Do->Destroy(SurfaceState->XdgSurface);
+
+	WlArrayFree(SurfaceState->States);
+	WlArrayFree(SurfaceState->Capabilities);
+	Heap_FreeA(SurfaceState);
+	Surface->Do->Destroy(Surface);
 }
 
 // void
@@ -704,203 +906,4 @@ CreateWaylandDisplay(heap * nonnull Heap)
 // 		GL_FRAMEBUFFER,
 // 		_G.Wayland.Egl.FramebufferIds[NextIndex]
 // 	);
-// }
-
-// wayland_surface *
-// Wayland_CreateGLWindow(c08 *Title, usize Width, usize Height)
-// {
-// 	if (!Wayland_IsConnected()) return NULL;
-// 	if (_G.Wayland.Window.Surface) return _G.Wayland.Window.Surface;
-// 	if (!Width || !Height) return NULL;
-
-// 	wayland_zwp_linux_dmabuf_feedback_v1 *Feedback = NULL;
-// 	wayland_buffer						 *Buffer1 = NULL, *Buffer2 = NULL;
-// 	wayland_surface						 *Surface	  = NULL;
-// 	wayland_xdg_surface					 *XdgSurface  = NULL;
-// 	wayland_xdg_toplevel				 *XdgToplevel = NULL;
-
-// 	Wayland_DebugLog(
-// 		NULL,
-// 		"Creating %dx%d window titled %s...\n",
-// 		Width,
-// 		Height,
-// 		CString(Title)
-// 	);
-// 	_G.Wayland.Window.Width	 = Width;
-// 	_G.Wayland.Window.Height = Height;
-
-// 	if (!_G.Wayland.ZwpLinuxDmabufV1) goto error;
-
-// 	Surface = Wayland_Compositor_CreateSurface(_G.Wayland.Compositor);
-// 	if (!Surface) goto error;
-// 	Wayland_LinkEventQueue((vptr) Surface, &_G.Wayland.EventQueue);
-
-// 	Feedback = Wayland_ZwpLinuxDmabufV1_GetSurfaceFeedback(
-// 		_G.Wayland.ZwpLinuxDmabufV1,
-// 		Surface
-// 	);
-// 	Feedback->Done		  = Wayland_ZwpLinuxDmabufFeedbackV1_Done;
-// 	Feedback->FormatTable = Wayland_ZwpLinuxDmabufFeedbackV1_FormatTable;
-// 	Feedback->MainDevice  = Wayland_ZwpLinuxDmabufFeedbackV1_MainDevice;
-// 	Feedback->TrancheDone = Wayland_ZwpLinuxDmabufFeedbackV1_TrancheDone;
-// 	Feedback->TrancheTargetDevice =
-// 		Wayland_ZwpLinuxDmabufFeedbackV1_TrancheTargetDevice;
-// 	Feedback->TrancheFormats = Wayland_ZwpLinuxDmabufFeedbackV1_TrancheFormats;
-// 	Feedback->TrancheFlags	 = Wayland_ZwpLinuxDmabufFeedbackV1_TrancheFlags;
-// 	Wayland_LinkEventQueue((vptr) Feedback, &_G.Wayland.EventQueue);
-
-// 	XdgSurface = Wayland_XdgWmBase_GetXdgSurface(_G.Wayland.XdgWmBase, Surface);
-// 	if (!XdgSurface) goto error;
-// 	XdgSurface->Configure = Wayland_XdgSurface_Configure;
-// 	Wayland_LinkEventQueue((vptr) XdgSurface, &_G.Wayland.EventQueue);
-
-// 	XdgToplevel = Wayland_XdgSurface_GetToplevel(XdgSurface);
-// 	if (!XdgToplevel) goto error;
-// 	XdgToplevel->Configure		 = Wayland_XdgToplevel_Configure;
-// 	XdgToplevel->Close			 = Wayland_XdgToplevel_Close;
-// 	XdgToplevel->ConfigureBounds = Wayland_XdgToplevel_ConfigureBounds;
-// 	XdgToplevel->WmCapabilities	 = Wayland_XdgToplevel_WmCapabilities;
-// 	Wayland_LinkEventQueue((vptr) XdgToplevel, &_G.Wayland.EventQueue);
-// 	Wayland_XdgToplevel_SetTitle(XdgToplevel, "Voxarc");
-// 	Wayland_XdgToplevel_SetAppId(XdgToplevel, "voxarc");
-
-// 	Wayland_DebugLog(NULL, "Syncing for dmabuf feedback...\n");
-// 	Wayland_SyncAndHandleEvents();
-// 	if (!_G.Wayland.DrmFormat) goto error;
-
-// 	Wayland_ZwpLinuxDmabufFeedbackV1_Destroy(Feedback);
-// 	Feedback = NULL;
-
-// 	b08 GbmStatus = Gbm_Init(
-// 		_G.Wayland.DrmFd,
-// 		Width,
-// 		Height,
-// 		_G.Wayland.DrmFormat,
-// 		_G.Wayland.DrmFormatModifier,
-// 		&_G.Wayland.Gbm
-// 	);
-// 	if (!GbmStatus) goto error;
-
-// 	if (!Egl_Init(&_G.Wayland.Gbm, _G.Heap, &_G.Wayland.Egl)) goto error;
-
-// 	usize BufferSize = 4 * Width * Height;
-
-// 	wayland_zwp_linux_buffer_params_v1 *BufferParams[2];
-// 	for (usize I = 0; I < 2; I++) {
-// 		BufferParams[I] =
-// 			Wayland_ZwpLinuxDmabufV1_CreateParams(_G.Wayland.ZwpLinuxDmabufV1);
-// 		BufferParams[I]->Created = Wayland_ZwpLinuxBufferParamsV1_Created;
-// 		BufferParams[I]->Failed	 = Wayland_ZwpLinuxBufferParamsV1_Failed;
-// 		Wayland_LinkEventQueue((vptr) BufferParams[I], &_G.Wayland.EventQueue);
-
-// 		gbm_bo *Bo = _G.Wayland.Gbm.BufferObjects[I];
-// 		Wayland_ZwpLinuxBufferParamsV1_Add(
-// 			BufferParams[I],
-// 			Gbm_BoGetFd(Bo),
-// 			0,
-// 			0,
-// 			Gbm_BoGetStride(Bo),
-// 			Gbm_BoGetModifier(Bo) >> 32,
-// 			Gbm_BoGetModifier(Bo) & 0xFFFFFFFF
-// 		);
-// 		Wayland_ZwpLinuxBufferParamsV1_Create(
-// 			BufferParams[I],
-// 			Gbm_BoGetWidth(Bo),
-// 			Gbm_BoGetHeight(Bo),
-// 			Gbm_BoGetFormat(Bo),
-// 			0
-// 		);
-// 	}
-
-// 	Wayland_DebugLog(NULL, "Syncing for buffer creation...\n");
-// 	Wayland_SyncAndHandleEvents();
-
-// 	for (usize I = 0; I < 2; I++)
-// 		Wayland_ZwpLinuxBufferParamsV1_Destroy(BufferParams[I]);
-
-// 	Buffer1 = _G.Wayland.Window.Buffers[0];
-// 	Buffer2 = _G.Wayland.Window.Buffers[1];
-// 	if (!Buffer1 || !Buffer2) goto error;
-
-// 	Wayland_Surface_Commit(Surface);
-
-// 	wayland_window_state *Window = &_G.Wayland.Window;
-
-// 	Window->Initialized = TRUE;
-// 	Window->Surface		= Surface;
-// 	Window->XdgSurface	= XdgSurface;
-// 	Window->XdgToplevel = XdgToplevel;
-// 	Window->Width		= Width;
-// 	Window->Height		= Height;
-
-// 	// Wait for the configure events to pass
-// 	Wayland_SyncAndHandleEvents();
-
-// 	Window->BackBufferIndex = 0;
-// 	Wayland_SwapBuffers();
-
-// 	_G.Updates |= WINDOW_RESIZED;
-
-// 	return Surface;
-
-// error:
-// 	if (Buffer1) Wayland_Buffer_Destroy(Buffer1);
-// 	if (Buffer2) Wayland_Buffer_Destroy(Buffer2);
-// 	if (XdgToplevel) Wayland_XdgToplevel_Destroy(XdgToplevel);
-// 	if (XdgSurface) Wayland_XdgSurface_Destroy(XdgSurface);
-// 	if (Surface) Wayland_Surface_Destroy(Surface);
-// 	if (Feedback) Wayland_ZwpLinuxDmabufFeedbackV1_Destroy(Feedback);
-// 	Wayland_Disconnect();
-// 	return NULL;
-// }
-
-// void
-// Wayland_Deinit(void)
-// {
-// 	if (_G.Wayland.EventThread.ThreadId) {
-// 		_G.Wayland.ThreadRunning = FALSE;
-// 		Platform_JoinThread(_G.Wayland.EventThread);
-// 	}
-
-// 	ARRAY_LIST_FOREACH (&_G.Wayland.DrmTranches, wayland_dmabuf_tranche_entry) {
-// 		Wayland_FreeArray(It.Device);
-// 		Wayland_FreeArray(It.FormatIndices);
-// 	}
-// 	ArrayList_Free(&_G.Wayland.DrmTranches);
-
-// 	Egl_Deinit(&_G.Wayland.Egl);
-// 	Gbm_Deinit(&_G.Wayland.Gbm);
-// 	if (_G.Wayland.DrmFd >= 0) Drm_CloseDriver(_G.Wayland.DrmFd);
-
-// 	if (Wayland_IsConnected()) {
-// 		if (_G.Wayland.Registry) {
-// 			if (Wayland_GetVersion(_G.Wayland.Fixes) >= 2)
-// 				Wayland_Fixes_DestroyRegistry(
-// 					_G.Wayland.Fixes,
-// 					_G.Wayland.Registry
-// 				);
-// 			else Wayland_DestroyClientObject((vptr) _G.Wayland.Registry);
-// 		}
-
-// 		if (_G.Wayland.Compositor) {
-// 			if (Wayland_GetVersion(_G.Wayland.Compositor) >= 7)
-// 				Wayland_Compositor_Release(_G.Wayland.Compositor);
-// 			else Wayland_DestroyClientObject((vptr) _G.Wayland.Compositor);
-// 		}
-// 		if (_G.Wayland.Fixes) Wayland_Fixes_Destroy(_G.Wayland.Fixes);
-// 		if (_G.Wayland.XdgWmBase)
-// 			Wayland_XdgWmBase_Destroy(_G.Wayland.XdgWmBase);
-// 		if (_G.Wayland.ZwpLinuxDmabufV1)
-// 			Wayland_ZwpLinuxDmabufV1_Destroy(_G.Wayland.ZwpLinuxDmabufV1);
-// 		if (_G.Wayland.ZwpRelativePointerManagerV1)
-// 			Wayland_ZwpRelativePointerManagerV1_Destroy(
-// 				_G.Wayland.ZwpRelativePointerManagerV1
-// 			);
-
-// 		Wayland_Disconnect();
-// 	}
-
-// 	Wayland_DestroyEventQueue(&_G.Wayland.EventQueue);
-
-// 	Mem_Set(&_G.Wayland, 0, sizeof(wayland_state));
 // }
