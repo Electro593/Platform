@@ -9,32 +9,34 @@
 
 #pragma once
 
+#include "event.h"
+#include "timeout.h"
+
+#include <platform/shared.h>
 #include <shared.h>
-#include <wayland.h>
+#include <wayland/wire.h>
 
 struct client;
 
-typedef struct event {
-	struct event *Next;
+typedef struct queue {
+	struct client		 *Client;
+	struct queue * atomic Redirect;
 
-	const wl_interface *Interface;
+	atomic usize Ref;
 
-	u32 ObjectId;
-	u16 Opcode;
-	u16 WordCount;
+	mutex_handle EventLock;
+	event		*Next;
+	event		*Last;
 
-	usize FileCount;
+	wl_queue Wl;
+} queue;
 
-	wl_uint Data[];
-} event;
+queue *ToQueue(wl_queue *WlQueue);
 
-void DestroyEvent(
-	struct client *Client,
-	event		  *Event,
-	bool		   Dispatched,
-	bool		   Handled
-);
+queue *CreateQueue(struct client *Client);
+void   AcquireQueue(queue *Queue);
+void   ReleaseQueue(queue *Queue, bool Destroy);
 
-event *ReadEvent(struct client *Client);
+bool NextEvent(queue *Queue, timeout Timeout);
 
-void HandleEvent(struct client *Client, event *Event);
+void MergeQueues(queue *Src, queue *Dest);

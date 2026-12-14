@@ -45,10 +45,16 @@ AttributeMacros:
   - deprecated
   - exported
   - external
+  - fallthrough
+  - nodiscard
   - nonnull
+  - noreturn
   - nullable
   - pragma
+  - reproducible
   - section
+  - unsequenced
+  - unused
   - used
 BinPackArguments: false
 BinPackLongBracedList: true

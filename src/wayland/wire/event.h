@@ -9,18 +9,32 @@
 
 #pragma once
 
-#include "client.h"
-#include "event.h"
-#include "request.h"
+#include <shared.h>
+#include <wayland/wire.h>
 
-#include <util/intrin.h>
-#include <wayland/core.h>
+struct client;
 
-void DebugRequest(
-	client		  *Client,
-	wl_debug_kind  Kind,
-	const request *Request,
-	va_list		   Args
+typedef struct event {
+	struct event *Next;
+
+	const wl_interface *Interface;
+
+	u32 ObjectId;
+	u16 Opcode;
+	u16 WordCount;
+
+	usize FileCount;
+
+	wl_uint Data[];
+} event;
+
+void DestroyEvent(
+	struct client *Client,
+	event		  *Event,
+	bool		   Dispatched,
+	bool		   Handled
 );
 
-void DebugEvent(client *Client, wl_debug_kind Kind, event *Event);
+event *ReadEvent(struct client *Client);
+
+void HandleEvent(struct client *Client, event *Event);

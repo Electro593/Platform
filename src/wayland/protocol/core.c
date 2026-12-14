@@ -13,7 +13,7 @@
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
-#include <wayland/core.h>
+#include <wayland/protocol/core.h>
 
 void
 DisplaySyncDone(wl_callback *This, u32 Data)

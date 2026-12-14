@@ -9,7 +9,7 @@
 
 #include "protocol.h"
 
-#include <wayland/stable-linux-dmabuf-v1.h>
+#include <wayland/protocol/stable-linux-dmabuf-v1.h>
 
 WL_DEFINE_SOURCE(ZWP_LINUX_DMABUF_V1)
 WL_DEFINE_SOURCE(ZWP_LINUX_BUFFER_PARAMS_V1)

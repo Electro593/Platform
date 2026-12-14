@@ -12,8 +12,8 @@
 #include "macro.h"
 
 #include <shared.h>
-#include <wayland.h>
-#include <wayland/core.h>
+#include <wayland/protocol/core.h>
+#include <wayland/wire.h>
 
 #define MIN_CLIENT_OBJECT_ID 1
 #define MIN_SERVER_OBJECT_ID 0xFF000000

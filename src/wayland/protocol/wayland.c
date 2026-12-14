@@ -12,7 +12,7 @@
 #include <shared.h>
 #include <util/memory.h>
 #include <util/scalar.h>
-#include <wayland.h>
+#include <wayland/wire.h>
 
 wl_fixed
 WlFixed(s32 Whole, u08 Fraction)

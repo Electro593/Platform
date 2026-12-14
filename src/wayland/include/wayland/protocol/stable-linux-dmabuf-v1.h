@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "../../macro.h"
+#include "../../../wire/macro.h"
 #include "core.h"
 
 #include <shared.h>
@@ -22,9 +22,9 @@
 	Req(O(C, GetSurfaceFeedback, 4),                                  \
 		N(ZWP_LINUX_DMABUF_FEEDBACK_V1),                              \
 		O(WL_SURFACE))                                                \
-	Evt(O(C, Format, 1, 3), U(Format, drm_format))                    \
+	Evt(O(C, Format, 1, 3), U(Format, sys_drm_format))                \
 	Evt(O(C, Modifier, 3, 3),                                         \
-		U(Format, drm_format),                                        \
+		U(Format, sys_drm_format),                                    \
 		U(ModifierHigh),                                              \
 		U(ModifierLow))
 
@@ -43,13 +43,13 @@
 	Req(O(C, Create),                                     \
 		I(Width),                                         \
 		I(Height),                                        \
-		U(Format, drm_format),                            \
+		U(Format, sys_drm_format),                        \
 		U(Flags, zwp_linux_buffer_params_v1_flags))       \
 	Req(O(C, CreateImmed, 2),                             \
 		N(WL_BUFFER),                                     \
 		I(Width),                                         \
 		I(Height),                                        \
-		U(Format, drm_format),                            \
+		U(Format, sys_drm_format),                        \
 		U(Flags, zwp_linux_buffer_params_v1_flags))       \
 	Req(O(C, SetSamplingDevice, 6), A(Device))            \
 	Evt(O(C, Created), N(WL_BUFFER))                      \

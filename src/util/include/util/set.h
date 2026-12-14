@@ -162,12 +162,13 @@ exported void QuickSort(
 );
 exported array_list
 ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity);
-exported void ArrayList_Reserve(array_list *List, u32 MinCapacity);
-exported vptr ArrayList_At(array_list *List, u32 Index);
-exported void ArrayList_Push(array_list *List, void *Value);
-exported void ArrayList_Pop(array_list *List, vptr ValueOut);
-exported void ArrayList_Reset(array_list *List);
-exported void ArrayList_Free(array_list *List);
+exported array_list ArrayList_Clone(const array_list *List);
+exported void		ArrayList_Reserve(array_list *List, u32 MinCapacity);
+exported vptr		ArrayList_At(array_list *List, u32 Index);
+exported void		ArrayList_Push(array_list *List, void *Value);
+exported void		ArrayList_Pop(array_list *List, vptr ValueOut);
+exported void		ArrayList_Reset(array_list *List);
+exported void		ArrayList_Free(array_list *List);
 exported array_deque
 ArrayDeque_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity);
 exported void	 ArrayDeque_Reserve(array_deque *Deque, u32 MinCapacity);

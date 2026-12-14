@@ -9,12 +9,12 @@
 
 #pragma once
 
-#include "../client.h"	 // IWYU pragma: export
-#include "../event.h"	 // IWYU pragma: export
-#include "../macro.h"	 // IWYU pragma: export
-#include "../object.h"	 // IWYU pragma: export
-#include "../queue.h"	 // IWYU pragma: export
-#include "../request.h"	 // IWYU pragma: export
-#include "../timeout.h"	 // IWYU pragma: export
+#include "../wire/client.h"	  // IWYU pragma: export
+#include "../wire/event.h"	  // IWYU pragma: export
+#include "../wire/macro.h"	  // IWYU pragma: export
+#include "../wire/object.h"	  // IWYU pragma: export
+#include "../wire/queue.h"	  // IWYU pragma: export
+#include "../wire/request.h"  // IWYU pragma: export
+#include "../wire/timeout.h"  // IWYU pragma: export
 
-#include <wayland.h>  // IWYU pragma: export
+#include <wayland/wire.h>  // IWYU pragma: export

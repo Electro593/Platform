@@ -46,7 +46,7 @@ UnloadGbm(void)
 }
 
 egl * nullable
-InitEgl(heap * nonnull Heap, drm_device * nonnull DrmDevice)
+InitEgl(heap * nonnull Heap, drm_node * nonnull DrmDevice)
 {
 	egl *Egl = Heap_AllocateA(Heap, sizeof(egl));
 	*Egl	 = (egl){.Heap = Heap};
@@ -346,8 +346,8 @@ InitEglWindow(egl * nonnull Egl, gbm_window * nonnull Gbm)
 		for (usize I = 0; I < 2; I++) {
 			gbm_bo *Bo = Gbm->BufferObjects[I];
 
-			drm_format_modifier Modifier   = GbmBoGetModifier(Bo);
-			s32					PlaneCount = GbmBoGetPlaneCount(Bo);
+			sys_drm_format_modifier Modifier   = GbmBoGetModifier(Bo);
+			s32						PlaneCount = GbmBoGetPlaneCount(Bo);
 			if (PlaneCount <= 0 || PlaneCount > 4) {
 				FPrintL(
 					"Invalid number of buffer planes: %d (must be 1-4)\n",

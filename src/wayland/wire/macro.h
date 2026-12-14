@@ -12,7 +12,7 @@
 #include <macro.h>
 #include <shared.h>
 #include <util/string.h>
-#include <wayland.h>  // IWYU pragma: export
+#include <wayland/wire.h>  // IWYU pragma: export
 
 #define _WL_META_(...) (__VA_ARGS__, , , , )
 #define _WL_META(Spec) Spec(_WL_META_, MAC_NONE, MAC_NONE, MAC_NONE, )

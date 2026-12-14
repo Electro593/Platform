@@ -53,8 +53,8 @@ InitGbmWindow(
 	sys_fd				 DrmFd,
 	u32					 Width,
 	u32					 Height,
-	drm_format			 Format,
-	drm_format_modifier	 Modifier,
+	sys_drm_format			 Format,
+	sys_drm_format_modifier	 Modifier,
 	gbm_window * nonnull GbmOut
 )
 {

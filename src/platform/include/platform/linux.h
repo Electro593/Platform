@@ -141,13 +141,6 @@ typedef enum sys_sock {
 	SYS_SOCK_NONBLOCK = 0x800,
 } sys_sock;
 
-	#define SYS_DEV_MAJOR(ID)                    \
-		(((ID & 0x00000000000FFF00ull) >> 8)     \
-		 | ((ID & 0xFFFFF00000000000ull) >> 32))
-	#define SYS_DEV_MINOR(ID)                    \
-		(((ID & 0x00000000000000FFull) >> 0)     \
-		 | ((ID & 0x00000FFFFFF00000ull) >> 12))
-
 typedef s32 sys_pid;
 typedef u64 sys_dev;
 
@@ -229,39 +222,70 @@ typedef struct sys_timespec {
 	u64 Nano;
 } sys_timespec;
 
-typedef enum sys_dirent_file_type : u08 {
-	SYS_DIRENT_FILE_TYPE_UNKNOWN   = 0,
-	SYS_DIRENT_FILE_TYPE_FIFO	   = 1,
-	SYS_DIRENT_FILE_TYPE_CHARACTER = 2,
-	SYS_DIRENT_FILE_TYPE_DIRECTORY = 4,
-	SYS_DIRENT_FILE_TYPE_BLOCK	   = 6,
-	SYS_DIRENT_FILE_TYPE_REGULAR   = 8,
-	SYS_DIRENT_FILE_TYPE_LINK	   = 10,
-	SYS_DIRENT_FILE_TYPE_SOCKET	   = 12,
-} sys_dirent_file_type;
+typedef enum sys_dt : u08 {
+	SYS_DT_UNKNOWN	 = 0,
+	SYS_DT_FIFO		 = 1,
+	SYS_DT_CHARACTER = 2,
+	SYS_DT_DIRECTORY = 4,
+	SYS_DT_BLOCK	 = 6,
+	SYS_DT_REGULAR	 = 8,
+	SYS_DT_LINK		 = 10,
+	SYS_DT_SOCKET	 = 12,
+} sys_dt;
 
 typedef struct sys_dirent64 {
-	u64					 Inode;
-	s64					 Off;
-	u16					 EntrySize;
-	sys_dirent_file_type FileType;
-	c08					 Name[];
+	u64	   Inode;
+	s64	   Off;
+	u16	   EntrySize;
+	sys_dt FileType;
+	c08	   Name[];
 } sys_dirent64;
 
-	#define DRM_FOURCC_CODE(A, B, C, D)                                        \
+	#define SYS_DEV_MAJOR(Dev)                                    \
+		((((Dev) >> 8) & 0xFFF) | ((u32) ((Dev) >> 32) & ~0xFFF))
+	#define SYS_DEV_MINOR(Dev)                                \
+		(((Dev) & 0xFF) | ((u32) ((Dev) >> 12) & ~0xFFFFF00))
+
+	#define SYS_DRM_FOURCC_CODE(A, B, C, D)                                    \
 		((u32) (A) | ((u32) (B) << 8) | ((u32) (C) << 16) | ((u32) (D) << 24))
 
-typedef enum drm_format {
-	DRM_FORMAT_XRGB8888	   = DRM_FOURCC_CODE('X', 'R', '2', '4'),
-	DRM_FORMAT_XBGR8888	   = DRM_FOURCC_CODE('X', 'B', '2', '4'),
-	DRM_FORMAT_ARGB8888	   = DRM_FOURCC_CODE('A', 'R', '2', '4'),
-	DRM_FORMAT_RGBX1010102 = DRM_FOURCC_CODE('R', 'X', '3', '0'),
-} drm_format;
+typedef enum sys_drm_format {
+	DRM_FORMAT_XRGB8888	   = SYS_DRM_FOURCC_CODE('X', 'R', '2', '4'),
+	DRM_FORMAT_XBGR8888	   = SYS_DRM_FOURCC_CODE('X', 'B', '2', '4'),
+	DRM_FORMAT_ARGB8888	   = SYS_DRM_FOURCC_CODE('A', 'R', '2', '4'),
+	DRM_FORMAT_RGBX1010102 = SYS_DRM_FOURCC_CODE('R', 'X', '3', '0'),
+} sys_drm_format;
 
-typedef enum drm_format_modifier : u64 {
+typedef enum sys_drm_format_modifier : u64 {
 	DRM_FORMAT_MOD_LINEAR  = 0,
 	DRM_FORMAT_MOD_INVALID = 0x00FFFFFFFFFFFFFFull,
-} drm_format_modifier;
+} sys_drm_format_modifier;
+
+	#define SYS_DRM_IOC_BASE	   'd'
+	#define SYS_DRM_IOR(Id, Type)  SYS_IOR(SYS_DRM_IOC_BASE, Id, Type)
+	#define SYS_DRM_IORW(Id, Type) SYS_IOWR(SYS_DRM_IOC_BASE, Id, Type)
+	#define SYS_DRM_IOW(Id, Type)  SYS_IOW(SYS_DRM_IOC_BASE, Id, Type)
+
+	#define SYS_DRM_IOCTL_GET_MAGIC SYS_DRM_IOR(0x02, u32)
+	#define SYS_DRM_IOCTL_VERSION	SYS_DRM_IORW(0x00, sys_drm_version)
+
+typedef enum sys_drm_node_type {
+	SYS_DRM_TYPE_PRIMARY = 0,
+	SYS_DRM_TYPE_CONTROL = 1,
+	SYS_DRM_TYPE_RENDER	 = 2,
+} sys_drm_node_type;
+
+typedef struct sys_drm_version {
+	s32			VersionMajor;
+	s32			VersionMinor;
+	s32			VersionPatchLevel;
+	usize		NameLen;
+	const char *Name;
+	usize		DateLen;
+	const char *Date;
+	usize		DescLen;
+	const char *Desc;
+} sys_drm_version;
 
 typedef enum sys_efd : s32 {
 	SYS_EFD_SEMAPHORE = 0x00001,
@@ -273,6 +297,20 @@ typedef enum sys_fcntl_op {
 	SYS_F_DUPFD			= 0,
 	SYS_F_DUPFD_CLOEXEC = 1030
 } sys_fcntl_op;
+
+	#define SYS_IOC_NONE	 0u
+	#define SYS_IOC_WRITE	 1u
+	#define SYS_IOC_READ	 2u
+	#define SYS_IOC_SIZEBITS 14
+	#define SYS_IOC(Mode, Base, Id, Size)                                     \
+		((Mode << (16 + SYS_IOC_SIZEBITS)) | (Size << 16) | (Base << 8) | Id)
+
+	#define SYS_IOR(Base, Id, Type)                   \
+		SYS_IOC(SYS_IOC_READ, Base, Id, sizeof(Type))
+	#define SYS_IOW(Base, Id, Type)                    \
+		SYS_IOC(SYS_IOC_WRITE, Base, Id, sizeof(Type))
+	#define SYS_IOWR(Base, Id, Type)                                  \
+		SYS_IOC(SYS_IOC_READ | SYS_IOC_WRITE, Base, Id, sizeof(Type))
 
 typedef enum sys_mfd : s32 {
 	SYS_MFD_CLOEXEC = 0x1,

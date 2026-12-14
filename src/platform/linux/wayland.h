@@ -20,11 +20,11 @@
 #include <util/set.h>
 #include <util/string.h>
 #include <util/vector.h>
-#include <wayland.h>
-#include <wayland/core.h>
-#include <wayland/stable-linux-dmabuf-v1.h>
-#include <wayland/stable-xdg-shell.h>
-#include <wayland/unstable-relative-pointer-v1.h>
+#include <wayland/protocol/core.h>
+#include <wayland/protocol/stable-linux-dmabuf-v1.h>
+#include <wayland/protocol/stable-xdg-shell.h>
+#include <wayland/protocol/unstable-relative-pointer-v1.h>
+#include <wayland/wire.h>
 
 // typedef struct wayland_window_state {
 // 	u32				  BackBufferIndex;
@@ -47,13 +47,13 @@ typedef struct surface_config {
 } surface_config;
 
 typedef struct buffer_fmt_mod {
-	drm_format			Format;
-	drm_format_modifier Modifier;
+	sys_drm_format			Format;
+	sys_drm_format_modifier Modifier;
 } buffer_fmt_mod;
 
 typedef struct buffer_tranche {
-	drm_device * nullable Device;
-	array_list			  FmtModIndices;
+	drm_node * nullable Device;
+	array_list			FmtModIndices;
 
 	zwp_linux_dmabuf_feedback_v1_tranche_flags Flags;
 } buffer_tranche;
@@ -65,7 +65,7 @@ typedef struct buffer_feedback {
 	usize					  FmtModCount;
 	buffer_fmt_mod * nullable FmtMods;
 
-	drm_device * nullable MainDevice;
+	drm_node * nullable MainDevice;
 
 	buffer_tranche PartialTranche;
 	array_list	   Tranches;
@@ -116,15 +116,16 @@ typedef struct display_state {
 
 	thread_handle EventThread;
 
+	wl_compositor * nullable				   Compositor;
+	xdg_wm_base * nullable					   WmBase;
 	zwp_relative_pointer_manager_v1 * nullable RelPtrMgr;
 
 	zwp_linux_dmabuf_v1 * nullable Dmabuf;
-	hashmap						   LegacyFmtMods;
-	bool						   HasDefaultFeedback;
 	buffer_feedback				   DefaultFeedback;
-
-	wl_compositor * nullable Compositor;
-	xdg_wm_base * nullable	 WmBase;
+	hashmap						   LegacyFmtModMap;
+	usize						   LegacyFmtModCount;
+	sys_fd						   LegacyFmtModFd;
+	buffer_fmt_mod * nullable	   LegacyFmtMods;
 
 	egl * nullable Egl;
 } display_state;

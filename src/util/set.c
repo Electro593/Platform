@@ -193,6 +193,19 @@ ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)
 	return List;
 }
 
+array_list
+ArrayList_Clone(const array_list *List)
+{
+	array_list New = *List;
+	New.Data	   = Heap_AllocateA(
+		Heap_GetHeap(Heap_GetHandleA(List->Data)),
+		List->Capacity * List->ValueSize
+	);
+	Mem_Cpy(New.Data, List->Data, List->Capacity * List->ValueSize);
+	Assert(ArrayList_Validate(&New));
+	return New;
+}
+
 void
 ArrayList_Reserve(array_list *List, u32 MinCapacity)
 {

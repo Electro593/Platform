@@ -340,8 +340,8 @@ enum egl_yuv_color_space_hint {
 };
 
 typedef struct egl {
-	heap * nonnull		 Heap;
-	drm_device * nonnull DrmDevice;
+	heap * nonnull	   Heap;
+	drm_node * nonnull DrmDevice;
 
 	egl_display Display;
 	egl_context Context;
@@ -388,7 +388,7 @@ bool LoadEgl();
  */
 void UnloadEgl();
 
-egl * nullable InitEgl(heap * nonnull Heap, drm_device * nonnull DrmDevice);
+egl * nullable InitEgl(heap * nonnull Heap, drm_node * nonnull DrmDevice);
 void		   DeinitEgl(egl		   *nullable Egl);
 
 egl_window * nullable

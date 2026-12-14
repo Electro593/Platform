@@ -9,6 +9,6 @@
 
 #include "protocol.h"
 
-#include <wayland/external-drm.h>
+#include <wayland/protocol/external-drm.h>
 
 WL_DEFINE_SOURCE(WL_DRM)

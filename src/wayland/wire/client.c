@@ -22,8 +22,8 @@
 #include <util/memory.h>
 #include <util/scalar.h>
 #include <util/string.h>
-#include <wayland.h>
-#include <wayland/core.h>
+#include <wayland/protocol/core.h>
+#include <wayland/wire.h>
 
 static bool
 IsSocketConnected(sys_fd Socket)

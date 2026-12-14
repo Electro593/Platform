@@ -12,6 +12,12 @@
 
 #define atomic			_Atomic
 #define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
+#define fallthrough		[[__fallthrough__]]
+#define nodiscard(...)	[[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]
+#define noreturn		[[__noreturn__]]
+#define reproducible	[[__reproducible__]]
+#define unsequenced		[[__unsequenced__]]
+#define unused			[[__maybe_unused__]]
 #define pragma(...)		_Pragma(__VA_ARGS__)
 
 #define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)

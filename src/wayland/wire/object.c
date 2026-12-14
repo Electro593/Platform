@@ -19,8 +19,8 @@
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/string.h>
-#include <wayland.h>
-#include <wayland/core.h>
+#include <wayland/protocol/core.h>
+#include <wayland/wire.h>
 
 #define REFCOUNT_BITS (_WORD_SIZE == 64 ? 15 : 7)
 

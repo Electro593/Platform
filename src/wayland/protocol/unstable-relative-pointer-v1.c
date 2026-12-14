@@ -9,7 +9,7 @@
 
 #include "protocol.h"
 
-#include <wayland/unstable-relative-pointer-v1.h>
+#include <wayland/protocol/unstable-relative-pointer-v1.h>
 
 WL_DEFINE_SOURCE(ZWP_RELATIVE_POINTER_MANAGER_V1)
 WL_DEFINE_SOURCE(ZWP_RELATIVE_POINTER_V1)

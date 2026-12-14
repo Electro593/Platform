@@ -9,34 +9,30 @@
 
 #pragma once
 
-#include "event.h"
+#include "client.h"
+#include "object.h"
 #include "timeout.h"
 
-#include <platform/shared.h>
 #include <shared.h>
-#include <wayland.h>
+#include <util/scalar.h>
+#include <wayland/wire.h>
 
-struct client;
+#define MAX_REQUEST_SIZE  U16_MAX
+#define MAX_REQUEST_WORDS (MAX_REQUEST_SIZE / sizeof(wl_uint))
 
-typedef struct queue {
-	struct client		 *Client;
-	struct queue * atomic Redirect;
+typedef struct request {
+	client		 *Client;
+	const object *Object;
 
-	atomic usize Ref;
+	const wl_interface_method *Method;
 
-	mutex_handle EventLock;
-	event		*Next;
-	event		*Last;
+	usize FileCount;
+	usize FileCountToSkip;
+	bool  FilesOverflowed;
 
-	wl_queue Wl;
-} queue;
+	timeout Timeout;
+	usize	ArgIndex;
+} request;
 
-queue *ToQueue(wl_queue *WlQueue);
-
-queue *CreateQueue(struct client *Client);
-void   AcquireQueue(queue *Queue);
-void   ReleaseQueue(queue *Queue, bool Destroy);
-
-bool NextEvent(queue *Queue, timeout Timeout);
-
-void MergeQueues(queue *Src, queue *Dest);
+void HandleRequest(const object *WlObject, u16 Opcode, ...);
+void HandleDestroy(object *WlObject, u16 Opcode, ...);

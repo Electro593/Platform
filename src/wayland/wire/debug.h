@@ -10,29 +10,17 @@
 #pragma once
 
 #include "client.h"
-#include "object.h"
-#include "timeout.h"
+#include "event.h"
+#include "request.h"
 
-#include <shared.h>
-#include <util/scalar.h>
-#include <wayland.h>
+#include <util/intrin.h>
+#include <wayland/protocol/core.h>
 
-#define MAX_REQUEST_SIZE  U16_MAX
-#define MAX_REQUEST_WORDS (MAX_REQUEST_SIZE / sizeof(wl_uint))
+void DebugRequest(
+	client		  *Client,
+	wl_debug_kind  Kind,
+	const request *Request,
+	va_list		   Args
+);
 
-typedef struct request {
-	client		 *Client;
-	const object *Object;
-
-	const wl_interface_method *Method;
-
-	usize FileCount;
-	usize FileCountToSkip;
-	bool  FilesOverflowed;
-
-	timeout Timeout;
-	usize	ArgIndex;
-} request;
-
-void HandleRequest(const object *WlObject, u16 Opcode, ...);
-void HandleDestroy(object *WlObject, u16 Opcode, ...);
+void DebugEvent(client *Client, wl_debug_kind Kind, event *Event);

@@ -9,7 +9,7 @@
 
 #include "protocol.h"
 
-#include <wayland/stable-xdg-shell.h>
+#include <wayland/protocol/stable-xdg-shell.h>
 
 WL_DEFINE_SOURCE(XDG_WM_BASE)
 WL_DEFINE_SOURCE(XDG_POSITIONER)
