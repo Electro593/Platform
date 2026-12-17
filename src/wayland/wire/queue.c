@@ -35,6 +35,43 @@ WlQueueNext(wl_queue *This, s32 Timeout)
 { return This && NextEvent(ToQueue(This), StartTimeout(Timeout)); }
 
 static void
+HandleSyncDone(wl_callback * nonnull This, unused wl_uint Data)
+{
+	bool *Done = This->UserData;
+	*Done	   = true;
+}
+
+static bool
+WlQueueSync(wl_queue *This, s32 Timeout)
+{
+	if (!This) return false;
+	queue *Queue = ToQueue(This);
+
+	wl_display *Display = (void *) &Queue->Client->Display->Object.Wl;
+	wl_display *Shim	= Display->CreateShim(Display);
+	if (!Shim) return false;
+	Shim->LinkQueue(Shim, This);
+
+	wl_callback *WlCallback = Shim->Do->Sync(Shim);
+	if (!WlCallback) {
+		Shim->Free(Shim);
+		return false;
+	}
+
+	bool Done			 = false;
+	WlCallback->UserData = &Done;
+	AtomicStore(&WlCallback->On->Done, HandleSyncDone);
+
+	timeout Start = StartTimeout(Timeout);
+	if (Flush(Queue->Client, Start))
+		while (!Done && IsConnected(Queue->Client) && NextEvent(Queue, Start));
+
+	if (!Done) WlCallback->Free(WlCallback);
+	Shim->Free(Shim);
+	return Done;
+}
+
+static void
 WlQueueMerge(wl_queue *This, wl_queue *Dest)
 {
 	if (!This) return;
@@ -73,7 +110,7 @@ CreateQueue(client *Client)
 	queue QueueDefn = {
 		.Client = Client,
 		.Ref	= 1 << 1 | 0,
-		.Wl		= {WlQueueNext, WlQueueMerge, WlQueueFree}
+		.Wl		= {WlQueueNext, WlQueueSync, WlQueueMerge, WlQueueFree}
 	};
 
 	queue *Queue = Heap_AllocateA(Client->Heap, sizeof(QueueDefn));

@@ -61,7 +61,7 @@ HString(heap *Heap, string Src)
 		New.Text = Heap_AllocateA(Heap, Src.Length);
 		Mem_Cpy(New.Text, Src.Text, Src.Length);
 	}
-	return Src;
+	return New;
 }
 
 string

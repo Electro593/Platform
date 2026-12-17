@@ -54,40 +54,16 @@
 			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));     \
 		return Queue ? &Queue->Wl : nullptr;                                   \
 	})                                                                         \
-	Btn(O(C, Sync, bool), I(Timeout), {                                        \
-		if (!This) return false;                                               \
-		client	   *Client = ObjectClient(ToObject((const wl_object *) This)); \
-		wl_display *Shim   = This->CreateShim(This);                           \
-		if (!Shim) return false;                                               \
-		wl_queue *WlQueue = Shim->CreateQueue(Shim);                           \
-		queue	 *Queue	  = ToQueue(WlQueue);                                  \
-		Shim->LinkQueue(Shim, WlQueue);                                        \
-                                                                               \
-		wl_callback *WlCallback = Shim->Do->Sync(Shim);                        \
-		if (!WlCallback) {                                                     \
-			Shim->Free(Shim);                                                  \
-			WlQueue->Free(WlQueue);                                            \
-			return false;                                                      \
-		}                                                                      \
-		bool Done			 = false;                                          \
-		WlCallback->UserData = &Done;                                          \
-		AtomicStore(&WlCallback->On->Done, DisplaySyncDone);                   \
-                                                                               \
-		timeout Start = StartTimeout(Timeout);                                 \
-		if (Flush(Client, Start))                                              \
-			while (!Done && IsConnected(Client) && NextEvent(Queue, Start));   \
-                                                                               \
-		if (!Done) WlCallback->Free(WlCallback);                               \
-		Shim->Free(Shim);                                                      \
-		WlQueue->Free(WlQueue);                                                \
-		return Done;                                                           \
-	})                                                                         \
 	Btn(O(C, Flush, bool), I(Timeout), {                                       \
 		if (!This) return false;                                               \
 		return Flush(                                                          \
 			ObjectClient(ToObject((const wl_object *) This)),                  \
 			StartTimeout(Timeout)                                              \
 		);                                                                     \
+	})                                                                         \
+	Btn(O(C, GetHeap, heap *), {                                               \
+		if (!This) return nullptr;                                             \
+		return ObjectClient(ToObject((const wl_object *) This))->Heap;         \
 	})                                                                         \
 	Btn(O(C, ClientError, wl_client_error), {                                  \
 		if (!This) return WL_CLIENT_ERROR_NONE;                                \
@@ -637,6 +613,11 @@ typedef enum wl_keyboard_key_state : u32 {
 
 #define WL_OUTPUT(Def, Btn, Req, Evt, C)                                       \
 	Def(WlOutput, wl_output, WL_REGISTRY, 4)                                   \
+	Btn(D(C, Destroy), {                                                       \
+		if (!This) return;                                                     \
+		if (This->Version >= 3) This->Do->Release(This);                       \
+		else This->Free(This);                                                 \
+	})                                                                         \
 	Req(D(C, Release, 3))                                                      \
 	Evt(O(C, Geometry),                                                        \
 		I(X),                                                                  \
@@ -829,5 +810,5 @@ WL_DEFINE_HEADER(WL_FIXES)
 exported wl_display *WlDisplay(heap *Heap);
 exported wl_display *WlDisplayFromFd(heap *Heap, sys_fd SocketFd);
 exported wl_display *WlDisplayFromName(heap *Heap, string SocketName);
-exported string		 WlClientErrorName(wl_client_error Code);
-exported string		 WlDebugKindName(wl_debug_kind Kind);
+exported string WlClientErrorName(wl_client_error Code);
+exported string WlDebugKindName(wl_debug_kind Kind);
