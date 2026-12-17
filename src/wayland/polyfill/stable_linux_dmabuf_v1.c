@@ -474,6 +474,12 @@ ReleaseZwpLinuxDmabufFeedbackV1State(
 )
 { Platform_UnlockMutex(&Tracker->Lock); }
 
+zwp_linux_buffer_params_v1 * nullable
+CreateZwpLinuxDmabufV1BufferParams(
+	zwp_linux_dmabuf_v1_tracker * nonnull Tracker
+)
+{ return Tracker->Wl->Do->CreateParams(Tracker->Wl); }
+
 static void
 HandleZwpLinuxBufferParamsV1Created(
 	zwp_linux_buffer_params_v1 * nonnull This,

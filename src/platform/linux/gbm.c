@@ -48,29 +48,23 @@ sys_errno
 GetGbmError(void)
 { return *ErrnoLocation(); }
 
-bool
+gbm_window * nullable
 InitGbmWindow(
-	sys_fd				 DrmFd,
-	u32					 Width,
-	u32					 Height,
-	sys_drm_format			 Format,
-	sys_drm_format_modifier	 Modifier,
-	gbm_window * nonnull GbmOut
+	heap * nonnull			Heap,
+	gbm_device * nonnull	Device,
+	u32						Width,
+	u32						Height,
+	sys_drm_format			Format,
+	sys_drm_format_modifier Modifier
 )
 {
-	if (DrmFd < 0) return false;
-
 	gbm_window Gbm = {
-		.Width	= Width,
-		.Height = Height,
-		.Format = Format,
+		.Device	  = Device,
+		.Width	  = Width,
+		.Height	  = Height,
+		.Format	  = Format,
+		.Modifier = Modifier
 	};
-
-	gbm_device * nullable Device = Gbm.Device = GbmCreateDevice(DrmFd);
-	if (!Device) {
-		FPrintL("Failed to create gbm device: code %m\n", GetGbmError());
-		return false;
-	}
 
 	ARRAY_FOREACH_PTR (Gbm.BufferObjects) {
 		if (Modifier != DRM_FORMAT_MOD_INVALID) {
@@ -132,23 +126,23 @@ InitGbmWindow(
 
 			ARRAY_FOREACH (Gbm.BufferObjects, Bo, I)
 				if (I < Index) GbmBoDestroy(Bo);
-			GbmDeviceDestroy(Gbm.Device);
-			return false;
+			return nullptr;
 		}
 	}
 
 	FPrintL("Successfully initialized gbm!\n");
-	*GbmOut = Gbm;
-	return true;
+	gbm_window *GbmOut = Heap_AllocateA(Heap, sizeof(Gbm));
+	*GbmOut			   = Gbm;
+	return GbmOut;
 }
 
 void
 DeinitGbmWindow(gbm_window * nonnull Gbm)
 {
+	if (!Gbm) return;
+
 	ARRAY_FOREACH (Gbm->BufferObjects)
 		if (It) GbmBoDestroy(It);
 
-	if (Gbm->Device) GbmDeviceDestroy(Gbm->Device);
-
-	Mem_Set(Gbm, 0, sizeof(gbm_window));
+	Heap_FreeA(Gbm);
 }

@@ -11,6 +11,7 @@
 
 #include <platform/linux.h>
 #include <shared.h>
+#include <util/memory.h>
 
 typedef struct gbm_device  gbm_device;
 typedef struct gbm_surface gbm_surface;
@@ -33,9 +34,10 @@ typedef enum gbm_bo_transfer_flags : u32 {
 typedef struct gbm_window {
 	gbm_device * nonnull Device;
 
-	u32			   Width;
-	u32			   Height;
-	sys_drm_format Format;
+	u32						Width;
+	u32						Height;
+	sys_drm_format			Format;
+	sys_drm_format_modifier Modifier;
 
 	gbm_bo * nonnull BufferObjects[2];
 } gbm_window;
@@ -79,7 +81,8 @@ sys_errno GetGbmError(void);
 /**
  * @brief Initializes a new set of gbm buffers with the specified parameters.
  *
- * @param DrmFd An open drm device.
+ * @param Heap The heap to allocate the gbm object on
+ * @param Device An open gbm device.
  * @param Width The buffers' width, in pixels.
  * @param Height The buffers' height, in pixels.
  * @param Format The buffers' format.
@@ -87,16 +90,15 @@ sys_errno GetGbmError(void);
  * legacy buffer.
  * @param[out] GbmOut The constructed gbm object. Will only be modified on
  * success.
- * @retval true The buffers were successfully created and initialized.
- * @retval false Arguments were invalid, or a buffer could not be created.
+ * @return The created gbm window on success, or nullptr on error.
  */
-bool InitGbmWindow(
-	sys_fd					DrmFd,
+gbm_window * nullable InitGbmWindow(
+	heap * nonnull			Heap,
+	gbm_device * nonnull	Device,
 	u32						Width,
 	u32						Height,
 	sys_drm_format			Format,
-	sys_drm_format_modifier Modifier,
-	gbm_window * nonnull	GbmOut
+	sys_drm_format_modifier Modifier
 );
 
 /**
@@ -112,6 +114,7 @@ void DeinitGbmWindow(gbm_window * nonnull Gbm);
 	X(BoCreateWithModifiers,  bo_create_with_modifiers,  gbm_bo * nullable,      gbm_device * nonnull GbmDevice, u32 Width, u32 Height, sys_drm_format Format, sys_drm_format_modifier * nullable Modifiers, u32 ModifierCount) \
 	X(BoCreateWithModifiers2, bo_create_with_modifiers2, gbm_bo * nullable,      gbm_device * nonnull GbmDevice, u32 Width, u32 Height, sys_drm_format Format, sys_drm_format_modifier * nullable Modifiers, u32 ModifierCount, gbm_bo_flags Flags) \
 	X(BoDestroy,              bo_destroy,                void,                   gbm_bo * nonnull BufferObject) \
+	X(BoGetBpp,               bo_get_bpp,                u32,                    gbm_bo * nonnull BufferObject) \
 	X(BoGetFd,                bo_get_fd,                 sys_fd,                 gbm_bo * nonnull BufferObject) \
 	X(BoGetFdForPlane,        bo_get_fd_for_plane,       sys_fd,                 gbm_bo * nonnull BufferObject, s32 Plane) \
 	X(BoGetFormat,            bo_get_format,             sys_drm_format,         gbm_bo * nonnull BufferObject) \
@@ -125,6 +128,7 @@ void DeinitGbmWindow(gbm_window * nonnull Gbm);
 	X(BoMap,                  bo_map,                    void * nullable,        gbm_bo * nonnull BufferObject, u32 X, u32 Y, u32 Width, u32 Height, gbm_bo_transfer_flags Flags, u32 * nonnull Stride, void * nullable * nonnull MapData) \
 	X(CreateDevice,           create_device,             gbm_device * nullable,  sys_fd DrmFd) \
 	X(DeviceDestroy,          device_destroy,            void,                   gbm_device * nonnull Device) \
+	X(DeviceGetFd,            device_get_fd,             sys_fd,                 gbm_device * nonnull Device) \
 	X(SurfaceCreate,          surface_create,            gbm_surface * nullable, gbm_device * nonnull Device, u32 Width, u32 Height, sys_drm_format Format, u32 Flags) \
 	X(SurfaceDestroy,         surface_destroy,           void,                   gbm_surface * nonnull Surface)
 // clang-format on

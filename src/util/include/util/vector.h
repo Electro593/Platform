@@ -118,6 +118,7 @@ exported b08 RayRectIntersectionA(
 	DEFINE_VECTOR_MUL(3, s32)        \
                                      \
 	DEFINE_VECTOR_MULS(2, r32)       \
+	DEFINE_VECTOR_MULS(2, s32)       \
 	DEFINE_VECTOR_MULS(3, r32)       \
 	DEFINE_VECTOR_MULS(4, r32)       \
 	DEFINE_VECTOR_MULS(2, s16)       \

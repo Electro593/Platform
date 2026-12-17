@@ -12,7 +12,6 @@
 #include "gbm.h"
 
 #include <platform/linux.h>
-#include <platform/linux/drm.h>
 #include <platform/opengl.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -40,13 +39,13 @@ LoadEgl(void)
 }
 
 void
-UnloadGbm(void)
+UnloadEgl(void)
 {
 	if (G_LibEgl) dlclose(G_LibEgl);
 }
 
 egl * nullable
-InitEgl(heap * nonnull Heap, drm_node * nonnull DrmDevice)
+InitEgl(heap * nonnull Heap, gbm_device * nonnull GbmDevice)
 {
 	egl *Egl = Heap_AllocateA(Heap, sizeof(egl));
 	*Egl	 = (egl){.Heap = Heap};
@@ -89,14 +88,14 @@ InitEgl(heap * nonnull Heap, drm_node * nonnull DrmDevice)
 	{
 		if (HasEglKhrPlatformGbm) {
 			Egl->Display =
-				EglGetPlatformDisplay(EGL_PLATFORM_GBM_KHR, DrmDevice, NULL);
+				EglGetPlatformDisplay(EGL_PLATFORM_GBM_KHR, GbmDevice, NULL);
 		} else {
 			FPrintL(
 				"Client extension EGL_KHR_platform_bgm is not present. Falling "
 				"back to eglGetDisplay.\n"
 			);
 
-			Egl->Display = EglGetDisplay(DrmDevice);
+			Egl->Display = EglGetDisplay(GbmDevice);
 		}
 
 		if (Egl->Display == EGL_NO_DISPLAY) {
@@ -499,6 +498,8 @@ InitEglWindow(egl * nonnull Egl, gbm_window * nonnull Gbm)
 		}
 	}
 
+	return EglWindow;
+
 error:
 	DeinitEglWindow(EglWindow);
 	return nullptr;
@@ -524,4 +525,6 @@ DeinitEglWindow(egl_window * nullable EglWindow)
 		ARRAY_COUNT(EglWindow->TextureIds),
 		EglWindow->TextureIds
 	);
+
+	Heap_FreeA(EglWindow);
 }

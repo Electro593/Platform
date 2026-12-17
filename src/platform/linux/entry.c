@@ -179,6 +179,7 @@ Platform_CreateThread(
 b08
 Platform_JoinThread(thread_handle ThreadHandle)
 {
+	// TODO: Make this do nothing if the thread was never created
 	while (TRUE) {
 		if (*ThreadHandle.TidLock == 0) break;
 
@@ -499,7 +500,7 @@ Platform_SetupEnvTable(usize EnvCount, c08 **EnvParams)
 		usize ValueSize = Mem_BytesUntil((u08 *) Param + KeySize + 1, '\0');
 		void *ValueText = nullptr;
 		if (ValueSize) {
-			Heap_AllocateA(_G.Heap, ValueSize);
+			ValueText = Heap_AllocateA(_G.Heap, ValueSize);
 			Mem_Cpy(ValueText, (u08 *) Param + KeySize + 1, ValueSize);
 		}
 		string Value = CLEString(ValueText, ValueSize, STRING_ENCODING_UTF8);

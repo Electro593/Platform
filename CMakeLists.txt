@@ -36,6 +36,10 @@ else()
 	message(FATAL_ERROR "Unsupported OS ${CMAKE_SYSTEM_NAME}")
 endif()
 
+get_filename_component(COMPILER_DIR "${CMAKE_C_COMPILER}" DIRECTORY)
+find_program(OBJDUMP NAMES llvm-objdump objdump HINTS "${COMPILER_DIR}")
+find_program(READELF NAMES llvm-readelf readelf HINTS "${COMPILER_DIR}")
+
 add_library(module INTERFACE)
 
 target_compile_definitions(module INTERFACE
@@ -106,6 +110,10 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	if(NAME STREQUAL "platform")
 		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
 		target_link_options(${NAME} PRIVATE -Wl,-rpath,.,-e,Platform_Entry)
+		target_link_libraries(${NAME} PRIVATE util)
+		if(OS STREQUAL linux)
+			target_link_libraries(${NAME} PRIVATE wayland)
+		endif()
 		if(NOT USE_LOADER AND UNIX)
 			target_link_libraries(${NAME} PRIVATE c)
 		endif()
@@ -136,10 +144,16 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	)
 
 	if(SAVE_TEMPS AND UNIX)
-		add_custom_command(TARGET ${NAME} POST_BUILD
-			COMMAND objdump --source-comment -M intel $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.asm
-			COMMAND readelf -a $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.dat
-		)
+		if(OBJDUMP)
+			add_custom_command(TARGET ${NAME} POST_BUILD
+				COMMAND "${OBJDUMP}" -S -M intel $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.asm
+			)
+		endif()
+		if(READELF)
+			add_custom_command(TARGET ${NAME} POST_BUILD
+				COMMAND "${READELF}" -a $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.dat
+			)
+		endif()
 	endif()
 endforeach()
 

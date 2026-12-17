@@ -14,6 +14,8 @@
 #include "gbm.h"
 
 #include <platform/linux.h>
+#include <platform/linux/drm.h>
+#include <platform/opengl.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -27,173 +29,246 @@
 #include <wayland/protocol/stable_xdg_shell.h>
 #include <wayland/wire.h>
 
-// void
-// Wayland_Buffer_Release(wayland_buffer *This)
-// {
-// 	Wayland_DebugLog(This, "Released by compositor\n");
+static void
+HandleDefaultDmabufFeedbackUpdate(
+	unused zwp_linux_dmabuf_v1 * nonnull				  This,
+	unused zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker,
+	void * nullable										  UserData
+)
+{
+	display_state *State = UserData;
+	if (State->Egl) return;
 
-// 	wayland_window_state *Window = &_G.Wayland.Window;
+	auto FeedbackState = AcquireZwpLinuxDmabufFeedbackV1State(Tracker);
 
-// 	if (Window->Buffers[1] == This) {
-// 		Window->Buffers[1] = Window->Buffers[0];
-// 		Window->Buffers[0] = This;
-// 	}
-// }
+	ARRAY_LIST_FOREACH_PTR (
+		&FeedbackState->Tranches,
+		const zwp_linux_dmabuf_v1_tranche,
+		Tranche,
+		TI
+	)
+	{
+		if (!Tranche->Device) continue;
+		if (!(Tranche->Flags
+			  & ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING))
+			continue;
 
-// void
-// Wayland_ZwpLinuxBufferParamsV1_Created(
-// 	wayland_zwp_linux_buffer_params_v1 *This,
-// 	wayland_buffer					   *Buffer
-// )
-// {
-// 	Wayland_DebugLog(
-// 		This,
-// 		"Created dmabuf buffer %s\n",
-// 		Wayland_GetDisplayName(Buffer)
-// 	);
+		sys_fd Fd = Sys_Fcntl(Tranche->Device->Fd, SYS_F_DUPFD_CLOEXEC, 0);
+		if (Fd < 0) continue;
 
-// 	usize I = _G.Wayland.Window.Buffers[0] != NULL;
+		State->GbmDevice = GbmCreateDevice(Fd);
+		if (!State->GbmDevice) {
+			Sys_Close(Fd);
+			continue;
+		}
 
-// 	Buffer->Release = Wayland_Buffer_Release;
-// 	Wayland_LinkEventQueue((vptr) Buffer, &_G.Wayland.EventQueue);
+		State->Egl = InitEgl(State->Heap, State->GbmDevice);
+		if (!State->Egl) {
+			GbmDeviceDestroy(State->GbmDevice);
+			State->GbmDevice = nullptr;
+			Sys_Close(Fd);
+			continue;
+		}
 
-// 	_G.Wayland.Window.Buffers[I] = Buffer;
-// }
+		break;
+	}
+
+	ReleaseZwpLinuxDmabufFeedbackV1State(Tracker);
+
+	if (!State->Egl) This->Display->Disconnect(This->Display);
+}
+
+static void
+HandleDmabufFeedbackUpdate(
+	unused zwp_linux_dmabuf_v1 * nonnull				  This,
+	unused zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker,
+	void * nullable										  UserData
+)
+{
+	surface_state *SurfaceState	  = UserData;
+	SurfaceState->FeedbackUpdated = true;
+}
+
+static bool
+ReinitGbm(
+	display_state *State,
+	surface_state *SurfaceState,
+	s32			   Width,
+	s32			   Height
+)
+{
+	sys_drm_format			Format	 = 0;
+	sys_drm_format_modifier Modifier = DRM_FORMAT_MOD_INVALID;
+	if (SurfaceState->GbmWindow) {
+		Format	 = SurfaceState->GbmWindow->Format;
+		Modifier = SurfaceState->GbmWindow->Modifier;
+		DeinitEglWindow(SurfaceState->EglWindow);
+		DeinitGbmWindow(SurfaceState->GbmWindow);
+		SurfaceState->GbmWindow = nullptr;
+		SurfaceState->EglWindow = nullptr;
+	}
+
+	if (Format && !SurfaceState->FeedbackUpdated) {
+		SurfaceState->GbmWindow = InitGbmWindow(
+			State->Heap,
+			State->GbmDevice,
+			Width,
+			Height,
+			Format,
+			Modifier
+		);
+		if (SurfaceState->GbmWindow) return true;
+	}
+	SurfaceState->FeedbackUpdated = false;
+
+	auto FeedbackState =
+		AcquireZwpLinuxDmabufFeedbackV1State(SurfaceState->Feedback);
+
+	ARRAY_LIST_FOREACH_PTR (
+		&FeedbackState->Tranches,
+		const zwp_linux_dmabuf_v1_tranche,
+		Tranche,
+		TI
+	)
+	{
+		if (!Tranche->Device) continue;
+
+		ARRAY_LIST_FOREACH (&Tranche->FormatTableIndices, u16) {
+			Format = FeedbackState->FormatTable[It].Format;
+			if (Format != DRM_FORMAT_XRGB8888) continue;
+
+			SurfaceState->GbmWindow = InitGbmWindow(
+				State->Heap,
+				State->GbmDevice,
+				Width,
+				Height,
+				Format,
+				FeedbackState->FormatTable[It].Modifier
+			);
+			if (SurfaceState->GbmWindow) break;
+		}
+
+		if (SurfaceState->GbmWindow) break;
+	}
+
+	ReleaseZwpLinuxDmabufFeedbackV1State(SurfaceState->Feedback);
+
+	return SurfaceState->GbmWindow;
+}
+
+static bool
+ReinitBuffers(
+	display_state *State,
+	surface_state *SurfaceState,
+	s32			   Width,
+	s32			   Height
+)
+{
+	if (!ReinitGbm(State, SurfaceState, Width, Height)) return false;
+
+	SurfaceState->EglWindow =
+		InitEglWindow(State->Egl, SurfaceState->GbmWindow);
+	if (!SurfaceState->EglWindow) return false;
+
+	for (usize I = 0; I < 2; I++) {
+		if (SurfaceState->Buffers[I])
+			SurfaceState->Buffers[I]->Do->Destroy(SurfaceState->Buffers[I]);
+
+		zwp_linux_buffer_params_v1 *BufferParams =
+			CreateZwpLinuxDmabufV1BufferParams(State->Dmabuf);
+
+		gbm_bo				   *Bo = SurfaceState->GbmWindow->BufferObjects[I];
+		usize					PlaneCount = GbmBoGetPlaneCount(Bo);
+		sys_drm_format_modifier Modifier   = GbmBoGetModifier(Bo);
+		for (usize PI = 0; PI < PlaneCount; PI++) {
+			sys_fd Fd = GbmBoGetFdForPlane(Bo, PI);
+			BufferParams->Do->Add(
+				BufferParams,
+				Fd,
+				PI,
+				GbmBoGetOffset(Bo, PI),
+				GbmBoGetStrideForPlane(Bo, PI),
+				Modifier >> 32,
+				Modifier & 0xFFFFFFFF
+			);
+			Sys_Close(Fd);
+		}
+
+		SurfaceState->Buffers[I] = CreateZwpLinuxDmabufV1Buffer(
+			BufferParams,
+			GbmBoGetWidth(Bo),
+			GbmBoGetHeight(Bo),
+			GbmBoGetFormat(Bo),
+			0
+		);
+
+		BufferParams->Do->Destroy(BufferParams);
+	}
+
+	return true;
+}
+
+static void HandleFrame(wl_callback * nonnull This, unused wl_uint Data);
+
+static void
+RenderFrame(display_state *State, surface_state *SurfaceState)
+{
+	wl_surface *Surface = SurfaceState->Surface;
+
+	v2s32 Size = V2s32_MulS(
+		SurfaceState->Config.Size,
+		SurfaceState->PreferredBufferScale
+	);
+
+	if (SurfaceState->PendingResize) {
+		SurfaceState->PendingResize = false;
+		if (!ReinitBuffers(State, SurfaceState, Size.X, Size.Y)) {
+			Surface->Display->Disconnect(Surface->Display);
+			return;
+		};
+		_G.Updates |= WINDOW_RESIZED;
+	}
+
+	u32 Index	  = SurfaceState->BackBufferIndex;
+	u32 NextIndex = (Index + 1) % ARRAY_COUNT(SurfaceState->Buffers);
+
+	OpenGL_BindFramebuffer(
+		GL_FRAMEBUFFER,
+		SurfaceState->EglWindow->FramebufferIds[Index]
+	);
+
+	// TODO: Actually render
+	OpenGL_ClearColor(0, 0.5, 0.5, 1);
+	OpenGL_Clear(GL_COLOR_BUFFER_BIT);
+
+	OpenGL_Finish();
+	SurfaceState->BackBufferIndex = NextIndex;
+
+	SurfaceState->FrameCallback			  = Surface->Do->Frame(Surface);
+	SurfaceState->FrameCallback->On->Done = HandleFrame;
+	SurfaceState->FrameCallback->UserData = SurfaceState;
+
+	Surface->Do->Attach(Surface, SurfaceState->Buffers[Index], 0, 0);
+	Surface->Do->DamageBuffer(Surface, 0, 0, Size.X, Size.Y);
+	Surface->Do->SetBufferScale(Surface, SurfaceState->PreferredBufferScale);
+	Surface->Do->SetBufferTransform(Surface, WL_OUTPUT_TRANSFORM_FLIPPED_180);
+	Surface->Do->Commit(Surface);
+}
 
 static void
 HandleFrame(wl_callback * nonnull This, unused wl_uint Data)
 {
+	display_state *State		= This->Display->UserData;
 	surface_state *SurfaceState = This->UserData;
-
-	wl_surface	*Surface  = SurfaceState->Surface;
-	wl_callback *Callback = Surface->Do->Frame(Surface);
-	Callback->On->Done	  = HandleFrame;
-
-	if (SurfaceState->PendingResize) {
-		SurfaceState->PendingResize = false;
-
-		// 	if (!_G.Wayland.DrmFormat) goto error;
-
-		// 	Wayland_ZwpLinuxDmabufFeedbackV1_Destroy(Feedback);
-		// 	Feedback = NULL;
-
-		// 	usize BufferSize = 4 * Width * Height;
-
-		// 	wayland_zwp_linux_buffer_params_v1 *BufferParams[2];
-		// 	for (usize I = 0; I < 2; I++) {
-		// 		BufferParams[I] =
-		// 			Wayland_ZwpLinuxDmabufV1_CreateParams(_G.Wayland.ZwpLinuxDmabufV1);
-		// 		BufferParams[I]->Created =
-		// Wayland_ZwpLinuxBufferParamsV1_Created; 		BufferParams[I]->Failed
-		// = Wayland_ZwpLinuxBufferParamsV1_Failed;
-		// Wayland_LinkEventQueue((vptr) BufferParams[I],
-		// &_G.Wayland.EventQueue);
-
-		// 		gbm_bo *Bo = _G.Wayland.Gbm.BufferObjects[I];
-		// 		Wayland_ZwpLinuxBufferParamsV1_Add(
-		// 			BufferParams[I],
-		// 			Gbm_BoGetFd(Bo),
-		// 			0,
-		// 			0,
-		// 			Gbm_BoGetStride(Bo),
-		// 			Gbm_BoGetModifier(Bo) >> 32,
-		// 			Gbm_BoGetModifier(Bo) & 0xFFFFFFFF
-		// 		);
-		// 		Wayland_ZwpLinuxBufferParamsV1_Create(
-		// 			BufferParams[I],
-		// 			Gbm_BoGetWidth(Bo),
-		// 			Gbm_BoGetHeight(Bo),
-		// 			Gbm_BoGetFormat(Bo),
-		// 			0
-		// 		);
-		// 	}
-
-		// 	Wayland_SyncAndHandleEvents();
-
-		// 	for (usize I = 0; I < 2; I++)
-		// 		Wayland_ZwpLinuxBufferParamsV1_Destroy(BufferParams[I]);
-		// TODO
-
-		// 	b08 GbmStatus = Gbm_Init(
-		// 		_G.Wayland.DrmFd,
-		// 		Width,
-		// 		Height,
-		// 		_G.Wayland.DrmFormat,
-		// 		_G.Wayland.DrmFormatModifier,
-		// 		&_G.Wayland.Gbm
-		// 	);
-
-		// 	if (!GbmStatus) goto error;
-
-		// 	if (!Egl_Init(&_G.Wayland.Gbm, _G.Heap, &_G.Wayland.Egl)) goto
-		// error;
-
-		// 	Buffer1 = _G.Wayland.Window.Buffers[0];
-		// 	Buffer2 = _G.Wayland.Window.Buffers[1];
-		// 	if (!Buffer1 || !Buffer2) goto error;
-
-		// 	Wayland_Surface_Commit(Surface);
-
-		// 	wayland_window_state *Window = &_G.Wayland.Window;
-
-		// 	Window->Initialized = TRUE;
-		// 	Window->Surface		= Surface;
-		// 	Window->XdgSurface	= XdgSurface;
-		// 	Window->XdgToplevel = XdgToplevel;
-		// 	Window->Width		= Width;
-		// 	Window->Height		= Height;
-
-		// 	// Wait for the configure events to pass
-		// 	Wayland_SyncAndHandleEvents();
-
-		// 	Window->BackBufferIndex = 0;
-		// 	Wayland_SwapBuffers();
-
-		// 	_G.Updates |= WINDOW_RESIZED;
-
-		// 	return Surface;
-
-		// error:
-		// 	if (Buffer1) Wayland_Buffer_Destroy(Buffer1);
-		// 	if (Buffer2) Wayland_Buffer_Destroy(Buffer2);
-		// 	if (XdgToplevel) Wayland_XdgToplevel_Destroy(XdgToplevel);
-		// 	if (XdgSurface) Wayland_XdgSurface_Destroy(XdgSurface);
-		// 	if (Surface) Wayland_Surface_Destroy(Surface);
-		// 	if (Feedback) Wayland_ZwpLinuxDmabufFeedbackV1_Destroy(Feedback);
-		// 	Wayland_Disconnect();
-		// 	return NULL;
-	}
-
-	// u32 Index				= Window->BackBufferIndex;
-	// u32 NextIndex			= (Index + 1) % 2;
-	// Window->BackBufferIndex = NextIndex;
-
-	// OpenGL_Finish();
-
-	// Wayland_Surface_Attach(Window->Surface, Window->Buffers[Index], 0, 0);
-	// Wayland_Surface_DamageBuffer(
-	// 	Window->Surface,
-	// 	0,
-	// 	0,
-	// 	Window->Width,
-	// 	Window->Height
-	// );
-	// Wayland_Surface_SetBufferTransform(
-	// 	Window->Surface,
-	// 	WAYLAND_OUTPUT_TRANSFORM_FLIPPED_180
-	// );
-	// Wayland_Surface_Commit(Window->Surface);
-
-	// OpenGL_BindFramebuffer(
-	// 	GL_FRAMEBUFFER,
-	// 	_G.Wayland.Egl.FramebufferIds[NextIndex]
-	// );
+	RenderFrame(State, SurfaceState);
 }
 
 static void
 HandleSurfacePreferredBufferScale(wl_surface * nonnull This, wl_int Factor)
 {
-	surface_state *SurfaceState		   = This->UserData;
+	surface_state *SurfaceState = This->UserData;
+	if (Factor < 1) Factor = 1;
+	SurfaceState->PendingResize |= SurfaceState->PreferredBufferScale != Factor;
 	SurfaceState->PreferredBufferScale = Factor;
 }
 
@@ -214,6 +289,8 @@ HandleXdgSurfaceConfigure(xdg_surface * nonnull This, wl_uint Serial)
 	surface_state *SurfaceState = This->UserData;
 	SurfaceState->PendingResize |=
 		!V2s32_Eq(SurfaceState->Config.Size, SurfaceState->PendingConfig.Size);
+	WlArrayFree(SurfaceState->Config.States);
+	WlArrayFree(SurfaceState->Config.Capabilities);
 	SurfaceState->Config = SurfaceState->PendingConfig;
 	SurfaceState->Config.States =
 		WlArrayClone(State->Heap, SurfaceState->Config.States);
@@ -221,6 +298,11 @@ HandleXdgSurfaceConfigure(xdg_surface * nonnull This, wl_uint Serial)
 		WlArrayClone(State->Heap, SurfaceState->Config.Capabilities);
 
 	This->Do->AckConfigure(This, Serial);
+
+	if (!SurfaceState->Configured) {
+		RenderFrame(State, SurfaceState);
+		SurfaceState->Configured = true;
+	}
 }
 
 static void
@@ -412,12 +494,12 @@ HandleRegistryGlobal(
 			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 2));
 		HashMap_Add(&State->Globals, &Name, &State->Fixes);
 	} else if (Interface == WlOutputInterface) {
-		wl_output_tracker *Output = TrackWlOutput(
-			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 4)),
-			nullptr,
-			nullptr
-		);
-		HashMap_Add(&State->Globals, &Name, &Output);
+		wl_output *Output =
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 4));
+		wl_output		  *Shim	   = Output->CreateShim(Output);
+		wl_output_tracker *Tracker = TrackWlOutput(Output, nullptr, nullptr);
+		Shim->UserData			   = Tracker;
+		HashMap_Add(&State->Globals, &Name, &Shim);
 	} else if (Interface == WlSeatInterface) {
 		wl_seat *Seat =
 			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 11));
@@ -433,10 +515,19 @@ HandleRegistryGlobal(
 		State->WmBase->On->Ping = HandleXdgWmBasePing;
 		HashMap_Add(&State->Globals, &Name, &State->WmBase);
 	} else if (Interface == ZwpLinuxDmabufV1Interface) {
-		State->Dmabuf = TrackZwpLinuxDmabufV1(
-			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 6))
+		zwp_linux_dmabuf_v1 *ZwpLinuxDmabufV1 =
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 6));
+		zwp_linux_dmabuf_v1 *Shim =
+			ZwpLinuxDmabufV1->CreateShim(ZwpLinuxDmabufV1);
+		State->Dmabuf		   = TrackZwpLinuxDmabufV1(ZwpLinuxDmabufV1);
+		State->DefaultFeedback = TrackZwpLinuxDmabufFeedbackV1(
+			State->Dmabuf,
+			nullptr,
+			HandleDefaultDmabufFeedbackUpdate,
+			State
 		);
-		HashMap_Add(&State->Globals, &Name, &State->Dmabuf);
+		Shim->UserData = State->Dmabuf;
+		HashMap_Add(&State->Globals, &Name, &Shim);
 	} else if (Interface == ZwpRelativePointerManagerV1Interface) {
 		State->RelPtrMgr =
 			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 1));
@@ -459,7 +550,9 @@ DestroyGlobal(wl_display * nonnull Display, wl_object * nonnull Global)
 		State->Fixes->Do->Destroy(State->Fixes);
 		State->Fixes = nullptr;
 	} else if (Global->Interface == WlOutputInterface) {
-		DestroyWlOutputTracker(Object);
+		wl_output *Shim = Object;
+		DestroyWlOutputTracker(Shim->UserData);
+		Shim->Free(Shim);
 	} else if (Global->Interface == WlSeatInterface) {
 		wl_seat *Seat = Object;
 		HandleSeatCapabilities(Seat, 0);
@@ -471,11 +564,14 @@ DestroyGlobal(wl_display * nonnull Display, wl_object * nonnull Global)
 	} else if (Object == State->WmBase) {
 		State->WmBase->Do->Destroy(State->WmBase);
 		State->WmBase = nullptr;
-	} else if (Object == State->Dmabuf) {
+	} else if (Global->Interface == ZwpLinuxDmabufV1Interface) {
+		zwp_linux_dmabuf_v1 *Shim = Object;
+		Assert(Shim->UserData == State->Dmabuf);
 		DestroyZwpLinuxDmabufFeedbackV1Tracker(State->DefaultFeedback);
 		DestroyZwpLinuxDmabufV1Tracker(State->Dmabuf);
 		State->DefaultFeedback = nullptr;
 		State->Dmabuf		   = nullptr;
+		Shim->Free(Shim);
 	} else if (Object == State->RelPtrMgr) {
 		State->RelPtrMgr->Do->Destroy(State->RelPtrMgr);
 		State->RelPtrMgr = nullptr;
@@ -508,7 +604,8 @@ HandleDisplayError(
 {
 	if (Object)
 		FPrintL(
-			"[ERROR] [%d] [Wayland] object error in %sv%u@%u: code %d: %s\n",
+			"[ERROR] [%d] [Wayland] object error in %sv%u@%u: code %d: "
+			"%s\n",
 			Sys_GetTid(),
 			Object->Interface->Name,
 			Object->Version,
@@ -518,7 +615,8 @@ HandleDisplayError(
 		);
 	else
 		FPrintL(
-			"[ERROR] [%d] [Wayland] error in destroyed object: code %d: %s\n",
+			"[ERROR] [%d] [Wayland] error in destroyed object: code %d: "
+			"%s\n",
 			Sys_GetTid(),
 			Code,
 			Message
@@ -581,8 +679,20 @@ HandleClientDebug(
 static s32
 HandleEvents(void * nonnull Data)
 {
-	wl_display *Display = Data;
+	wl_display	  *Display = Data;
+	display_state *State   = Display->UserData;
+
 	while (Display->Queue->Next(Display->Queue, -1));
+
+	if (State->Egl)
+		EglMakeCurrent(
+			State->Egl->Display,
+			EGL_NO_SURFACE,
+			EGL_NO_SURFACE,
+			EGL_NO_CONTEXT
+		);
+
+	_G.ExecutionState = EXECUTION_ENDED;
 	return Display->IsConnected(Display) ? 0 : -1;
 }
 
@@ -638,7 +748,9 @@ DestroyWaylandDisplay(wl_display * nullable Display)
 	display_state *State = Display->UserData;
 
 	Display->Disconnect(Display);
-	Platform_JoinThread(State->EventThread);
+
+	if (State->EventThread.ThreadId) Platform_JoinThread(State->EventThread);
+	if (State->Egl) DeinitEgl(State->Egl);
 
 	if (State->Fixes)
 		State->Fixes->Do->DestroyRegistry(State->Fixes, State->Registry);
@@ -647,7 +759,11 @@ DestroyWaylandDisplay(wl_display * nullable Display)
 	HASHMAP_FOREACH_VALUE (&State->Globals, wl_object *)
 		DestroyGlobal(Display, It);
 
-	DeinitEgl(State->Egl);
+	if (State->GbmDevice) {
+		sys_fd Fd = GbmDeviceGetFd(State->GbmDevice);
+		GbmDeviceDestroy(State->GbmDevice);
+		Sys_Close(Fd);
+	}
 
 	HashMap_Free(&State->Globals);
 	Heap_FreeA(State);
@@ -668,6 +784,9 @@ CreateWaylandSurface(
 
 	Title = FStringL("%s\0", Title);
 
+	if (Width <= 0) Width = 800;
+	if (Height <= 0) Height = 600;
+
 	wl_compositor *CompShim = State->Compositor->CreateShim(State->Compositor);
 	CompShim->LinkQueue(CompShim, Queue);
 	wl_surface *Surface				  = CompShim->Do->CreateSurface(CompShim);
@@ -677,15 +796,21 @@ CreateWaylandSurface(
 	surface_state *SurfaceState =
 		Heap_AllocateA(State->Heap, sizeof(surface_state));
 	*SurfaceState = (surface_state){
-		.Surface	   = Surface,
-		.PendingResize = true,
-		.Config		   = {.Size = V2s32(MAX(Width, 0), MAX(Height, 0))}
+		.Surface			  = Surface,
+		.PendingResize		  = true,
+		.PreferredBufferScale = 1,
+		.Config				  = {.Size = V2s32(Width, Height)}
 	};
-	Surface->UserData = &SurfaceState;
+	SurfaceState->PendingConfig = SurfaceState->Config;
+	Surface->UserData			= SurfaceState;
 	CompShim->Free(CompShim);
 
-	SurfaceState->Feedback =
-		TrackZwpLinuxDmabufFeedbackV1(State->Dmabuf, Surface, nullptr, nullptr);
+	SurfaceState->Feedback = TrackZwpLinuxDmabufFeedbackV1(
+		State->Dmabuf,
+		Surface,
+		HandleDmabufFeedbackUpdate,
+		SurfaceState
+	);
 
 	xdg_surface *XdgSurface = SurfaceState->XdgSurface =
 		State->WmBase->Do->GetXdgSurface(State->WmBase, Surface);
@@ -702,13 +827,7 @@ CreateWaylandSurface(
 	XdgToplevel->Do->SetAppId(XdgToplevel, Title);
 	XdgToplevel->UserData = SurfaceState;
 
-	if (Width <= 0 || Height <= 0) XdgToplevel->Do->SetMaximized(XdgToplevel);
-
 	Surface->Do->Commit(Surface);
-
-	SurfaceState->FrameCallback			  = Surface->Do->Frame(Surface);
-	SurfaceState->FrameCallback->On->Done = HandleFrame;
-	SurfaceState->FrameCallback->UserData = SurfaceState;
 
 	Queue->Merge(Queue, nullptr);
 	return Surface;
@@ -729,6 +848,10 @@ DestroyWaylandSurface(wl_surface * nullable Surface)
 		SurfaceState->XdgToplevel->Do->Destroy(SurfaceState->XdgToplevel);
 	if (SurfaceState->XdgSurface)
 		SurfaceState->XdgSurface->Do->Destroy(SurfaceState->XdgSurface);
+
+	for (usize I = 0; I < ARRAY_COUNT(SurfaceState->Buffers); I++)
+		if (SurfaceState->Buffers[I])
+			SurfaceState->Buffers[I]->Do->Destroy(SurfaceState->Buffers[I]);
 
 	DeinitEglWindow(SurfaceState->EglWindow);
 	DeinitGbmWindow(SurfaceState->GbmWindow);

@@ -56,8 +56,8 @@ DestroyZwpLinuxDmabufV1Tracker(zwp_linux_dmabuf_v1_tracker * nonnull Tracker);
 
 exported zwp_linux_dmabuf_v1_feedback_tracker * nullable
 TrackZwpLinuxDmabufFeedbackV1(
-	zwp_linux_dmabuf_v1_tracker * nonnull ZwpLinuxDmabufV1Tracker,
-	wl_surface * nullable				  WlSurface,
+	zwp_linux_dmabuf_v1_tracker * nonnull				   Tracker,
+	wl_surface * nullable								   WlSurface,
 	nullable zwp_linux_dmabuf_v1_feedback_tracker_OnUpdate OnUpdate,
 	void * nullable										   UserData
 );
@@ -71,6 +71,11 @@ AcquireZwpLinuxDmabufFeedbackV1State(
 );
 exported void ReleaseZwpLinuxDmabufFeedbackV1State(
 	zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker
+);
+
+exported zwp_linux_buffer_params_v1 * nullable
+CreateZwpLinuxDmabufV1BufferParams(
+	zwp_linux_dmabuf_v1_tracker * nonnull Tracker
 );
 
 exported wl_buffer * nullable CreateZwpLinuxDmabufV1Buffer(

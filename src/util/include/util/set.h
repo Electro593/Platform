@@ -23,12 +23,14 @@ typedef struct array_list {
 #define ARRAY_LIST(Type) array_list
 
 #define ARRAY_LIST_FOREACH(...) _FOREACH(_ARRAY_LIST_FOREACH, 4, __VA_ARGS__)
-#define _ARRAY_LIST_FOREACH(List, value, Value, I)                            \
-	for (usize I = 0; (bool) (List) && I < (List)->Count; I = (List)->Count)  \
-		for (                                                                 \
-			value Value; I < (List)->Count                                    \
-						 && (Value = *(value *) ArrayList_At(List, I), TRUE); \
-			I++                                                               \
+#define _ARRAY_LIST_FOREACH(List, value, Value, I)                             \
+	for (usize I = 0; (bool) (List) && I < (List)->Count; I = (List)->Count)   \
+		for (                                                                  \
+			value Value;                                                       \
+			I < (List)->Count                                                  \
+			&& (Value = *(const value *) ArrayList_At((array_list *) List, I), \
+			   TRUE);                                                          \
+			I++                                                                \
 		)
 
 #define ARRAY_LIST_FOREACH_PTR(...)                   \
@@ -36,8 +38,9 @@ typedef struct array_list {
 #define _ARRAY_LIST_FOREACH_PTR(List, value, Value, I)                         \
 	for (usize I = 0; (bool) (List) && I < (List)->Count; I = (List)->Count)   \
 		for (                                                                  \
-			value * Value; I < (List)->Count                                   \
-						   && (Value = (value *) ArrayList_At(List, I), TRUE); \
+			value * Value;                                                     \
+			I < (List)->Count                                                  \
+			&& (Value = (value *) ArrayList_At((array_list *) List, I), TRUE); \
 			I++                                                                \
 		)
 
@@ -163,23 +166,23 @@ exported void QuickSort(
 exported array_list
 ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity);
 exported array_list ArrayList_Clone(const array_list *List);
-exported void		ArrayList_Reserve(array_list *List, u32 MinCapacity);
-exported vptr		ArrayList_At(array_list *List, u32 Index);
-exported void		ArrayList_Push(array_list *List, void *Value);
-exported void		ArrayList_Pop(array_list *List, vptr ValueOut);
-exported void		ArrayList_Reset(array_list *List);
-exported void		ArrayList_Free(array_list *List);
+exported void ArrayList_Reserve(array_list *List, u32 MinCapacity);
+exported vptr ArrayList_At(array_list *List, u32 Index);
+exported void ArrayList_Push(array_list *List, void *Value);
+exported void ArrayList_Pop(array_list *List, vptr ValueOut);
+exported void ArrayList_Reset(array_list *List);
+exported void ArrayList_Free(array_list *List);
 exported array_deque
 ArrayDeque_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity);
-exported void	 ArrayDeque_Reserve(array_deque *Deque, u32 MinCapacity);
-exported vptr	 ArrayDeque_At(array_deque *Deque, u32 Index);
-exported vptr	 ArrayDeque_PeekFront(array_deque *Deque);
-exported vptr	 ArrayDeque_PeekBack(array_deque *Deque);
-exported vptr	 ArrayDeque_PushFront(array_deque *Deque, vptr Value);
-exported vptr	 ArrayDeque_PushBack(array_deque *Deque, vptr Value);
-exported void	 ArrayDeque_PopFront(array_deque *Deque, vptr ValueOut);
-exported void	 ArrayDeque_PopBack(array_deque *Deque, vptr ValueOut);
-exported void	 ArrayDeque_Free(array_deque *Deque);
+exported void ArrayDeque_Reserve(array_deque *Deque, u32 MinCapacity);
+exported vptr ArrayDeque_At(array_deque *Deque, u32 Index);
+exported vptr ArrayDeque_PeekFront(array_deque *Deque);
+exported vptr ArrayDeque_PeekBack(array_deque *Deque);
+exported vptr ArrayDeque_PushFront(array_deque *Deque, vptr Value);
+exported vptr ArrayDeque_PushBack(array_deque *Deque, vptr Value);
+exported void ArrayDeque_PopFront(array_deque *Deque, vptr ValueOut);
+exported void ArrayDeque_PopBack(array_deque *Deque, vptr ValueOut);
+exported void ArrayDeque_Free(array_deque *Deque);
 exported hashmap HashMap_InitCustom(
 	heap	 *Heap,
 	u32		  KeySize,
@@ -195,9 +198,9 @@ exported hashmap HashMap_InitCustom(
 exported hashmap
 HashMap_InitStr(heap *Heap, u32 ValueSize, u32 InitialCapacity);
 exported hashmap HashMap_Init(heap *Heap, u32 KeySize, u32 ValueSize);
-exported vptr	 HashMap_GetRef(hashmap *Map, vptr Key);
-exported b08	 HashMap_Get(hashmap *Map, vptr Key, vptr ValueOut);
-exported bool	 HashMap_Set(
+exported vptr HashMap_GetRef(hashmap *Map, vptr Key);
+exported b08 HashMap_Get(hashmap *Map, vptr Key, vptr ValueOut);
+exported bool HashMap_Set(
 	hashmap *Map,
 	void	*Key,
 	void	*Value,

@@ -388,7 +388,7 @@ bool LoadEgl();
  */
 void UnloadEgl();
 
-egl * nullable InitEgl(heap * nonnull Heap, drm_node * nonnull DrmDevice);
+egl * nullable InitEgl(heap * nonnull Heap, gbm_device * nonnull GbmDevice);
 void		   DeinitEgl(egl		   *nullable Egl);
 
 egl_window * nullable

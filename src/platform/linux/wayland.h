@@ -12,6 +12,7 @@
 #include "egl.h"
 #include "gbm.h"
 
+#include <platform/linux.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -24,12 +25,6 @@
 #include <wayland/protocol/unstable_relative_pointer_v1.h>
 #include <wayland/wire.h>
 
-// typedef struct wayland_window_state {
-// 	u32				  BackBufferIndex;
-// 	wayland_buffer	 *Buffers[2];
-// 	wayland_callback *FrameCallback;
-// } wayland_window_state;
-
 typedef struct surface_config {
 	v2s32	 Size;
 	v2s32	 Bounds;
@@ -38,11 +33,14 @@ typedef struct surface_config {
 } surface_config;
 
 typedef struct surface_state {
+	bool Configured;
+	
 	wl_surface * nullable	Surface;
 	xdg_surface * nullable	XdgSurface;
 	xdg_toplevel * nullable XdgToplevel;
 	wl_callback * nullable	FrameCallback;
 
+	bool											FeedbackUpdated;
 	zwp_linux_dmabuf_v1_feedback_tracker * nullable Feedback;
 
 	s32					PreferredBufferScale;
@@ -54,6 +52,9 @@ typedef struct surface_state {
 
 	gbm_window * nullable GbmWindow;
 	egl_window * nullable EglWindow;
+
+	u32					BackBufferIndex;
+	wl_buffer * nonnull Buffers[2];
 } surface_state;
 
 typedef struct seat_state {
@@ -90,7 +91,8 @@ typedef struct display_state {
 	zwp_linux_dmabuf_v1_tracker * nullable			Dmabuf;
 	zwp_linux_dmabuf_v1_feedback_tracker * nullable DefaultFeedback;
 
-	egl * nullable Egl;
+	gbm_device * nonnull GbmDevice;
+	egl * nullable		 Egl;
 } display_state;
 
 wl_display * nullable CreateWaylandDisplay(heap * nonnull Heap);
