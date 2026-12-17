@@ -9,10 +9,10 @@
 
 #include "egl.h"
 
-#include "drm.h"
 #include "gbm.h"
 
 #include <platform/linux.h>
+#include <platform/linux/drm.h>
 #include <platform/opengl.h>
 #include <shared.h>
 #include <util/memory.h>
@@ -81,7 +81,7 @@ InitEgl(heap * nonnull Heap, drm_node * nonnull DrmDevice)
 				String_SplitLeftByCodepoint(&ClientExtensions, ' ');
 			FPrintL("  - %s\n", Extension);
 
-			HASEXT("EGL_KHR_platform_gbm", HasEglKhrPlatformGbm);
+			(void) HASEXT("EGL_KHR_platform_gbm", HasEglKhrPlatformGbm);
 		}
 	}
 
@@ -289,7 +289,7 @@ InitEgl(heap * nonnull Heap, drm_node * nonnull DrmDevice)
 				CString((c08 *) OpenGL_GetStringi(GL_EXTENSIONS, I));
 			FPrintL("  - %s\n", Extension);
 
-			HASEXT("GL_EXT_EGL_image_storage", HasGlExtEglImageStorage);
+			(void) HASEXT("GL_EXT_EGL_image_storage", HasGlExtEglImageStorage);
 		}
 
 		REQEXT("GL_EXT_EGL_image_storage", HasGlExtEglImageStorage);

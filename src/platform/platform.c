@@ -23,37 +23,6 @@ Platform_Stub(void)
 // These are simple implementations of various util functions that we need
 // to have access to before we load the util module.
 
-u32
-_Mem_BytesUntil(vptr P, c08 B)
-{
-	u32	 Count = 0;
-	u08 *PB	   = P;
-	while (*PB++ != B) Count++;
-	return Count;
-}
-
-string
-_CString(c08 *Chars)
-{
-	u32 Length = _Mem_BytesUntil(Chars, 0);
-	return (string){
-		.Text	  = Chars,
-		.Encoding = STRING_ENCODING_ASCII,
-		.Length	  = Length,
-	};
-}
-
-s08
-_Str_Cmp(vptr A, vptr B)
-{
-	if (!A && !B) return 0;
-	if (!A) return -1;
-	if (!B) return 1;
-	usize AL = _Mem_BytesUntil(A, 0) + 1;
-	usize BL = _Mem_BytesUntil(B, 0) + 1;
-	return _Mem_Cmp(A, B, MAX(AL, BL));
-}
-
 typedef struct _platform_buf {
 	usize Size;
 	usize Capacity;
@@ -125,20 +94,20 @@ _IntToBuf(_platform_buf *Buf, usize Value, u08 Radix)
 vptr
 memset(vptr D, u08 B, usize Bytes)
 {
-	_Mem_Set(D, B, Bytes);
+	Mem_Set(D, B, Bytes);
 	return D;
 }
 
 vptr
 memcpy(vptr D, vptr S, usize Bytes)
 {
-	_Mem_Cpy(D, S, Bytes);
+	Mem_Cpy(D, S, Bytes);
 	return D;
 }
 
 s08
 memcmp(vptr A, vptr B, usize Bytes)
-{ return _Mem_Cmp(A, B, Bytes); }
+{ return Mem_Cmp(A, B, Bytes); }
 
 void
 Platform_Assert(
@@ -169,13 +138,11 @@ Platform_Assert(
 void
 Platform_UnloadModule(platform_module *Module)
 {
-	stack Stack;
-	if (_G.UtilIsLoaded) Stack = *Stack_Get();
+	stack Stack = *Stack_Get();
 	Module->Unload(&_G);
-	if (_G.UtilIsLoaded) *Stack_Get() = Stack;
+	*Stack_Get() = Stack;
 
 	Platform_CloseModuleBackend(Module);
-	if (Module->IsUtil) _G.UtilIsLoaded = FALSE;
 }
 
 b08
@@ -208,18 +175,9 @@ Platform_ReloadModule(platform_module *Module)
 	Platform_GetProcAddress(Module, "Unload", (vptr *) &Module->Unload);
 	if (!Module->Unload) Module->Unload = (vptr) Platform_Stub;
 
-	stack Stack;
-	if (_G.UtilIsLoaded) Stack = *Stack_Get();
+	stack Stack = *Stack_Get();
 	if (Module->Load) Module->Load(&_G, Module);
-	if (_G.UtilIsLoaded) *Stack_Get() = Stack;
-
-	if (Module->IsUtil) {
-		util_funcs Funcs = *(util_funcs *) Module->Funcs;
-#define EXPORT(R, N, ...) N = Funcs.N;
-#define X				  UTIL_FUNCS
-#include <x.h>
-		_G.UtilIsLoaded = true;
-	}
+	*Stack_Get() = Stack;
 
 	return true;
 }
@@ -227,7 +185,6 @@ Platform_ReloadModule(platform_module *Module)
 platform_module *
 Platform_LoadModule(string Name)
 {
-	platform_module	 _UtilModule = {0};
 	platform_module *Module;
 
 #ifdef _WIN32
@@ -236,65 +193,29 @@ Platform_LoadModule(string Name)
 	#define PLATFORM_DYNLIB_SUFFIX ".so"
 #endif
 
-	b08 UtilIsLoaded = _G.UtilIsLoaded;
-	Assert(UtilIsLoaded || _Str_Cmp(Name.Text, "util") == 0);
-	if (UtilIsLoaded) {
-		if (HashMap_Get(&_G.ModuleTable, &Name, &Module)) return Module;
+	if (HashMap_Get(&_G.ModuleTable, &Name, &Module)) return Module;
 
-		Module = Heap_AllocateA(
-			_G.Heap,
-			sizeof(platform_module)
-				+ 2
-				+ Name.Length
-				+ sizeof(PLATFORM_DYNLIB_SUFFIX)
-		);
-		Mem_Set(Module, 0, sizeof(platform_module));
-		HashMap_Add(&_G.ModuleTable, &Name, &Module);
+	Module = Heap_AllocateA(
+		_G.Heap,
+		sizeof(platform_module)
+			+ 2
+			+ Name.Length
+			+ sizeof(PLATFORM_DYNLIB_SUFFIX)
+	);
+	Mem_Set(Module, 0, sizeof(platform_module));
+	HashMap_Add(&_G.ModuleTable, &Name, &Module);
 
-		Module->FileName = (c08 *) (Module + 1);
-		Mem_Cpy(Module->FileName, "./", 2);
-		Mem_Cpy(Module->FileName + 2, Name.Text, Name.Length);
-		Mem_Cpy(
-			Module->FileName + 2 + Name.Length,
-			PLATFORM_DYNLIB_SUFFIX,
-			sizeof(PLATFORM_DYNLIB_SUFFIX)
-		);
-	} else {
-		Module			 = &_UtilModule;
-		Module->FileName = "./util" PLATFORM_DYNLIB_SUFFIX;
-		Module->IsUtil	 = true;
-	}
+	Module->FileName = (c08 *) (Module + 1);
+	Mem_Cpy(Module->FileName, "./", 2);
+	Mem_Cpy(Module->FileName + 2, Name.Text, Name.Length);
+	Mem_Cpy(
+		Module->FileName + 2 + Name.Length,
+		PLATFORM_DYNLIB_SUFFIX,
+		sizeof(PLATFORM_DYNLIB_SUFFIX)
+	);
 
 	Module->Name = Name.Text;
 	Platform_ReloadModule(Module);
-
-	if (!UtilIsLoaded) {
-		usize HeapSize = 8 * 1024 * 1024;
-		vptr  Mem	   = Platform_AllocateMemory(HeapSize);
-		_G.Heap		   = Heap_Init(Mem, HeapSize);
-
-		util_state *UtilState = Module->Data;
-		UtilState->StackSize  = 64 * 1024 * 1024;
-		UtilState->Tls		  = Tls_Init(_G.Heap, sizeof(util_tls));
-
-		Stack_Push();
-		_G.ModuleTable = HashMap_InitCustom(
-			_G.Heap,
-			sizeof(string),
-			sizeof(platform_module *),
-			32,
-			0.5f,
-			2.0f,
-			(hash_func) String_HashPtr,
-			NULL,
-			(cmp_func) String_CmpPtr,
-			NULL
-		);
-
-		Module = Heap_AllocateA(_G.Heap, sizeof(platform_module));
-		Mem_Cpy(Module, &_UtilModule, sizeof(platform_module));
-		HashMap_Add(&_G.ModuleTable, &Name, &Module);
-	}
 
 	return Module;
 }

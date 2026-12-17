@@ -256,48 +256,9 @@ typedef enum file_mode {
 	FILE_CLEAR = 0x0010 | FILE_WRITE,
 } file_mode;
 
-static inline void
-_Mem_Set(vptr D, u08 B, usize Bytes)
-{
-	if ((bool) Mem_Set) {
-		Mem_Set(D, B, Bytes);
-		return;
-	}
-	u08 *DB = D;
-	while (Bytes--) *DB++ = B;
-}
-
-static inline void
-_Mem_Cpy(vptr D, vptr S, usize Bytes)
-{
-	if ((bool) Mem_Cpy) {
-		Mem_Cpy(D, S, Bytes);
-		return;
-	}
-	u08 *DB = D;
-	u08 *SB = S;
-	while (Bytes--) *DB++ = *SB++;
-}
-
-static inline s08
-_Mem_Cmp(vptr A, vptr B, usize Bytes)
-{
-	if ((bool) Mem_Cmp) return Mem_Cmp(A, B, Bytes);
-	u08 *AB = A;
-	u08 *BB = B;
-	while (Bytes) {
-		if (*AB > *BB) return GREATER;
-		if (*AB < *BB) return LESS;
-		AB++, BB++, Bytes--;
-	}
-
-	return EQUAL;
-}
-
 struct platform_state {
 	bool CursorIsDisabled : 1;
 	bool WindowedApp	  : 1;
-	bool UtilIsLoaded	  : 1;
 
 	v2s32 RestoreCursorPos;
 	v2s32 CursorPos;

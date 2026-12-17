@@ -28,6 +28,14 @@ else()
 	message(FATAL_ERROR "Unsupported architecture ${CMAKE_SYSTEM_PROCESSOR}")
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	set(OS "linux")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+	set(OS "win32")
+else()
+	message(FATAL_ERROR "Unsupported OS ${CMAKE_SYSTEM_NAME}")
+endif()
+
 add_library(module INTERFACE)
 
 target_compile_definitions(module INTERFACE
@@ -85,12 +93,19 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		continue()
 	endif()
 
-	file(GLOB_RECURSE SRCS CONFIGURE_DEPENDS "${DIR}/*.c")
 	file(GLOB_RECURSE ASM_SRCS CONFIGURE_DEPENDS "${DIR}/*.${ARCH}.S")
+	file(GLOB_RECURSE SRCS CONFIGURE_DEPENDS "${DIR}/*.c")
+
+	foreach(DISABLED_OS IN ITEMS linux win32)
+		if(NOT DISABLED_OS STREQUAL OS)
+			list(FILTER SRCS EXCLUDE REGEX "/${DISABLED_OS}/")
+			list(FILTER ASM_SRCS EXCLUDE REGEX "/${DISABLED_OS}/")
+		endif()
+	endforeach()
 
 	if(NAME STREQUAL "platform")
 		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
-		target_link_options(${NAME} PRIVATE -ePlatform_Entry -Wl,-rpath,.)
+		target_link_options(${NAME} PRIVATE -Wl,-rpath,.,-e,Platform_Entry)
 		if(NOT USE_LOADER AND UNIX)
 			target_link_libraries(${NAME} PRIVATE c)
 		endif()

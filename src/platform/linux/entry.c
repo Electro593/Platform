@@ -18,8 +18,10 @@
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/module.h>
 #include <util/set.h>
 #include <util/string.h>
+#include <util/tls.h>
 #include <util/vector.h>
 
 platform_state _G;
@@ -523,6 +525,26 @@ typedef struct elf_aux {
 void
 Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 {
+	usize HeapSize	 = 8 * 1024 * 1024;
+	vptr  Mem		 = Platform_AllocateMemory(HeapSize);
+	_G.Heap			 = Heap_Init(Mem, HeapSize);
+	G_Util.StackSize = 64 * 1024 * 1024;
+	G_Util.Tls		 = Tls_Init(_G.Heap, sizeof(util_tls));
+
+	Stack_Push();
+	_G.ModuleTable = HashMap_InitCustom(
+		_G.Heap,
+		sizeof(string),
+		sizeof(platform_module *),
+		32,
+		0.5f,
+		2.0f,
+		(hash_func) String_HashPtr,
+		NULL,
+		(cmp_func) String_CmpPtr,
+		NULL
+	);
+
 	usize EnvCount = 0;
 	for (; EnvParams[EnvCount]; EnvCount++);
 
@@ -550,10 +572,9 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 
 	if (_G.ExecutionState == EXECUTION_INITIALIZING) {
 		HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
-			stack Stack;
-			if (_G.UtilIsLoaded) Stack = *Stack_Get();
+			stack Stack = *Stack_Get();
 			It->Init(&_G);
-			if (_G.UtilIsLoaded) *Stack_Get() = Stack;
+			*Stack_Get() = Stack;
 		}
 
 		Platform_WriteConsole(CStringL("Completed initialization!\n"));
@@ -561,10 +582,9 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 
 	while (_G.ExecutionState == EXECUTION_RUNNING) {
 		HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
-			stack Stack;
-			if (_G.UtilIsLoaded) Stack = *Stack_Get();
+			stack Stack = *Stack_Get();
 			It->Update(&_G);
-			if (_G.UtilIsLoaded) *Stack_Get() = Stack;
+			*Stack_Get() = Stack;
 		}
 
 		timestamp EndTime = Platform_GetTimestamp();
@@ -578,10 +598,9 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
 		if (It->IsUtil) continue;
 
-		stack Stack;
-		if (_G.UtilIsLoaded) Stack = *Stack_Get();
+		stack Stack = *Stack_Get();
 		It->Deinit(&_G);
-		if (_G.UtilIsLoaded) *Stack_Get() = Stack;
+		*Stack_Get() = Stack;
 		Platform_UnloadModule(It);
 	}
 

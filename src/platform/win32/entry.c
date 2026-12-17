@@ -378,16 +378,10 @@ b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 {
 	string Name;
-	if (_G.UtilIsLoaded) {
-		Stack_Push();
-		Name	  = CNString(FileName);
-		Name.Text = Stack_Allocate(Name.Length);
-		Mem_Cpy(Name.Text, FileName, Name.Length);
-	} else {
-		Name.Length = _Mem_BytesUntil(FileName, 0);
-		Name.Text	= Platform_AllocateMemory(Name.Length);
-		_Mem_Cpy(Name.Text, FileName, Name.Length + 1);
-	}
+	Stack_Push();
+	Name	  = CNString(FileName);
+	Name.Text = Stack_Allocate(Name.Length);
+	Mem_Cpy(Name.Text, FileName, Name.Length);
 	for (usize I = 0; I < Name.Length; I++)
 		if (Name.Text[I] == '/') Name.Text[I] = '\\';
 
@@ -425,8 +419,7 @@ Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 		NULL
 	);
 
-	if (_G.UtilIsLoaded) Stack_Pop();
-	else Platform_FreeMemory(Name.Text, Name.Length);
+	Stack_Pop();
 
 	if (GivenHandle != INVALID_HANDLE_VALUE) {
 		FileHandle->Handle = GivenHandle;
@@ -947,6 +940,26 @@ Platform_Exit(u32 ExitCode)
 external void
 Platform_Entry(void)
 {
+	usize HeapSize	 = 8 * 1024 * 1024;
+	vptr  Mem		 = Platform_AllocateMemory(HeapSize);
+	_G.Heap			 = Heap_Init(Mem, HeapSize);
+	G_Util.StackSize = 64 * 1024 * 1024;
+	G_Util.Tls		 = Tls_Init(_G.Heap, sizeof(util_tls));
+
+	Stack_Push();
+	_G.ModuleTable = HashMap_InitCustom(
+		_G.Heap,
+		sizeof(string),
+		sizeof(platform_module *),
+		32,
+		0.5f,
+		2.0f,
+		(hash_func) String_HashPtr,
+		NULL,
+		(cmp_func) String_CmpPtr,
+		NULL
+	);
+
 	_F = (platform_funcs){
 #define EXPORT(R, N, ...) N,
 #define X				  PLATFORM_FUNCS
@@ -958,8 +971,6 @@ Platform_Entry(void)
 
 	Platform_LoadWin32();
 	Win32_QueryPerformanceFrequency(&CounterFrequency);
-
-	platform_module *UtilModule = Platform_LoadModule(UTIL_MODULE_NAME);
 
 	Platform_SetupArgTable();
 	Platform_SetupEnvTable();
@@ -976,10 +987,9 @@ Platform_Entry(void)
 		&_G.ModuleTable
 	)
 	{
-		stack Stack;
-		if (_G.UtilIsLoaded) Stack = *Stack_Get();
+		stack Stack = *Stack_Get();
 		Module->Init(&_G);
-		if (_G.UtilIsLoaded) *Stack_Get() = Stack;
+		*Stack_Get() = Stack;
 	}
 
 	s64 StartTime;
@@ -997,10 +1007,9 @@ Platform_Entry(void)
 			&_G.ModuleTable
 		)
 		{
-			stack Stack;
-			if (_G.UtilIsLoaded) Stack = *Stack_Get();
+			stack Stack = *Stack_Get();
 			Platform_ReloadModule(Module);
-			if (_G.UtilIsLoaded) *Stack_Get() = Stack;
+			*Stack_Get() = Stack;
 		}
 
 		win32_message Message;
@@ -1045,12 +1054,11 @@ Platform_Entry(void)
 			&_G.ModuleTable
 		)
 		{
-			stack Stack;
-			if (_G.UtilIsLoaded) Stack = *Stack_Get();
+			stack Stack = *Stack_Get();
 			Module->Update(&_G);
-			if (_G.UtilIsLoaded) *Stack_Get() = Stack;
+			*Stack_Get() = Stack;
 		}
-		
+
 		Win32_SwapBuffers(DeviceContext);
 
 		s64 EndTime;
@@ -1074,10 +1082,9 @@ Platform_Entry(void)
 	{
 		if (Module->IsUtil) continue;
 
-		stack Stack;
-		if (_G.UtilIsLoaded) Stack = *Stack_Get();
+		stack Stack = *Stack_Get();
 		Module->Deinit(&_G);
-		if (_G.UtilIsLoaded) *Stack_Get() = Stack;
+		*Stack_Get() = Stack;
 		Platform_UnloadModule(Module);
 	}
 
@@ -1085,9 +1092,6 @@ Platform_Entry(void)
 	HashMap_Free(&_G.EnvTable);
 
 	Stack_Pop();
-
-	UtilModule->Deinit(&_G);
-	Platform_UnloadModule(UtilModule);
 
 	Platform_Exit(0);
 }

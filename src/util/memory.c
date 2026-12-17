@@ -7,13 +7,12 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "module.h"
-
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
+#include <util/module.h>
 #include <util/string.h>
 #include <util/tls.h>
 
@@ -641,11 +640,11 @@ Stack_SetCursor(vptr Cursor)
 stack *
 Stack_Get(void)
 {
-	util_tls *Tls = Tls_Get(&_G.Tls, NULL);
+	util_tls *Tls = Tls_Get(&G_Util.Tls, NULL);
 
 	if (!Tls->Stack) {
-		vptr Mem   = Platform_AllocateMemory(_G.StackSize);
-		Tls->Stack = Stack_Init(Mem, _G.StackSize);
+		vptr Mem   = Platform_AllocateMemory(G_Util.StackSize);
+		Tls->Stack = Stack_Init(Mem, G_Util.StackSize);
 	}
 
 	return Tls->Stack;
@@ -654,7 +653,7 @@ Stack_Get(void)
 void
 Stack_Set(stack *Stack)
 {
-	util_tls *Tls = Tls_Get(&_G.Tls, NULL);
+	util_tls *Tls = Tls_Get(&G_Util.Tls, NULL);
 	Tls->Stack	  = Stack;
 }
 

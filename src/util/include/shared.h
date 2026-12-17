@@ -38,6 +38,9 @@
 		extern const Type SECTION_START(Name)[]; \
 		extern const Type SECTION_END(Name)[];
 
+	#define constructor [[gnu::constructor]]
+	#define destructor	[[gnu::constructor]]
+
 	#define exported [[gnu::visibility("default")]]
 	#if defined(__clang__)
 		#define nonnull	 _Nonnull
@@ -64,6 +67,11 @@
 		__declspec(allocate(#Name "$a"))                                        \
 		const Type									SECTION_START(Name)[] = {}; \
 		__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};
+
+pragma("section(\".CRT$XCU\", read)");
+pragma("section(\".CRT$XPU\", read)");
+	#define constructor __declspec(allocate(".CRT$XCU"))
+	#define destructor	__declspec(allocate(".CRT$XPU"))
 
 	#define exported __declspec(dllexport)
 	#define nonnull
@@ -296,9 +304,9 @@ static inline void Intrin_DebugBreak();
 					0))
 	#define STOP							  Intrin_DebugBreak()
 	#define NOP								  Intrin_Nop()
-	#define Debug_FillAllocated(Buffer, Size) _Mem_Set(Buffer, 0xDA, Size)
-	#define Debug_FillDeleted(Buffer, Size)	  _Mem_Set(Buffer, 0xDD, Size)
-	#define Debug_FillFreed(Buffer, Size)	  _Mem_Set(Buffer, 0xDF, Size)
+	#define Debug_FillAllocated(Buffer, Size) Mem_Set(Buffer, 0xDA, Size)
+	#define Debug_FillDeleted(Buffer, Size)	  Mem_Set(Buffer, 0xDD, Size)
+	#define Debug_FillFreed(Buffer, Size)	  Mem_Set(Buffer, 0xDF, Size)
 #else
 	#include <platform/platform.h>
 	#define Assert(...)						  (void) 0
