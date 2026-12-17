@@ -349,10 +349,6 @@ Platform_CreateWindow(string Name, u32 Width, u32 Height)
 	return true;
 }
 
-void
-Platform_SwapBuffers(void)
-{ Win32_SwapBuffers(DeviceContext); }
-
 vptr
 Platform_AllocateMemory(u64 Size)
 {
@@ -363,7 +359,7 @@ Platform_AllocateMemory(u64 Size)
 }
 
 void
-Platform_FreeMemory(vptr Base, u64 Size)
+Platform_FreeMemory(vptr Base, unused u64 Size)
 { Win32_VirtualFree(Base, 0, MEM_RELEASE); }
 
 u64
@@ -1054,6 +1050,8 @@ Platform_Entry(void)
 			Module->Update(&_G);
 			if (_G.UtilIsLoaded) *Stack_Get() = Stack;
 		}
+		
+		Win32_SwapBuffers(DeviceContext);
 
 		s64 EndTime;
 		Win32_QueryPerformanceCounter(&EndTime);

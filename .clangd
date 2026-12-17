@@ -4,6 +4,8 @@ CompileFlags:
 Diagnostics:
   Includes:
     AnalyzeAngledIncludes: true
+    IgnoreHeader:
+      - ^[^/]+$
   MissingIncludes: Strict
   UnusedIncludes: Strict
 Documentation:

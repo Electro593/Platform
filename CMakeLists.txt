@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 4.5.1)
-project(Platform LANGUAGES C)
+
+if(CMAKE_C_COMPILER_TARGET AND NOT CMAKE_ASM_COMPILER_TARGET)
+	set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_C_COMPILER_TARGET}")
+endif()
+
+project(Platform LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -15,30 +20,35 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(USE_LOADER "Use custom dynamic loader" OFF)
 option(SAVE_TEMPS "Keep intermediate files and dumps" ON)
 
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+	set(ARCH "x64")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+	set(ARCH "arm64")
+else()
+	message(FATAL_ERROR "Unsupported architecture ${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+
 add_library(module INTERFACE)
 
 target_compile_definitions(module INTERFACE
 	_WORD_SIZE=64
 	$<$<PLATFORM_ID:Linux>:_LINUX>
 	$<$<PLATFORM_ID:Windows>:_WIN32>
-	$<$<STREQUAL:${CMAKE_SYSTEM_PROCESSOR},x86_64>:_X64>
+	$<$<STREQUAL:${ARCH},x64>:X64>
+	$<$<STREQUAL:${ARCH},arm64>:ARM64>
 	$<$<CONFIG:Debug>:_DEBUG>
 )
 
 target_compile_options(module INTERFACE
-	-nostdinc -ffreestanding -fvisibility=hidden
-	-Wall -Wextra -Werror -Wshadow -Winvalid-pch
-	-ffast-math -funsigned-char -masm=intel
-	-Wno-error=sign-compare
-	-Wno-error=missing-braces
-	-Wno-error=unused-function
-	-Wno-error=unused-variable
-	-Wno-error=unused-parameter
-	-Wno-error=unused-but-set-parameter
-	-Wno-error=unused-but-set-variable
-	$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>
-	$<$<AND:$<C_COMPILER_ID:Clang>,$<BOOL:${SAVE_TEMPS}>,$<CONFIG:Debug>>:-Xclang -gsrc-hash=none>
-	$<$<CONFIG:Release>:-flto>
+	-nostdinc -flto
+	$<$<COMPILE_LANGUAGE:C>:
+		-ffreestanding -fvisibility=hidden
+		-Wall -Wextra -Werror -Wshadow -Winvalid-pch
+		-ffast-math -funsigned-char -masm=intel
+		$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>
+		$<$<AND:$<C_COMPILER_ID:Clang>,$<BOOL:${SAVE_TEMPS}>,$<CONFIG:Debug>>:-Xclang -gsrc-hash=none>
+		$<$<CONFIG:Release>:>
+	>
 )
 
 target_link_options(module INTERFACE
@@ -75,19 +85,17 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		continue()
 	endif()
 
+	file(GLOB_RECURSE SRCS CONFIGURE_DEPENDS "${DIR}/*.c")
+	file(GLOB_RECURSE ASM_SRCS CONFIGURE_DEPENDS "${DIR}/*.${ARCH}.S")
+
 	if(NAME STREQUAL "platform")
-		add_executable(${NAME} "${DIR}/main.c")
+		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
 		target_link_options(${NAME} PRIVATE -ePlatform_Entry -Wl,-rpath,.)
 		if(NOT USE_LOADER AND UNIX)
 			target_link_libraries(${NAME} PRIVATE c)
 		endif()
 	else()
-		if(IS_DIRECTORY "${DIR}/include")
-			FILE(GLOB_RECURSE SRCS CONFIGURE_DEPENDS "${DIR}/*.c")
-		else()
-			set(SRCS "${DIR}/main.c")
-		endif()
-		add_library(${NAME} SHARED ${SRCS})
+		add_library(${NAME} SHARED ${SRCS} ${ASM_SRCS})
 		set_target_properties(${NAME} PROPERTIES
 			PREFIX ""
 			POSITION_INDEPENDENT_CODE ON
@@ -105,6 +113,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		target_precompile_headers(${NAME} PRIVATE "${DIR}/pch.h")
 	endif()
 
+	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
 	target_link_libraries(${NAME} PRIVATE module)
 	target_compile_definitions(${NAME} PRIVATE
 		_MODULE_NAME=${NAME}

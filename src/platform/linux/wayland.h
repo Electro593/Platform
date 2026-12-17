@@ -41,6 +41,7 @@ typedef struct surface_state {
 	wl_surface * nullable	Surface;
 	xdg_surface * nullable	XdgSurface;
 	xdg_toplevel * nullable XdgToplevel;
+	wl_callback * nullable	FrameCallback;
 
 	zwp_linux_dmabuf_v1_feedback_tracker * nullable Feedback;
 

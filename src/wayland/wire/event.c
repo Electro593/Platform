@@ -654,7 +654,7 @@ cleanup:
 	return nullptr;
 }
 
-#if defined(_X64)
+#if defined(X64)
 
 static usize
 GetCallHandlerStackSize(event *Event)
@@ -706,37 +706,10 @@ FillCallHandlerStack(client *Client, event *Event, void *Stack)
 	}
 }
 
+#endif
+
 extern void
 CallHandler(client *Client, event *Event, usize StackSize, const void *Handler);
-
-__asm__(
-	".intel_syntax noprefix				\n"
-	".pushsection .text					\n"
-	".global CallHandler				\n"
-	".hidden CallHandler				\n"
-	".type CallHandler, @function		\n"
-	"CallHandler:						\n"
-	"	push rbp						\n"
-	"	mov  rbp, rsp					\n"
-	"	push rcx						\n"
-	"	sub  rsp, rdx					\n"
-	"	mov  rdx, rsp					\n"
-	"	call FillCallHandlerStack		\n"
-	"	pop  rdi						\n"
-	"	pop  rsi						\n"
-	"	pop  rdx						\n"
-	"	pop  rcx						\n"
-	"	pop  r8							\n"
-	"	pop  r9							\n"
-	"	call [rbp - 8]					\n"
-	"	leave							\n"
-	"	ret								\n"
-	".size CallHandler, . - CallHandler	\n"
-	".popsection						\n"
-	".att_syntax prefix					\n"
-);
-
-#endif
 
 void
 HandleEvent(client *Client, event *Event)

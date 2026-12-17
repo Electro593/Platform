@@ -11,7 +11,7 @@
 
 #include <shared.h>
 
-#ifdef _X64
+#ifdef X64
 
 static inline void
 Intrin_DebugBreak()

@@ -9,7 +9,7 @@
 
 #include <platform/linux.h>
 
-#ifdef _X64
+#ifdef X64
 
 	// rdi, rsi, rdx, rcx, r8, r9 -> rdi, rsi, rdx, r10, r8, r9
 	#define SYSCALL(ID, Name, ReturnType, ...)                    \
@@ -24,4 +24,4 @@
 LINUX_SYSCALLS
 	#undef SYSCALL
 
-#endif	// defined(_X64)
+#endif

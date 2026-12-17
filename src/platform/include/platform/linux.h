@@ -11,7 +11,7 @@
 
 #include <shared.h>
 
-#if _X64
+#if X64
 
 typedef s32 sys_fd;
 
@@ -545,4 +545,4 @@ extern s32	 dlclose(void *Handle);
 LINUX_SYSCALLS
 	#undef SYSCALL
 
-#endif	// defined(_X64)
+#endif

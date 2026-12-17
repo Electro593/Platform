@@ -204,12 +204,7 @@ MSDF_DistanceColor(v4r32 Dists, r32 Range)
 	Dists = V4r32_AddS(Dists, 0.5);
 	Dists = V4r32_Clamp(Dists, 0, 1);
 	Dists = V4r32_MulS(Dists, 255);
-	return (v4u08){
-		(u08) Dists.X,
-		(u08) Dists.Y,
-		(u08) Dists.Z,
-		(u08) Dists.W,
-	};
+	return V4u08(Dists.X, Dists.Y, Dists.Z, Dists.W);
 }
 
 b08
@@ -281,7 +276,7 @@ MSDF_FixErrors(u08 *ErrorMap, v4r32 *FloatMap, v2u32 Size)
 			v4r32 F = FloatMap[I];
 			if (ErrorMap[I] & MSDF_PIXEL_HAS_ERROR) {
 				r32 M		= R32_Median(F.X, F.Y, F.Z);
-				FloatMap[I] = (v4r32){M, M, M, F.W};
+				FloatMap[I] = V4r32(M, M, M, F.W);
 			}
 		}
 	}
@@ -293,8 +288,6 @@ MSDF_DrawShape(
 	v2u32	  *_SlotPos,
 	v2u32	  *_SlotSize,
 	v4u08	  *Bitmap,
-	v2u32	   BitmapOffset,
-	u32		   BitmapIndex,
 	v2u32	   BitmapSize
 )
 {
@@ -304,12 +297,12 @@ MSDF_DrawShape(
 
 	v2u32 SlotSize	= *_SlotSize;
 	v4s16 Bounds	= Shape.Bounds;
-	v2r32 Offset	= {1, 1};
-	*_SlotPos		= V2u32_Add(*_SlotPos, (v2u32){1, 1});
-	*_SlotSize		= V2u32_Sub(*_SlotSize, (v2u32){2, 2});
-	v2r32 SlotSizeR = {SlotSize.X, SlotSize.Y};
+	v2r32 Offset	= V2r32(1, 1);
+	*_SlotPos		= V2u32_Add(*_SlotPos, V2u32(1, 1));
+	*_SlotSize		= V2u32_Sub(*_SlotSize, V2u32(2, 2));
+	v2r32 SlotSizeR = V2r32(SlotSize.X, SlotSize.Y);
 	v2r32 Size		= V2r32_Sub(SlotSizeR, V2r32_MulS(Offset, 2));
-	v2r32 MaxBounds = {Bounds.Z - Bounds.X, Bounds.W - Bounds.Y};
+	v2r32 MaxBounds = V2r32(Bounds.Z - Bounds.X, Bounds.W - Bounds.Y);
 	v2r32 Scale		= V2r32_Div(Size, MaxBounds);
 	r32	  Range		= 4 / (Scale.X + Scale.Y);
 
@@ -317,10 +310,10 @@ MSDF_DrawShape(
 
 	for (u32 Y = 0; Y < SlotSize.Y; Y++) {
 		for (u32 X = 0; X < SlotSize.X; X++) {
-			v2r32 P = {
+			v2r32 P = V2r32(
 				(X - Offset.X + 0.5) / Scale.X + Bounds.X,
 				(Y - Offset.Y + 0.5) / Scale.Y + Bounds.Y
-			};
+			);
 
 			msdf_dist Dists[3] = {{R32_MAX, 1}, {R32_MAX, 1}, {R32_MAX, 1}};
 			msdf_edge Edges[3] = {

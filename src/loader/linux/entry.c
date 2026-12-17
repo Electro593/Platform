@@ -339,7 +339,7 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 				   + ProgramElf.Header.Entry);
 }
 
-#if defined(_X64)
+#if defined(X64)
 
 __asm__(
 	".globl Loader_Entry          \n"

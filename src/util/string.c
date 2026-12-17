@@ -710,7 +710,8 @@ FString_ParseFormatInt(string *FormatCursor, s32 *IntOut)
 	// Otherwise, iterate until we hit a non-digit.
 	s32 Int = 0;
 	while ((Digit = String_PeekCodepoint(FormatCursor) - '0') < 10) {
-		if (Int > (0x7FFFFFFF - Digit) / 10) return FSTRING_FORMAT_INT_OVERFLOW;
+		if (Int > (s32) ((0x7FFFFFFF - Digit) / 10))
+			return FSTRING_FORMAT_INT_OVERFLOW;
 		Int = Int * 10 + Digit;
 		String_BumpCodepoints(FormatCursor, 1);
 	}
@@ -1043,15 +1044,16 @@ FString_ParseFormatString(
 
 				// Update param count to be the max index, plus 1
 				if (UseIndexes) {
-					if (FormatList.ParamCount <= Format.ValueIndex)
+					if (FormatList.ParamCount <= (usize) Format.ValueIndex)
 						FormatList.ParamCount = Format.ValueIndex;
 
 					if ((Format.Type & FSTRING_FORMAT_FLAG_PARAM_WIDTH)
-						&& FormatList.ParamCount <= Format.WidthIndex)
+						&& FormatList.ParamCount <= (usize) Format.WidthIndex)
 						FormatList.ParamCount = Format.WidthIndex;
 
 					if ((Format.Type & FSTRING_FORMAT_FLAG_PARAM_PRECISION)
-						&& FormatList.ParamCount <= Format.PrecisionIndex)
+						&& FormatList.ParamCount
+							   <= (usize) Format.PrecisionIndex)
 						FormatList.ParamCount = Format.PrecisionIndex;
 				} else {
 					FormatList.ParamCount++;
@@ -1282,7 +1284,7 @@ FVString_UpdateParamReferences(fstring_format_list *FormatList, va_list Args)
 			Format->Width = Params[Format->WidthIndex - 1].Signed;
 			// If width is negative, it means the format is left justified
 			if (Format->Width < 0) {
-				if (Format->Width == 0x80000000) {
+				if (Format->Width == S32_MIN) {
 					FormatList->FormatString = Format->SpecifierString;
 					FormatList->FormatCount	 = I;
 					return FSTRING_FORMAT_INT_OVERFLOW;
@@ -1326,7 +1328,7 @@ FString_WriteString(fstring_format *Format, string Buffer)
 	usize ContentLength =
 		String_GetTranscodedLength(*Format->Value.String, Buffer.Encoding);
 
-	usize PadCount		= MAX(Format->Width, ContentCount) - ContentCount;
+	usize PadCount = MAX((usize) Format->Width, ContentCount) - ContentCount;
 	Format->ActualWidth = PadCount * PadCharLen + ContentLength;
 
 	if (!Buffer.Text || Buffer.Length < Format->ActualWidth)
@@ -1467,7 +1469,7 @@ FString_WriteUnsigned(fstring_format *Format, string Buffer)
 	usize ContentCount = RadixPrefix.Count;
 
 	usize MinDigits = Format->Precision < 0 ? 1 : Format->Precision;
-	if (PadCodepoint == '0' && Format->Width > ContentCount) {
+	if (PadCodepoint == '0' && (usize) Format->Width > ContentCount) {
 		usize PadDigits	 = Format->Width - ContentCount;
 		PadDigits		-= ((PadDigits - 1) / (GroupSize + GroupString.Count))
 						 * GroupString.Count;
@@ -1491,7 +1493,7 @@ FString_WriteUnsigned(fstring_format *Format, string Buffer)
 		+ GroupCount * String_GetTranscodedLength(GroupString, Buffer.Encoding);
 	ContentCount += TotalDigits + GroupString.Count * GroupCount;
 
-	usize PadCount		= MAX(Format->Width, ContentCount) - ContentCount;
+	usize PadCount = MAX((usize) Format->Width, ContentCount) - ContentCount;
 	Format->ActualWidth = PadCount * PadCharLen + ContentLength;
 
 	if (!Buffer.Text || Buffer.Length < Format->ActualWidth)
@@ -1607,7 +1609,7 @@ FString_WriteSigned(fstring_format *Format, string Buffer)
 
 	usize DigitLen	= String_GetCodepointLength('0', Buffer.Encoding);
 	usize MinDigits = Format->Precision < 0 ? 1 : Format->Precision;
-	if (PadCodepoint == '0' && Format->Width > ContentCount) {
+	if (PadCodepoint == '0' && (usize) Format->Width > ContentCount) {
 		usize PadDigits = Format->Width - ContentCount;
 		PadDigits -=
 			((PadDigits - 1) / (3 + GroupString.Count)) * GroupString.Count;
@@ -1637,7 +1639,7 @@ FString_WriteSigned(fstring_format *Format, string Buffer)
 		+ GroupCount * String_GetTranscodedLength(GroupString, Buffer.Encoding);
 	ContentCount += TotalDigits + GroupCount * GroupString.Count;
 
-	usize PadCount		= MAX(Format->Width, ContentCount) - ContentCount;
+	usize PadCount = MAX((usize) Format->Width, ContentCount) - ContentCount;
 	Format->ActualWidth = PadCount * PadCharLen + ContentLength;
 
 	if (!Buffer.Text || Buffer.Length < Format->ActualWidth)
@@ -1770,7 +1772,7 @@ FString_WriteHexFloat(fstring_format *Format, string Buffer)
 					   + ExpDigits;
 
 	usize WholeDigits = 1;
-	if (PadCodepoint == '0' && Format->Width > ContentCount) {
+	if (PadCodepoint == '0' && (usize) Format->Width > ContentCount) {
 		usize PadDigits = Format->Width - ContentCount;
 		PadDigits -=
 			((PadDigits - 1) / (4 + GroupString.Count)) * GroupString.Count;
@@ -1783,7 +1785,7 @@ FString_WriteHexFloat(fstring_format *Format, string Buffer)
 		+ GroupCount * String_GetTranscodedLength(GroupString, Buffer.Encoding);
 	ContentCount += WholeDigits + GroupCount * GroupString.Count;
 
-	usize PadCount		= MAX(Format->Width, ContentCount) - ContentCount;
+	usize PadCount = MAX((usize) Format->Width, ContentCount) - ContentCount;
 	Format->ActualWidth = PadCount * PadCharLen + ContentLength;
 
 	if (!Buffer.Text || Buffer.Length < Format->ActualWidth)
@@ -1926,15 +1928,15 @@ FString_WriteFloat(fstring_format *Format, string Buffer)
 	bigint Ten	= BigInt(10);
 
 	// Get the number of significant digits
-	ssize SigDigitCount = Format->Precision;
-	if (IsFit && SigDigitCount <= 0) SigDigitCount = 1;
-	else if (SigDigitCount < 0) SigDigitCount = 6;
+	usize SigDigitCount = Format->Precision;
+	if (IsFit && (ssize) SigDigitCount <= 0) SigDigitCount = 1;
+	else if ((ssize) SigDigitCount < 0) SigDigitCount = 6;
 
 	// Include the whole digit for exponential form
 	if (IsExp && SigDigitCount < S32_MAX) SigDigitCount++;
 
 	// Compute the whole portion
-	ssize  WholeDigitCount = 0;
+	usize  WholeDigitCount = 0;
 	usize  WholeShift	   = WholeBits < 52 ? 0 : WholeBits - 52;
 	bigint MinDigitDivisor = One;
 	bigint MaxDigitDivisor = One;
@@ -1964,8 +1966,8 @@ FString_WriteFloat(fstring_format *Format, string Buffer)
 	}
 
 	// Compute the fractional portion
-	ssize  DigitCount	= 0;
-	ssize  DecimalIndex = 0;
+	usize  DigitCount	= 0;
+	usize  DecimalIndex = 0;
 	bigint FullValue	= Zero;
 
 	// We already have MaxDigitDivisor if a whole part exists
@@ -2071,7 +2073,9 @@ FString_WriteFloat(fstring_format *Format, string Buffer)
 
 	// Adjust the decimal point for exponential form
 	ssize PowTen = DigitCount - DecimalIndex - 1;
-	if (IsFit && ((PowTen < -4) || PowTen >= SigDigitCount)) IsExp = TRUE;
+	if (IsFit
+		&& ((PowTen < -4) || (PowTen >= 0 && (usize) PowTen >= SigDigitCount)))
+		IsExp = TRUE;
 	if (IsExp) DecimalIndex = DigitCount - 1;
 
 	// Remove trailing zeroes
@@ -2118,7 +2122,7 @@ FString_WriteFloat(fstring_format *Format, string Buffer)
 	usize DigitLen = String_GetCodepointLength('0', Buffer.Encoding);
 
 	WholeDigitCount	 = MAX(DigitCount - DecimalIndex, 1);
-	ssize GroupCount = (WholeDigitCount - 1) / 3;
+	usize GroupCount = (WholeDigitCount - 1) / 3;
 	ssize GroupStrLen =
 		String_GetTranscodedLength(GroupString, Buffer.Encoding);
 
@@ -2160,7 +2164,7 @@ FString_WriteFloat(fstring_format *Format, string Buffer)
 	}
 
 	// Add zero-padding if necessary and account for groups
-	ssize ExtraWholeDigits = DigitCount <= DecimalIndex;
+	usize ExtraWholeDigits = DigitCount <= DecimalIndex;
 	if (PadCodepoint == '0' && Format->Width > ContentCount) {
 		ContentLength -=
 			WholeDigitCount * DigitLen + GroupCount * GroupString.Length;
@@ -2197,7 +2201,7 @@ FString_WriteFloat(fstring_format *Format, string Buffer)
 	String_BumpBytes(&Buffer, String_Cpy(Buffer, SignString));
 
 	usize DigitsSinceGroup = 3 - (WholeDigitCount % 3);
-	for (ssize I = 0; I < WholeDigitCount; I++) {
+	for (usize I = 0; I < WholeDigitCount; I++) {
 		if (DigitsSinceGroup == 3) {
 			DigitsSinceGroup = 0;
 			String_BumpBytes(&Buffer, String_Cpy(Buffer, GroupString));
@@ -2219,7 +2223,7 @@ FString_WriteFloat(fstring_format *Format, string Buffer)
 
 	String_BumpBytes(&Buffer, String_Cpy(Buffer, DecimalString));
 
-	for (ssize I = 0; I < FracDigitCount; I++) {
+	for (usize I = 0; I < (usize) FracDigitCount; I++) {
 		u32 Codepoint = '0';
 
 		if (I < DecimalIndex && I + DigitCount >= DecimalIndex) {

@@ -14,18 +14,17 @@
 #include <util/scalar.h>
 #include <util/vector.h>
 
-// TODO: Use this
-//   u32
-//  Font_CalculateChecksum(u32 *Table, u32 Size)
-//  {
-//  	u32 Sum = 0;
-//  	Size	= (Size + 3) / 4;
-//  	while (Size--) {
-//  		u32 Value  = *Table++;
-//  		Sum		  += SWAPENDIAN32(Value);
-//  	}
-//  	return Sum;
-//  }
+u32
+Font_CalculateChecksum(u32 *Table, u32 Size)
+{
+	u32 Sum = 0;
+	Size	= (Size + 3) / 4;
+	while (Size--) {
+		u32 Value  = *Table++;
+		Sum		  += SWAPENDIAN32(Value);
+	}
+	return Sum;
+}
 
 u32
 Font_GetGlyphOffset(font Font, u32 GlyphIndex)
@@ -57,7 +56,7 @@ Font_FindTable(font *Font, u32 Tag)
 		u32 Adjustment	= ((ttf_head *) Table)->ChecksumAdjustment;
 		Checksum	   += SWAPENDIAN32(Adjustment);
 	}
-	// if(Font_CalculateChecksum(Table, TableSize) != Checksum) return NULL;
+	if (Font_CalculateChecksum(Table, TableSize) != Checksum) return NULL;
 	return Table;
 }
 
@@ -539,7 +538,7 @@ Font_GetGlyph(font Font, u32 Codepoint, r32 Scale)
 		r32 EX				 = Glyph.Shape.Bounds.Z * Scale;
 		r32 EY				 = -Glyph.Shape.Bounds.Y * Scale;
 		Glyph.Bearing.Y		 = -EY;
-		Glyph.Size			 = (v2r32){EX - SX, EY - SY};
+		Glyph.Size			 = V2r32(EX - SX, EY - SY);
 
 		Glyph.Shape.ContourCount = GlyphData->ContourCount;
 		Font_FindSegments(&Glyph.Shape, GlyphData->Data);

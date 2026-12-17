@@ -10,5 +10,15 @@
 #pragma once
 
 #include <platform/shared.h>
+#include <shared.h>
 
 extern platform_state _G;
+
+exported void Platform_OpenModuleBackend(platform_module *Module);
+exported bool Platform_IsModuleBackendOpened(platform_module *Module);
+exported void Platform_GetProcAddress(
+	platform_module *Module,
+	const char		*Name,
+	void		   **ProcOut
+);
+exported void Platform_CloseModuleBackend(platform_module *Module);

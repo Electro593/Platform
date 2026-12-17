@@ -54,7 +54,5 @@ exported void MSDF_DrawShape(
 	v2u32	  *_SlotPos,
 	v2u32	  *_SlotSize,
 	v4u08	  *Bitmap,
-	v2u32	   BitmapOffset,
-	u32		   BitmapIndex,
 	v2u32	   BitmapSize
 );

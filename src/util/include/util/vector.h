@@ -56,7 +56,8 @@ DECLARE_MATRIX_TYPE(4, 4, r32);
 #undef DECLARE_MATRIX_TYPE
 #undef DECLARE_VECTOR_TYPE
 
-#define M4x4r32_I (m4x4r32){1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
+#define M4x4r32_I                                                       \
+	(m4x4r32) { .E = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1} }
 
 #define DEFINE_VECTOR_CROSS(N, T) DEFINE_VECTOR_CROSS_##N(T)
 
@@ -64,9 +65,9 @@ exported m4x4r32 M4x4r32_Translation(r32 X, r32 Y, r32 Z);
 exported m4x4r32 M4x4r32_Scaling(r32 X, r32 Y, r32 Z);
 exported m4x4r32 M4x4r32_Rotation(r32 Theta, v3r32 Axis);
 exported m4x4r32 M4x4r32_Transpose(m4x4r32 M);
-exported v4r32	 M4x4r32_MulMV(m4x4r32 M, v4r32 V);
+exported v4r32 M4x4r32_MulMV(m4x4r32 M, v4r32 V);
 exported m4x4r32 M4x4r32_Mul(m4x4r32 A, m4x4r32 B);
-exported b08	 RayPlaneIntersection(
+exported b08 RayPlaneIntersection(
 	v3r32 PlanePoint,
 	v3r32 PlaneNormal,
 	v3r32 RayPoint,
@@ -87,6 +88,9 @@ exported b08 RayRectIntersectionA(
 	DEFINE_VECTOR_INIT(2, r32)       \
 	DEFINE_VECTOR_INIT(2, r64)       \
 	DEFINE_VECTOR_INIT(2, s32)       \
+	DEFINE_VECTOR_INIT(2, u32)       \
+	DEFINE_VECTOR_INIT(4, r32)       \
+	DEFINE_VECTOR_INIT(4, u08)       \
                                      \
 	DEFINE_VECTOR_ADD(2, s32)        \
 	DEFINE_VECTOR_SUB(2, s32)        \

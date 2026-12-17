@@ -9,7 +9,7 @@
 
 #ifdef INCLUDE_HEADER
 
-#if _X64
+#if X64
 
 #define SYS_FILE_NONE (u32)(-1)
 #define SYS_FILE_IN   (u32)( 0)
@@ -117,13 +117,13 @@ typedef struct sys_r_debug {
 	SYSCALL(60, Exit,       void,  s32 ErrorCode) \
 	SYSCALL(79, GetCwd,     s32,   c08 *Buffer, u64 Size)
 
-#endif	// _X64
+#endif	// X64
 
 #endif	// INCLUDE_HEADER
 
 #ifdef INCLUDE_SOURCE
 
-#if _X64
+#if X64
 
 // rdi, rsi, rdx, rcx, r8, r9 -> rdi, rsi, rdx, r10, r8, r9
 #define SYSCALL(ID, Name, ReturnType, ...)     \
@@ -139,6 +139,6 @@ typedef struct sys_r_debug {
 LOADER_SYSCALLS
 #undef SYSCALL
 
-#endif	// _X64
+#endif	// X64
 
 #endif	// INCLUDE_SOURCE

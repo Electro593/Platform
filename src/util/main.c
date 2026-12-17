@@ -35,7 +35,7 @@
 util_state _G;
 
 exported void
-Load(platform_state *Platform, platform_module *Module)
+Load(unused platform_state *Platform, platform_module *Module)
 {
 	if (Module) Module->Data = &_G;
 }

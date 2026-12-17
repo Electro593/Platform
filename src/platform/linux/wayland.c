@@ -60,14 +60,9 @@
 // 	_G.Wayland.Window.Buffers[I] = Buffer;
 // }
 
-// void
-// Wayland_ZwpLinuxBufferParamsV1_Failed(wayland_zwp_linux_buffer_params_v1
-// *This) { Wayland_DebugLog(This, "Failed to create dmabuf buffer\n"); }
-
 static void
-HandleFrame(wl_callback * nonnull This, wl_uint Data)
+HandleFrame(wl_callback * nonnull This, unused wl_uint Data)
 {
-	(void) Data;
 	surface_state *SurfaceState = This->UserData;
 
 	wl_surface	*Surface  = SurfaceState->Surface;
@@ -281,19 +276,15 @@ HandleXdgWmBasePing(xdg_wm_base * nonnull This, wl_uint Serial)
 
 static void
 HandleRelPtrRelativeMotion(
-	zwp_relative_pointer_v1 * nonnull This,
-	wl_uint							  MicroTimeHigh,
-	wl_uint							  MicroTimeLow,
-	wl_fixed						  DeltaX,
-	wl_fixed						  DeltaY,
-	wl_fixed						  DeltaXUnaccel,
-	wl_fixed						  DeltaYUnaccel
+	unused zwp_relative_pointer_v1 * nonnull This,
+	unused wl_uint							 MicroTimeHigh,
+	unused wl_uint							 MicroTimeLow,
+	wl_fixed								 DeltaX,
+	wl_fixed								 DeltaY,
+	unused wl_fixed							 DeltaXUnaccel,
+	unused wl_fixed							 DeltaYUnaccel
 )
-{
-	(void) This, (void) MicroTimeHigh, (void) MicroTimeLow,
-		(void) DeltaXUnaccel, (void) DeltaYUnaccel;
-	_G.CursorPos = V2s32_Add(_G.CursorPos, V2s32(DeltaX.Whole, DeltaY.Whole));
-}
+{ _G.CursorPos = V2s32_Add(_G.CursorPos, V2s32(DeltaX.Whole, DeltaY.Whole)); }
 
 static void
 HandleKeyboardKeymap(
@@ -321,13 +312,12 @@ HandleKeyboardKeymap(
 
 static void
 HandleKeyboardEnter(
-	wl_keyboard * nonnull This,
-	wl_uint				  Serial,
-	wl_surface * nullable Surface,
-	wl_array			  Keys
+	unused wl_keyboard * nonnull This,
+	unused wl_uint				 Serial,
+	unused wl_surface * nullable Surface,
+	unused wl_array				 Keys
 )
 {
-	(void) This, (void) Serial, (void) Surface, (void) Keys;
 	_G.FocusState		= FOCUS_CLIENT;
 	_G.CursorIsDisabled = true;	 // TODO: Properly capture cursor
 								 // TODO: Keys
@@ -335,12 +325,11 @@ HandleKeyboardEnter(
 
 static void
 HandleKeyboardLeave(
-	wl_keyboard * nonnull This,
-	wl_uint				  Serial,
-	wl_surface * nullable Surface
+	unused wl_keyboard * nonnull This,
+	unused wl_uint				 Serial,
+	unused wl_surface * nullable Surface
 )
 {
-	(void) This, (void) Serial, (void) Surface;
 	_G.FocusState = FOCUS_NONE;
 	Mem_Set(_G.Keys, 0, sizeof(_G.Keys));
 	Mem_Set(_G.Buttons, 0, sizeof(_G.Buttons));
@@ -511,13 +500,12 @@ HandleRegistryGlobalRemove(wl_registry * nonnull This, wl_uint Name)
 
 static void
 HandleDisplayError(
-	wl_display * nonnull	   This,
-	const wl_object * nullable Object,
-	wl_uint					   Code,
-	wl_string				   Message
+	unused wl_display * nonnull This,
+	const wl_object * nullable	Object,
+	wl_uint						Code,
+	wl_string					Message
 )
 {
-	(void) This;
 	if (Object)
 		FPrintL(
 			"[ERROR] [%d] [Wayland] object error in %sv%u@%u: code %d: %s\n",
@@ -540,13 +528,12 @@ HandleDisplayError(
 
 static void
 HandleClientError(
-	const wl_display * nonnull This,
-	const wl_object * nullable Object,
-	wl_client_error			   Code,
-	wl_string				   Message
+	unused const wl_display * nonnull This,
+	const wl_object * nullable		  Object,
+	wl_client_error					  Code,
+	wl_string						  Message
 )
 {
-	(void) This;
 	if (Object)
 		FPrintL(
 			"[ERROR] [%d] [Wayland] client error in %sv%u@%u: %s: %s\n",
@@ -569,7 +556,7 @@ HandleClientError(
 
 static void
 HandleClientDebug(
-	const wl_display * nonnull			Display,
+	unused const wl_display * nonnull	Display,
 	wl_debug_kind						Kind,
 	const wl_interface * nonnull		Interface,
 	wl_uint								ObjectId,
@@ -579,7 +566,6 @@ HandleClientDebug(
 )
 {
 	// FUTURE: Thread names
-	(void) Display;
 	FPrintL(
 		"[DEBUG] [%d] [Wayland] %s: %sv%u@%u.%s(%s)\n",
 		Sys_GetTid(),
@@ -719,6 +705,11 @@ CreateWaylandSurface(
 	if (Width <= 0 || Height <= 0) XdgToplevel->Do->SetMaximized(XdgToplevel);
 
 	Surface->Do->Commit(Surface);
+
+	SurfaceState->FrameCallback			  = Surface->Do->Frame(Surface);
+	SurfaceState->FrameCallback->On->Done = HandleFrame;
+	SurfaceState->FrameCallback->UserData = SurfaceState;
+
 	Queue->Merge(Queue, nullptr);
 	return Surface;
 }
@@ -732,6 +723,8 @@ DestroyWaylandSurface(wl_surface * nullable Surface)
 
 	DestroyZwpLinuxDmabufFeedbackV1Tracker(SurfaceState->Feedback);
 
+	if (SurfaceState->FrameCallback)
+		SurfaceState->FrameCallback->Free(SurfaceState->FrameCallback);
 	if (SurfaceState->XdgToplevel)
 		SurfaceState->XdgToplevel->Do->Destroy(SurfaceState->XdgToplevel);
 	if (SurfaceState->XdgSurface)

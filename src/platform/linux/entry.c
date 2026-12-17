@@ -7,47 +7,11 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "egl.h"
+#include "gbm.h"
 #include "wayland.h"
 
-#include <platform/linux/gbm.h>
-#include <util/vector.h>
-#if defined(_X64)
-
-__asm__(
-	".intel_syntax noprefix									\n"
-	".pushsection .text										\n"
-	".global Platform_Entry									\n"
-	".type Platform_Entry, @function						\n"
-	"Platform_Entry:										\n"
-	"	xor  rbp, rbp										\n"
-	"	mov  rdi, [rsp]										\n"
-	"	lea  rsi, [rsp + 8]									\n"
-	"	lea  rdx, [rsp + rdi * 8 + 16]						\n"
-	"	call Platform_CEntry								\n"
-	"	ud2													\n"
-	".size Platform_Entry, . - Platform_Entry				\n"
-	"														\n"
-	".global Platform_ThreadThunk							\n"
-	".hidden Platform_ThreadThunk							\n"
-	".type Platform_ThreadThunk, @function					\n"
-	"Platform_ThreadThunk:									\n"
-	"	add  rsp, 8											\n"
-	"	pop  rdi											\n"
-	"	pop  rax											\n"
-	"	mov  rbp, rsp										\n"
-	"	call [rax]											\n"
-	"	mov  rdi, rax										\n"
-	"	call Sys_Exit										\n"
-	"	ud2													\n"
-	".size Platform_ThreadThunk, . - Platform_ThreadThunk	\n"
-	".popsection											\n"
-	".att_syntax prefix										\n"
-);
-
-#endif
-
 #include <platform/linux.h>
-#include <platform/linux/egl.h>
 #include <platform/opengl.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
@@ -56,10 +20,11 @@ __asm__(
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
+#include <util/vector.h>
 
 platform_state _G;
 
-extern s32 Platform_ThreadThunk(void);
+extern s32 ThreadEntry(void);
 
 #define CHECK(Status) ((ssize) (Status) >= 0 || (ssize) (Status) < -4096)
 
@@ -80,7 +45,7 @@ extern s32 Platform_ThreadThunk(void);
 opengl_funcs OpenGLFuncs;
 
 void Platform_OpenModuleBackend(platform_module *Module);
-b08	 Platform_IsModuleBackendOpened(platform_module *Module);
+b08 Platform_IsModuleBackendOpened(platform_module *Module);
 
 opengl_funcs *
 Platform_LoadOpenGL(void)
@@ -128,12 +93,6 @@ Platform_CreateWindow(string Name, u32 Width, u32 Height)
 	return false;
 }
 
-void
-Platform_SwapBuffers(void)
-{
-	if (_G.Display && _G.Display->IsConnected(_G.Display)) SwapWaylandBuffers();
-}
-
 vptr
 Platform_AllocateMemory(u64 Size)
 {
@@ -179,13 +138,13 @@ Platform_CreateThread(
 
 	// Set up the call stack, aligned to 16 bytes
 	StackTop = (vptr) ((usize) StackTop & ~0xFull);
-#ifdef _X64
+#ifdef X64
 	StackTop	-= 4 * sizeof(vptr);
 	vptr *Words	 = StackTop;
-	Words[3]	 = Callback;			  // Popped into RAX and called
-	Words[2]	 = UserData;			  // Popped into RDX, first argument
-	Words[1]	 = 0;					  // Popped into RSI, second argument
-	Words[0]	 = Platform_ThreadThunk;  // Clone RETs into here
+	Words[3]	 = Callback;	 // Popped into RAX and called
+	Words[2]	 = UserData;	 // Popped into RDX, first argument
+	Words[1]	 = 0;			 // Popped into RSI, second argument
+	Words[0]	 = ThreadEntry;	 // Clone RETs into here
 #else
 	#error
 #endif
@@ -435,9 +394,9 @@ Platform_GetSecondsElapsed(timestamp From, timestamp To)
 }
 
 void
-Platform_SetProcEnvParam(string Key, string Value)
-{ /* Nothing to do here */
-	(void) Key, (void) Value;
+Platform_SetProcEnvParam(unused string Key, unused string Value)
+{
+	// Nothing to do here
 }
 
 s08
@@ -492,7 +451,7 @@ Platform_CloseModuleBackend(platform_module *Module)
 	Module->ELF = NULL;
 }
 
-void __attribute__((noreturn))
+noreturn void
 Platform_Exit(u32 ExitCode)
 {
 	Sys_ExitGroup(ExitCode);
@@ -577,7 +536,7 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 		}
 	}
 
-	_G.WindowSize	  = (v2u32){800, 600};
+	_G.WindowSize	  = V2u32(800, 600);
 	_G.ExecutionState = EXECUTION_INITIALIZING;
 
 	platform_module *UtilModule = Platform_LoadModule(STR("util"));

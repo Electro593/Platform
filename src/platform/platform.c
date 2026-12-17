@@ -7,6 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "module.h"
+
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
@@ -75,14 +77,14 @@ _BufToStr(_platform_buf *Buf)
 }
 
 void
-_ChrToBuf(_platform_buf *Buf, c08 Char)
+_ChrToBuf(_platform_buf *Buf, char Char)
 {
 	if (!Buf || !Buf->Data) return;
 	if (Buf->Size < Buf->Capacity) Buf->Data[Buf->Size++] = Char;
 }
 
 void
-_StrToBuf(_platform_buf *Buf, c08 *Str)
+_StrToBuf(_platform_buf *Buf, const char *Str)
 {
 	if (!Buf || !Buf->Data) return;
 	while (*Str && Buf->Size < Buf->Capacity) _ChrToBuf(Buf, *Str++);
@@ -139,7 +141,12 @@ memcmp(vptr A, vptr B, usize Bytes)
 { return _Mem_Cmp(A, B, Bytes); }
 
 void
-Platform_Assert(c08 *File, u32 Line, c08 *Expression, c08 *Message)
+Platform_Assert(
+	const char *File,
+	u32			Line,
+	const char *Expression,
+	const char *Message
+)
 {
 	_BufInit(Buf, 2048);
 	_StrToBuf(&Buf, File);

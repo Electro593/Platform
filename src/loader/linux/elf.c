@@ -9,7 +9,7 @@
 
 #ifdef INCLUDE_HEADER
 
-#if defined(_X64)
+#if defined(X64)
 #define ELF_CLASS 64
 #define ELF_ENCODING LITTLE_ENDIAN
 #define ELF_VERSION CURRENT
@@ -700,7 +700,7 @@ typedef struct elf_state {
 
 #ifdef INCLUDE_SOURCE
 
-#ifdef _X64
+#ifdef X64
 __asm__(
 	".globl Elf_LazyRelocationCallback  \n"
 	"Elf_LazyRelocationCallback:        \n"

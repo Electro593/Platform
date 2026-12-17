@@ -1,7 +1,8 @@
 {
-	"[c]": {
-		"editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
-	},
-	"cmake.sourceDirectory": "/home/aria/programming/c/Voxarc",
-	"editor.formatOnSave": true,
+  "[c]": {
+    "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
+  },
+  "cmake.sourceDirectory": "/home/aria/programming/c/Voxarc",
+  "editor.formatOnSave": true,
+  "cmake.ignoreCMakeListsMissing": true
 }

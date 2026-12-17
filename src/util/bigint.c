@@ -268,8 +268,9 @@ BigInt_SShift(bigint A, ssize ShiftBy)
 
 		for (I = 0; I < Count; I++) {
 			J  = I - WordsBy;
-			AH = J + 1 < AP.WordCount ? AP.Words[J + 1] : AC;
-			AL = J < AP.WordCount ? AP.Words[J] : AC;
+			AH = J + 1 >= 0 && (usize) (J + 1) < AP.WordCount ? AP.Words[J + 1]
+															  : AC;
+			AL = J >= 0 && (usize) J < AP.WordCount ? AP.Words[J] : AC;
 			DW = (AH << (UHALF_BITS - -BitsBy)) | (AL >> -BitsBy);
 
 			if (!I) {

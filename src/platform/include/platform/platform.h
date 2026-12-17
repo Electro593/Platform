@@ -330,7 +330,6 @@ struct platform_state {
 
 exported void Platform_Exit(u32 ExitCode);
 exported bool Platform_CreateWindow(string Name, u32 Width, u32 Height);
-exported void Platform_SwapBuffers(void);
 exported void Platform_Assert(
 	const char *File,
 	u32			Line,
