@@ -9,21 +9,19 @@
 
 #pragma once
 
-#include "drm.h"
 #include "egl.h"
 #include "gbm.h"
 
-#include <platform/linux.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
 #include <util/vector.h>
+#include <wayland/polyfill/stable_linux_dmabuf_v1.h>
 #include <wayland/protocol/core.h>
-#include <wayland/protocol/stable-linux-dmabuf-v1.h>
-#include <wayland/protocol/stable-xdg-shell.h>
-#include <wayland/protocol/unstable-relative-pointer-v1.h>
+#include <wayland/protocol/stable_xdg_shell.h>
+#include <wayland/protocol/unstable_relative_pointer_v1.h>
 #include <wayland/wire.h>
 
 // typedef struct wayland_window_state {
@@ -32,13 +30,6 @@
 // 	wayland_callback *FrameCallback;
 // } wayland_window_state;
 
-// typedef struct wayland_state {
-// 	s32					DrmFd;
-
-// 	gbm Gbm;
-// 	egl Egl;
-// } wayland_state;
-
 typedef struct surface_config {
 	v2s32	 Size;
 	v2s32	 Bounds;
@@ -46,37 +37,12 @@ typedef struct surface_config {
 	wl_array Capabilities;
 } surface_config;
 
-typedef struct buffer_fmt_mod {
-	sys_drm_format			Format;
-	sys_drm_format_modifier Modifier;
-} buffer_fmt_mod;
-
-typedef struct buffer_tranche {
-	drm_node * nullable Device;
-	array_list			FmtModIndices;
-
-	zwp_linux_dmabuf_feedback_v1_tranche_flags Flags;
-} buffer_tranche;
-
-typedef struct buffer_feedback {
-	bool									IsDone;
-	zwp_linux_dmabuf_feedback_v1 * nullable Feedback;
-
-	usize					  FmtModCount;
-	buffer_fmt_mod * nullable FmtMods;
-
-	drm_node * nullable MainDevice;
-
-	buffer_tranche PartialTranche;
-	array_list	   Tranches;
-} buffer_feedback;
-
 typedef struct surface_state {
 	wl_surface * nullable	Surface;
 	xdg_surface * nullable	XdgSurface;
 	xdg_toplevel * nullable XdgToplevel;
 
-	buffer_feedback Feedback;
+	zwp_linux_dmabuf_v1_feedback_tracker * nullable Feedback;
 
 	s32					PreferredBufferScale;
 	wl_output_transform PreferredBufferTransform;
@@ -120,18 +86,14 @@ typedef struct display_state {
 	xdg_wm_base * nullable					   WmBase;
 	zwp_relative_pointer_manager_v1 * nullable RelPtrMgr;
 
-	zwp_linux_dmabuf_v1 * nullable Dmabuf;
-	buffer_feedback				   DefaultFeedback;
-	hashmap						   LegacyFmtModMap;
-	usize						   LegacyFmtModCount;
-	sys_fd						   LegacyFmtModFd;
-	buffer_fmt_mod * nullable	   LegacyFmtMods;
+	zwp_linux_dmabuf_v1_tracker * nullable			Dmabuf;
+	zwp_linux_dmabuf_v1_feedback_tracker * nullable DefaultFeedback;
 
 	egl * nullable Egl;
 } display_state;
 
 wl_display * nullable CreateWaylandDisplay(heap * nonnull Heap);
-void				  DestroyWaylandDisplay(wl_display					*nullable Display);
+void DestroyWaylandDisplay(wl_display * nullable Display);
 
 wl_surface * nullable CreateWaylandSurface(
 	wl_display * nonnull Display,

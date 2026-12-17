@@ -9,32 +9,20 @@
 
 #pragma once
 
+#include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
-#include <util/string.h>
-#include <util/vector.h>
+#include <wayland/polyfill/core.h>
 #include <wayland/protocol/core.h>
 
-typedef struct wl_output_state {
-	v2s32 Position;
-	v2s32 PhysicalSize;
-	v2s32 HardwareSize;
-	s32	  RefreshRate;
+struct wl_output_tracker {
+	wl_output * nonnull Wl;
+	heap * nonnull		Heap;
+	mutex_handle		Lock;
 
-	wl_output_mode		Mode;
-	wl_output_subpixel	Subpixel;
-	wl_output_transform Transform;
-	s32					Scale;
+	void * nullable						UserData;
+	nullable wl_output_tracker_OnUpdate OnUpdate;
 
-	string Name;
-	string Description;
-	string Make;
-	string Model;
-} wl_output_state;
-
-exported void
-WlOutputInit(wl_output * nonnull * nonnull This, heap * nonnull Heap);
-exported void WlOutputDestroy(wl_output * nonnull This);
-
-exported const wl_output_state *WlOutputAcquireState(wl_output * nonnull This);
-exported void WlOutputReleaseState(wl_output * nonnull This);
+	wl_output_state State;
+	wl_output_state Pending;
+};

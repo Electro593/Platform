@@ -12,6 +12,7 @@
 #include "../../../wire/macro.h"
 #include "core.h"
 
+#include <platform/linux.h>
 #include <shared.h>
 
 #define ZWP_LINUX_DMABUF_V1(Def, Btn, Req, Evt, C)                    \

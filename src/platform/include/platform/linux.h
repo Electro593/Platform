@@ -249,7 +249,7 @@ typedef struct sys_dirent64 {
 	#define SYS_DRM_FOURCC_CODE(A, B, C, D)                                    \
 		((u32) (A) | ((u32) (B) << 8) | ((u32) (C) << 16) | ((u32) (D) << 24))
 
-typedef enum sys_drm_format {
+typedef enum sys_drm_format : u32 {
 	DRM_FORMAT_XRGB8888	   = SYS_DRM_FOURCC_CODE('X', 'R', '2', '4'),
 	DRM_FORMAT_XBGR8888	   = SYS_DRM_FOURCC_CODE('X', 'B', '2', '4'),
 	DRM_FORMAT_ARGB8888	   = SYS_DRM_FOURCC_CODE('A', 'R', '2', '4'),
@@ -512,7 +512,7 @@ extern s32	 dlclose(void *Handle);
 	SYSCALL(7,   Poll,         s32,     sys_pollfd *FileDescriptors, s32 FileDescriptorCount, s32 Timeout) \
 	SYSCALL(8,   Seek,         ssize,   u32 FileDescriptor, ssize Offset, s32 Whence) \
 	SYSCALL(9,   MMap,         void*,   void *Address, usize Length, sys_prot Protection, sys_map Flags, sys_fd Fd, s64 Offset) \
-	SYSCALL(10,  MemProtect,   s32,     vptr Address, usize Length, s32 Protection) \
+	SYSCALL(10,  MProtect,     s32,     void *Address, usize Length, sys_prot Protection) \
 	SYSCALL(11,  MUnmap,       s32,     void *Address, usize Length) \
 	SYSCALL(16,  IoCtl,        s32,     s32 FileDescriptor, usize Op, vptr Data) \
 	SYSCALL(35,  NanoSleep,    s32,     sys_timespec *Duration, sys_timespec *Rem) \

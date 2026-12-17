@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include "drm.h"
 #include "gbm.h"
 
+#include <platform/linux/drm.h>
 #include <shared.h>
 #include <util/memory.h>
 

@@ -10,7 +10,6 @@
 #include "wayland.h"
 
 #include "../module.h"
-#include "drm.h"
 #include "egl.h"
 #include "gbm.h"
 
@@ -21,7 +20,8 @@
 #include <util/set.h>
 #include <util/string.h>
 #include <util/vector.h>
-#include <wayland/core.h>
+#include <wayland/polyfill/core.h>
+#include <wayland/polyfill/stable_linux_dmabuf_v1.h>
 #include <wayland/protocol/core.h>
 #include <wayland/protocol/stable_linux_dmabuf_v1.h>
 #include <wayland/protocol/stable_xdg_shell.h>
@@ -210,143 +210,6 @@ HandleSurfacePreferredBufferTransform(
 {
 	surface_state *SurfaceState			   = This->UserData;
 	SurfaceState->PreferredBufferTransform = Transform;
-}
-
-static bool
-MapLegacyFmtMods(display_state * nonnull State)
-{
-	if (State->Dmabuf->Version >= 4) return true;
-	HashMap_Free(&State->LegacyFmtModMap);
-
-	State->LegacyFmtModFd = Sys_MemFdCreate("", SYS_MFD_CLOEXEC);
-	if (State->LegacyFmtModFd < 0) return false;
-
-	State->LegacyFmtModCount = State->LegacyFmtModMap.EntryCount;
-	usize DataSize = State->LegacyFmtModCount * sizeof(buffer_fmt_mod);
-
-	s32 Result = Sys_FTruncate(State->LegacyFmtModFd, DataSize);
-	if (Result < 0) {
-		Sys_Close(State->LegacyFmtModFd);
-		State->LegacyFmtModFd = Result;
-		return false;
-	}
-
-	State->LegacyFmtMods = Sys_MMap(
-		nullptr,
-		DataSize,
-		SYS_PROT_READ,
-		SYS_MAP_SHARED,
-		State->LegacyFmtModFd,
-		0
-	);
-	if ((usize) State->LegacyFmtMods >= (usize) -SYS_MAX_ERRNO) {
-		Sys_Close(State->LegacyFmtModFd);
-		State->LegacyFmtModFd = Result;
-		return false;
-	}
-
-	HASHMAP_FOREACH_KEY (&State->LegacyFmtModMap, buffer_fmt_mod)
-		State->LegacyFmtMods[Index] = It;
-
-	return true;
-}
-
-static void
-InitBufferFeedback(
-	display_state * nonnull	  State,
-	buffer_feedback * nonnull Feedback
-)
-{
-	*Feedback = (buffer_feedback){};
-	if (State->Dmabuf->Version >= 4 || State->LegacyFmtModFd < 0) return;
-
-	void *Data = Sys_MMap(
-		nullptr,
-		State->LegacyFmtModCount * sizeof(buffer_fmt_mod),
-		SYS_PROT_READ,
-		SYS_MAP_SHARED,
-		State->LegacyFmtModFd,
-		0
-	);
-	if ((usize) Data >= (usize) -SYS_MAX_ERRNO) return;
-
-	Feedback->FmtModCount = State->LegacyFmtModCount;
-	Feedback->FmtMods	  = Data;
-
-	drm_node		  *Node;
-	drm_node_iterator *Iter = IterateDrmNodes(State->Heap, nullptr);
-	while ((Node = NextDrmNode(Iter))) {
-		if (DrmNodeType(Node) != SYS_DRM_TYPE_RENDER) continue;
-
-		buffer_tranche Tranche = {
-			.Device		   = Node,
-			.FmtModIndices = ArrayList_Init(
-				State->Heap,
-				sizeof(u16),
-				State->LegacyFmtModCount
-			),
-			.Flags = ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING
-		};
-
-		for (u16 I = 0; I < State->LegacyFmtModCount; I++)
-			ArrayList_Push(&Tranche.FmtModIndices, &I);
-
-		ArrayList_Push(&State->DefaultFeedback.Tranches, &Tranche);
-	}
-	FreeDrmNodeIterator(Iter);
-}
-
-static void
-DestroyBufferFeedback(buffer_feedback * nonnull Feedback)
-{
-	if (Feedback->FmtMods)
-		Sys_MUnmap(
-			Feedback->FmtMods,
-			Feedback->FmtModCount * sizeof(buffer_fmt_mod)
-		);
-
-	FreeDrmNode(Feedback->MainDevice);
-	FreeDrmNode(Feedback->PartialTranche.Device);
-	ArrayList_Free(&Feedback->PartialTranche.FmtModIndices);
-
-	ARRAY_LIST_FOREACH (&Feedback->Tranches, buffer_tranche) {
-		FreeDrmNode(Feedback->PartialTranche.Device);
-		ArrayList_Free(&It.FmtModIndices);
-	}
-
-	ArrayList_Free(&Feedback->Tranches);
-	if (Feedback->Feedback) Feedback->Feedback->Do->Destroy(Feedback->Feedback);
-}
-
-static void
-HandleDmabufFormat(zwp_linux_dmabuf_v1 * nonnull This, sys_drm_format Format)
-{
-	display_state *State = This->Display->UserData;
-	HashMap_Set(
-		&State->LegacyFmtModMap,
-		&(buffer_fmt_mod){Format, DRM_FORMAT_MOD_INVALID},
-		nullptr,
-		nullptr,
-		nullptr
-	);
-}
-
-static void
-HandleDmabufModifier(
-	zwp_linux_dmabuf_v1 * nonnull This,
-	sys_drm_format				  Format,
-	wl_uint						  ModifierHigh,
-	wl_uint						  ModifierLow
-)
-{
-	display_state *State = This->Display->UserData;
-	HashMap_Set(
-		&State->LegacyFmtModMap,
-		&(buffer_fmt_mod){Format, (u64) ModifierHigh << 32 | ModifierLow},
-		nullptr,
-		nullptr,
-		nullptr
-	);
 }
 
 static void
@@ -560,9 +423,11 @@ HandleRegistryGlobal(
 			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 2));
 		HashMap_Add(&State->Globals, &Name, &State->Fixes);
 	} else if (Interface == WlOutputInterface) {
-		wl_output *Output =
-			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 4));
-		Output = WlOutputInit(Output, State->Heap);
+		wl_output_tracker *Output = TrackWlOutput(
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 4)),
+			nullptr,
+			nullptr
+		);
 		HashMap_Add(&State->Globals, &Name, &Output);
 	} else if (Interface == WlSeatInterface) {
 		wl_seat *Seat =
@@ -579,15 +444,9 @@ HandleRegistryGlobal(
 		State->WmBase->On->Ping = HandleXdgWmBasePing;
 		HashMap_Add(&State->Globals, &Name, &State->WmBase);
 	} else if (Interface == ZwpLinuxDmabufV1Interface) {
-		State->Dmabuf =
-			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 6));
-		if (State->Dmabuf->Version < 4) {
-			State->Dmabuf->On->Format	= HandleDmabufFormat;
-			State->Dmabuf->On->Modifier = HandleDmabufModifier;
-			State->LegacyFmtModMap =
-				HashMap_Init(State->Heap, sizeof(buffer_fmt_mod), 0);
-			This->Display->Sync(This->Display, -1);
-		}
+		State->Dmabuf = TrackZwpLinuxDmabufV1(
+			(void *) This->Do->Bind(This, Name, Interface, MIN(Version, 6))
+		);
 		HashMap_Add(&State->Globals, &Name, &State->Dmabuf);
 	} else if (Interface == ZwpRelativePointerManagerV1Interface) {
 		State->RelPtrMgr =
@@ -611,7 +470,7 @@ DestroyGlobal(wl_display * nonnull Display, wl_object * nonnull Global)
 		State->Fixes->Do->Destroy(State->Fixes);
 		State->Fixes = nullptr;
 	} else if (Global->Interface == WlOutputInterface) {
-		WlOutputDestroy(Object);
+		DestroyWlOutputTracker(Object);
 	} else if (Global->Interface == WlSeatInterface) {
 		wl_seat *Seat = Object;
 		HandleSeatCapabilities(Seat, 0);
@@ -624,16 +483,10 @@ DestroyGlobal(wl_display * nonnull Display, wl_object * nonnull Global)
 		State->WmBase->Do->Destroy(State->WmBase);
 		State->WmBase = nullptr;
 	} else if (Object == State->Dmabuf) {
-		if (State->LegacyFmtModFd >= 0) {
-			Sys_Close(State->LegacyFmtModFd);
-			Sys_MUnmap(
-				State->LegacyFmtMods,
-				State->LegacyFmtModCount * sizeof(buffer_fmt_mod)
-			);
-		}
-
-		State->Dmabuf->Do->Destroy(State->Dmabuf);
-		State->Dmabuf = nullptr;
+		DestroyZwpLinuxDmabufFeedbackV1Tracker(State->DefaultFeedback);
+		DestroyZwpLinuxDmabufV1Tracker(State->Dmabuf);
+		State->DefaultFeedback = nullptr;
+		State->Dmabuf		   = nullptr;
 	} else if (Object == State->RelPtrMgr) {
 		State->RelPtrMgr->Do->Destroy(State->RelPtrMgr);
 		State->RelPtrMgr = nullptr;
@@ -770,7 +623,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 	State->Globals =
 		HashMap_Init(Heap, sizeof(wl_uint), sizeof(wl_object * nonnull));
 
-	Display->Sync(Display, -1);
+	State->Registry->Queue->Sync(State->Registry->Queue, -1);
 
 	if (!State->Compositor
 		|| !State->WmBase
@@ -780,31 +633,6 @@ CreateWaylandDisplay(heap * nonnull Heap)
 	{
 		DestroyWaylandDisplay(Display);
 		return nullptr;
-	}
-
-	MapLegacyFmtMods(State);
-	InitBufferFeedback(State, &State->DefaultFeedback);
-	if (State->Dmabuf->Version >= 4) {
-		zwp_linux_dmabuf_feedback_v1 *Feedback =
-			State->Dmabuf->Do->GetDefaultFeedback(State->Dmabuf);
-		Feedback->On->Done		  = HandleDmabufFeedbackDone;
-		Feedback->On->FormatTable = HandleDmabufFeedbackFormatTable;
-		Feedback->On->MainDevice  = HandleDmabufFeedbackMainDevice;
-		Feedback->On->TrancheDone = HandleDmabufFeedbackTrancheDone;
-		Feedback->On->TrancheTargetDevice =
-			HandleDmabufFeedbackTrancheTargetDevice;
-		Feedback->On->TrancheFormats	= HandleDmabufFeedbackTrancheFormats;
-		Feedback->On->TrancheFlags		= HandleDmabufFeedbackTrancheFlags;
-		Feedback->UserData				= &State->DefaultFeedback;
-		State->DefaultFeedback.Feedback = Feedback;
-		Display->Sync(Display, -1);
-	}
-
-	ARRAY_LIST_FOREACH (&State->DefaultFeedback.Tranches, buffer_tranche) {
-		if (!(It.Flags & ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING))
-			continue;
-		State->Egl = InitEgl(State->Heap, It.Device);
-		if (State->Egl) break;
 	}
 
 	b08 Success =
@@ -832,8 +660,6 @@ DestroyWaylandDisplay(wl_display * nullable Display)
 
 	HASHMAP_FOREACH_VALUE (&State->Globals, wl_object *)
 		DestroyGlobal(Display, It);
-
-	DestroyBufferFeedback(&State->DefaultFeedback);
 
 	DeinitEgl(State->Egl);
 
@@ -872,24 +698,8 @@ CreateWaylandSurface(
 	Surface->UserData = &SurfaceState;
 	CompShim->Free(CompShim);
 
-	InitBufferFeedback(State, &SurfaceState->Feedback);
-	if (State->Dmabuf->Version >= 4) {
-		zwp_linux_dmabuf_feedback_v1 *Feedback =
-			State->Dmabuf->Do->GetSurfaceFeedback(
-				State->Dmabuf,
-				SurfaceState->Surface
-			);
-		Feedback->On->Done		  = HandleDmabufFeedbackDone;
-		Feedback->On->FormatTable = HandleDmabufFeedbackFormatTable;
-		Feedback->On->MainDevice  = HandleDmabufFeedbackMainDevice;
-		Feedback->On->TrancheDone = HandleDmabufFeedbackTrancheDone;
-		Feedback->On->TrancheTargetDevice =
-			HandleDmabufFeedbackTrancheTargetDevice;
-		Feedback->On->TrancheFormats	= HandleDmabufFeedbackTrancheFormats;
-		Feedback->On->TrancheFlags		= HandleDmabufFeedbackTrancheFlags;
-		SurfaceState->Feedback.Feedback = Feedback;
-		Feedback->UserData				= &SurfaceState->Feedback;
-	}
+	SurfaceState->Feedback =
+		TrackZwpLinuxDmabufFeedbackV1(State->Dmabuf, Surface, nullptr, nullptr);
 
 	xdg_surface *XdgSurface = SurfaceState->XdgSurface =
 		State->WmBase->Do->GetXdgSurface(State->WmBase, Surface);
@@ -920,7 +730,7 @@ DestroyWaylandSurface(wl_surface * nullable Surface)
 
 	surface_state *SurfaceState = Surface->UserData;
 
-	DestroyBufferFeedback(&SurfaceState->Feedback);
+	DestroyZwpLinuxDmabufFeedbackV1Tracker(SurfaceState->Feedback);
 
 	if (SurfaceState->XdgToplevel)
 		SurfaceState->XdgToplevel->Do->Destroy(SurfaceState->XdgToplevel);
