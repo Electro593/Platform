@@ -30,15 +30,19 @@ typedef struct drm_node_iterator {
 
 s32 GetDrmMagicNumber(sys_fd Fd, u32 * nonnull MagicOut);
 
-bool DrmDevicesAreEqual(drm_node *A, drm_node *B);
+exported bool DrmDevicesAreEqual(drm_node *A, drm_node *B);
 
-sys_drm_node_type DrmNodeType(drm_node * nonnull Device);
+exported sys_drm_node_type DrmNodeType(drm_node * nonnull Device);
 
-nodiscard() drm_node_iterator * nullable
+exported nodiscard() drm_node_iterator * nullable
 IterateDrmNodes(heap * nonnull Heap, const sys_dev * nullable Dev);
-void FreeDrmNodeIterator(drm_node_iterator * nullable Iter);
-nodiscard() drm_node * nullable NextDrmNode(drm_node_iterator * nullable Iter);
-void							FreeDrmNode(drm_node							*nullable Device);
 
-nodiscard() drm_node * nullable
+exported void FreeDrmNodeIterator(drm_node_iterator * nullable Iter);
+
+exported nodiscard() drm_node * nullable
+NextDrmNode(drm_node_iterator * nullable Iter);
+
+exported void FreeDrmNode(drm_node * nullable Device);
+
+exported nodiscard() drm_node * nullable
 OpenDrmRenderNodeFromDevice(heap * nonnull Heap, sys_dev Dev);

@@ -7,6 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <shared.h>
 #include <util/module.h>
 
-util_state G_Util;
+exported util_state G_Util;

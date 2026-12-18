@@ -11,28 +11,23 @@
 
 #include <shared.h>
 
+exported void Intrin_DebugBreak();
+exported void Intrin_Nop();
+
 #ifdef X64
-
-static inline void
-Intrin_DebugBreak()
-{ __asm__("int3"); }
-
-static inline void
-Intrin_Nop()
-{ __asm__("nop"); }
 
 static inline u64
 Intrin_ReadGSQWord(u32 Offset)
 {
 	u64 Result;
-	__asm__("mov %%gs:0(%1), %0" : "=r"(Result) : "r"(Offset));
+	__asm__("mov %0, gs:[%1]" : "=r"(Result) : "r"(Offset));
 	return Result;
 }
 
 static inline u16
 Intrin_ByteSwap16(u16 Value)
 {
-	__asm__("xchg %%al, %%ah" : "+a"(Value));
+	__asm__("xchg ah, al" : "+a"(Value));
 	return Value;
 }
 
@@ -63,8 +58,8 @@ Intrin_ReadTimeStampCounter()
 	u64 Result;
 	__asm__ volatile(
 		"rdtsc\n"
-		"shlq $32, %%rdx\n"
-		"orq %%rdx, %%rax\n"
+		"shlq rdx, 32\n"
+		"orq rax, rdx\n"
 		: "=a"(Result)
 	);
 	return Result;
@@ -74,7 +69,7 @@ static inline b08
 Intrin_BitScanForward64(u32 *Index, u64 Value)
 {
 	u64 Index64;
-	__asm__("bsf %1, %0" : "=r"(Index64) : "r"(Value));
+	__asm__("bsf %0, %1" : "=r"(Index64) : "r"(Value));
 	*Index = Index64;
 	return Value != 0;
 }
@@ -82,7 +77,7 @@ Intrin_BitScanForward64(u32 *Index, u64 Value)
 static inline b08
 Intrin_BitScanReverse32(u32 *Index, u32 Value)
 {
-	__asm__("bsr %1, %0" : "=r"(*Index) : "r"(Value));
+	__asm__("bsr %0, %1" : "=r"(*Index) : "r"(Value));
 	return Value != 0;
 }
 
@@ -90,7 +85,7 @@ static inline b08
 Intrin_BitScanReverse64(u32 *Index, u64 Value)
 {
 	u64 Index64;
-	__asm__("bsr %1, %0" : "=r"(Index64) : "r"(Value));
+	__asm__("bsr %0, %1" : "=r"(Index64) : "r"(Value));
 	*Index = Index64;
 	return Value != 0;
 }
@@ -101,7 +96,7 @@ Intrin_BitScanReverse64(u32 *Index, u64 Value)
 static inline r32
 Intrin_Sqrt_R32(r32 Value)
 {
-	__asm__("sqrtss %1, %0" : "+x"(Value));
+	__asm__("sqrtss %0, %1" : "+x"(Value));
 	return Value;
 }
 
@@ -114,14 +109,14 @@ typedef __builtin_va_list va_list;
 static inline u32
 Intrin_Exchange32(atomic u32 *Data, u32 Value)
 {
-	__asm__ volatile("lock xchg %1, %2" : "+r"(Value), "+m"(*Data)::"memory");
+	__asm__ volatile("lock xchg %2, %1" : "+r"(Value), "+m"(*Data)::"memory");
 	return Value;
 }
 
 static inline u08
 Intrin_CompareExchange08(atomic u08 *Value, u08 Target, u08 NewValue)
 {
-	__asm__ volatile("lock cmpxchg %2, %1"
+	__asm__ volatile("lock cmpxchg %1, %2"
 					 : "+a"(Target), "+m"(*Value)
 					 : "r"(NewValue)
 					 : "memory");
@@ -131,7 +126,7 @@ Intrin_CompareExchange08(atomic u08 *Value, u08 Target, u08 NewValue)
 static inline u16
 Intrin_CompareExchange16(atomic u16 *Value, u16 Target, u16 NewValue)
 {
-	__asm__ volatile("lock cmpxchg %2, %1"
+	__asm__ volatile("lock cmpxchg %1, %2"
 					 : "+a"(Target), "+m"(*Value)
 					 : "r"(NewValue)
 					 : "memory");
@@ -141,7 +136,7 @@ Intrin_CompareExchange16(atomic u16 *Value, u16 Target, u16 NewValue)
 static inline u32
 Intrin_CompareExchange32(atomic u32 *Value, u32 Target, u32 NewValue)
 {
-	__asm__ volatile("lock cmpxchg %2, %1"
+	__asm__ volatile("lock cmpxchg %1, %2"
 					 : "+a"(Target), "+m"(*Value)
 					 : "r"(NewValue)
 					 : "memory");
@@ -151,7 +146,7 @@ Intrin_CompareExchange32(atomic u32 *Value, u32 Target, u32 NewValue)
 static inline u64
 Intrin_CompareExchange64(atomic u64 *Value, u64 Target, u64 NewValue)
 {
-	__asm__ volatile("lock cmpxchg %2, %1"
+	__asm__ volatile("lock cmpxchg %1, %2"
 					 : "+a"(Target), "+m"(*Value)
 					 : "r"(NewValue)
 					 : "memory");

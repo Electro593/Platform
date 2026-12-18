@@ -7,8 +7,16 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#if defined(_WIN32)
-	#include "win23/entry.c"
-#elif defined(_LINUX)
-	#include "linux/entry.c"
+#include <util/intrin.h>
+
+#ifdef X64
+
+void
+Intrin_DebugBreak()
+{ __asm__("int3"); }
+
+void
+Intrin_Nop()
+{ __asm__("nop"); }
+
 #endif

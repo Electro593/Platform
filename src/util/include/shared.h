@@ -284,14 +284,14 @@ typedef s08 (*cmp_func)(vptr A, vptr B, vptr Param);
 typedef usize (*hash_func)(vptr Data, vptr Param);
 
 #ifdef _DEBUG
+extern void Intrin_DebugBreak();
+extern void Intrin_Nop();
 extern void Platform_Assert(
 	const char *File,
 	u32			Line,
 	const char *Expression,
 	const char *Message
 );
-static inline void Intrin_DebugBreak();
-static inline void Intrin_DebugBreak();
 	#define Assert(Expression, ...)    \
 		(void) ((Expression)           \
 				|| (Platform_Assert(   \

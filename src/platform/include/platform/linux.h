@@ -499,7 +499,7 @@ typedef enum sys_futex_op {
 	#ifndef _USE_LOADER
 extern void *dlopen(const char *Path, sys_rtld Flags);
 extern void *dlsym(void *Handle, const char *Symbol);
-extern s32	 dlclose(void *Handle);
+extern s32 dlclose(void *Handle);
 	#endif
 
 // clang-format off
@@ -540,8 +540,8 @@ extern s32	 dlclose(void *Handle);
 	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)        \
 		// clang-format on
 
-	#define SYSCALL(ID, Name, ReturnType, ...)                            \
-		extern ReturnType __attribute__((naked)) Sys_##Name(__VA_ARGS__);
+	#define SYSCALL(Id, N, R, ...)                            \
+		exported R __attribute__((naked)) Sys_##N(__VA_ARGS__);
 LINUX_SYSCALLS
 	#undef SYSCALL
 

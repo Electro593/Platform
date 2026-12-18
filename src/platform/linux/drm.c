@@ -141,7 +141,7 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 }
 
 void
-FreeDrmDevice(drm_node * nullable Device)
+FreeDrmNode(drm_node * nullable Device)
 {
 	if (!Device) return;
 	Sys_Close(Device->Fd);

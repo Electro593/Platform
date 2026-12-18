@@ -17,7 +17,7 @@
 static void * nullable G_LibGbm;
 static sys_errno * nonnull (* nullable ErrnoLocation)(void);
 
-#define X(N, M, R, ...) R (* nullable N)(__VA_ARGS__);
+#define X(N, M, R, ...) R (* nullable Gbm##N)(__VA_ARGS__);
 GBM_IMPORTS(X)
 #undef X
 
@@ -31,7 +31,7 @@ LoadGbm(void)
 
 	ErrnoLocation = dlsym(G_LibGbm, "__errno_location");
 
-#define X(N, M, R, ...) N = dlsym(G_LibGbm, #M);
+#define X(N, M, R, ...) Gbm##N = dlsym(G_LibGbm, "gbm_" #M);
 	GBM_IMPORTS(X)
 #undef X
 
