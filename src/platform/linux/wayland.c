@@ -220,8 +220,34 @@ RenderFrame(display_state *State, surface_state *SurfaceState)
 		SurfaceState->PreferredBufferScale
 	);
 
+	u32 Index	  = SurfaceState->BackBufferIndex;
+	u32 NextIndex = (Index + 1) % ARRAY_COUNT(SurfaceState->Buffers);
+	SurfaceState->BackBufferIndex = NextIndex;
+
+	if (SurfaceState->PrevFrame) {
+		OpenGL_Finish();
+
+		SurfaceState->FrameCallback			  = Surface->Do->Frame(Surface);
+		SurfaceState->FrameCallback->On->Done = HandleFrame;
+		SurfaceState->FrameCallback->UserData = SurfaceState;
+
+		Surface->Do->Attach(Surface, SurfaceState->Buffers[Index], 0, 0);
+		Surface->Do->DamageBuffer(Surface, 0, 0, Size.X, Size.Y);
+		Surface->Do->SetBufferScale(
+			Surface,
+			SurfaceState->PreferredBufferScale
+		);
+		Surface->Do->SetBufferTransform(
+			Surface,
+			WL_OUTPUT_TRANSFORM_FLIPPED_180
+		);
+		Surface->Do->Commit(Surface);
+	}
+	SurfaceState->PrevFrame = true;
+
 	if (SurfaceState->PendingResize) {
 		SurfaceState->PendingResize = false;
+		SurfaceState->PrevFrame		= false;
 		if (!ReinitBuffers(State, SurfaceState, Size.X, Size.Y)) {
 			Surface->Display->Disconnect(Surface->Display);
 			return;
@@ -229,30 +255,10 @@ RenderFrame(display_state *State, surface_state *SurfaceState)
 		_G.Updates |= WINDOW_RESIZED;
 	}
 
-	u32 Index	  = SurfaceState->BackBufferIndex;
-	u32 NextIndex = (Index + 1) % ARRAY_COUNT(SurfaceState->Buffers);
-
 	OpenGL_BindFramebuffer(
 		GL_FRAMEBUFFER,
-		SurfaceState->EglWindow->FramebufferIds[Index]
+		SurfaceState->EglWindow->FramebufferIds[SurfaceState->BackBufferIndex]
 	);
-
-	// TODO: Actually render
-	OpenGL_ClearColor(0, 0.5, 0.5, 1);
-	OpenGL_Clear(GL_COLOR_BUFFER_BIT);
-
-	OpenGL_Finish();
-	SurfaceState->BackBufferIndex = NextIndex;
-
-	SurfaceState->FrameCallback			  = Surface->Do->Frame(Surface);
-	SurfaceState->FrameCallback->On->Done = HandleFrame;
-	SurfaceState->FrameCallback->UserData = SurfaceState;
-
-	Surface->Do->Attach(Surface, SurfaceState->Buffers[Index], 0, 0);
-	Surface->Do->DamageBuffer(Surface, 0, 0, Size.X, Size.Y);
-	Surface->Do->SetBufferScale(Surface, SurfaceState->PreferredBufferScale);
-	Surface->Do->SetBufferTransform(Surface, WL_OUTPUT_TRANSFORM_FLIPPED_180);
-	Surface->Do->Commit(Surface);
 }
 
 static void

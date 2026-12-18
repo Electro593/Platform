@@ -34,6 +34,7 @@ typedef struct surface_config {
 
 typedef struct surface_state {
 	bool Configured;
+	bool PrevFrame;
 
 	sys_fd FrameEvent;
 
