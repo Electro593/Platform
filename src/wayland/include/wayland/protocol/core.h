@@ -38,63 +38,63 @@
 
 // FUTURE: Expose manual poll
 
-#define WL_DISPLAY(Def, Btn, Req, Evt, C)                                      \
-	Def(WlDisplay, wl_display)                                                 \
-	Btn(O(C, IsConnected, bool), {                                             \
-		if (!This) return false;                                               \
-		return IsConnected(ObjectClient(ToObject((const wl_object *) This)));  \
-	})                                                                         \
-	Btn(O(C, Disconnect), {                                                    \
-		if (!This) return;                                                     \
-		Disconnect(ObjectClient(ToObject((const wl_object *) This)));          \
-	})                                                                         \
-	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                      \
-		if (!This) return nullptr;                                             \
-		queue *Queue =                                                         \
-			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));     \
-		return Queue ? &Queue->Wl : nullptr;                                   \
-	})                                                                         \
-	Btn(O(C, Flush, bool), I(Timeout), {                                       \
-		if (!This) return false;                                               \
-		return Flush(                                                          \
-			ObjectClient(ToObject((const wl_object *) This)),                  \
-			StartTimeout(Timeout)                                              \
-		);                                                                     \
-	})                                                                         \
-	Btn(O(C, GetHeap, heap *), {                                               \
-		if (!This) return nullptr;                                             \
-		return ObjectClient(ToObject((const wl_object *) This))->Heap;         \
-	})                                                                         \
-	Btn(O(C, ClientError, wl_client_error), {                                  \
-		if (!This) return WL_CLIENT_ERROR_NONE;                                \
-		return AtomicFetch(                                                    \
-			&ObjectClient(ToObject((const wl_object *) This))->ClientError     \
-		);                                                                     \
-	})                                                                         \
-	Btn(O(C, OnClientError), U(Callback, wl_client_error_callback), {          \
-		if (!This) return;                                                     \
-		AtomicStore(                                                           \
-			&ObjectClient(ToObject((const wl_object *) This))->HandleError,    \
-			Callback                                                           \
-		);                                                                     \
-	})                                                                         \
-	Btn(O(C, MaskDebug), U(Mask, wl_debug_kind), {                             \
-		if (!This) return;                                                     \
-		AtomicStore(                                                           \
-			&ObjectClient(ToObject((const wl_object *) This))->DebugMask,      \
-			Mask                                                               \
-		);                                                                     \
-	})                                                                         \
-	Btn(O(C, OnDebug), U(Callback, wl_debug_callback), {                       \
-		if (!This) return;                                                     \
-		AtomicStore(                                                           \
-			&ObjectClient(ToObject((const wl_object *) This))->HandleDebug,    \
-			Callback                                                           \
-		);                                                                     \
-	})                                                                         \
-	Req(O(C, Sync), N(WL_CALLBACK))                                            \
-	Req(O(C, GetRegistry), N(WL_REGISTRY))                                     \
-	Evt(O(C, Error), O(, WL_OBJECT, TRUE), U(Code), S(Message))                \
+#define WL_DISPLAY(Def, Btn, Req, Evt, C)                                     \
+	Def(WlDisplay, wl_display)                                                \
+	Btn(O(C, IsConnected, bool), {                                            \
+		if (!This) return false;                                              \
+		return IsConnected(ObjectClient(ToObject((const wl_object *) This))); \
+	})                                                                        \
+	Btn(O(C, Disconnect), {                                                   \
+		if (!This) return;                                                    \
+		Disconnect(ObjectClient(ToObject((const wl_object *) This)));         \
+	})                                                                        \
+	Btn(O(C, CreateQueue), N(WL_QUEUE), {                                     \
+		if (!This) return nullptr;                                            \
+		queue *Queue =                                                        \
+			CreateQueue(ObjectClient(ToObject((const wl_object *) This)));    \
+		return Queue ? &Queue->Wl : nullptr;                                  \
+	})                                                                        \
+	Btn(O(C, Flush, bool), I(Timeout), {                                      \
+		if (!This) return false;                                              \
+		return Flush(                                                         \
+			ObjectClient(ToObject((const wl_object *) This)),                 \
+			StartTimeout(Timeout)                                             \
+		);                                                                    \
+	})                                                                        \
+	Btn(O(C, GetHeap, heap *), {                                              \
+		if (!This) return nullptr;                                            \
+		return ObjectClient(ToObject((const wl_object *) This))->Heap;        \
+	})                                                                        \
+	Btn(O(C, ClientError, wl_client_error), {                                 \
+		if (!This) return WL_CLIENT_ERROR_NONE;                               \
+		return AtomicFetch(                                                   \
+			&ObjectClient(ToObject((const wl_object *) This))->ClientError    \
+		);                                                                    \
+	})                                                                        \
+	Btn(O(C, OnClientError), U(Callback, wl_client_error_callback), {         \
+		if (!This) return;                                                    \
+		AtomicStore(                                                          \
+			&ObjectClient(ToObject((const wl_object *) This))->HandleError,   \
+			Callback                                                          \
+		);                                                                    \
+	})                                                                        \
+	Btn(O(C, MaskDebug), U(Mask, wl_debug_kind), {                            \
+		if (!This) return;                                                    \
+		AtomicStore(                                                          \
+			&ObjectClient(ToObject((const wl_object *) This))->DebugMask,     \
+			Mask                                                              \
+		);                                                                    \
+	})                                                                        \
+	Btn(O(C, OnDebug), U(Callback, wl_debug_callback), {                      \
+		if (!This) return;                                                    \
+		AtomicStore(                                                          \
+			&ObjectClient(ToObject((const wl_object *) This))->HandleDebug,   \
+			Callback                                                          \
+		);                                                                    \
+	})                                                                        \
+	Req(O(C, Sync), N(WL_CALLBACK))                                           \
+	Req(O(C, GetRegistry), N(WL_REGISTRY))                                    \
+	Evt(O(C, Error), O(, WL_OBJECT, TRUE), U(Code), S(Message))               \
 	Evt(O(C, DeleteId), U(Id))
 
 typedef enum wl_display_error : u32 {
@@ -744,6 +744,8 @@ typedef enum wl_client_error {
 } wl_client_error;
 
 typedef enum wl_debug_kind {
+	WL_DEBUG_NONE = 0,
+
 	WL_DEBUG_REQUEST_QUEUED			 = 0x01,
 	WL_DEBUG_EVENT_RECEIVED			 = 0x02,
 	WL_DEBUG_EVENT_HANDLED			 = 0x04,

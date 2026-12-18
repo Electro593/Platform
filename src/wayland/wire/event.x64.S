@@ -5,8 +5,12 @@
 .hidden CallHandler
 .type CallHandler, @function
 CallHandler:
+	.cfi_startproc
 	push rbp
+	.cfi_def_cfa_offset 16
+	.cfi_offset rbp, -16
 	mov  rbp, rsp
+	.cfi_def_cfa_register rbp
 	push rcx
 	sub  rsp, rdx
 	mov  rdx, rsp
@@ -19,5 +23,7 @@ CallHandler:
 	pop  r9
 	call [rbp - 8]
 	leave
+	.cfi_def_cfa rsp, 8
 	ret
+	.cfi_endproc
 .size CallHandler, . - CallHandler

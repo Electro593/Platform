@@ -52,12 +52,14 @@ target_compile_definitions(module INTERFACE
 )
 
 target_compile_options(module INTERFACE
-	-nostdinc -flto
+	-nostdinc
+	$<$<CONFIG:Release>:-flto>
 	$<$<COMPILE_LANGUAGE:C>:
 		-ffreestanding -fvisibility=hidden
 		-Wall -Wextra -Werror -Wshadow -Winvalid-pch
 		-ffast-math -funsigned-char -masm=intel
 		$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>
+		$<$<CONFIG:Debug>:-O0 -g>
 		$<$<AND:$<C_COMPILER_ID:Clang>,$<BOOL:${SAVE_TEMPS}>,$<CONFIG:Debug>>:-Xclang -gsrc-hash=none>
 	>
 )

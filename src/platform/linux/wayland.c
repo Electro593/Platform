@@ -636,7 +636,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 
 	Display->OnClientError(Display, HandleClientError);
 #ifdef _DEBUG
-	Display->MaskDebug(Display, WL_DEBUG_ALL);
+	Display->MaskDebug(Display, WL_DEBUG_NONE);
 	Display->OnDebug(Display, HandleClientDebug);
 #endif
 	Display->On->Error = HandleDisplayError;
