@@ -145,11 +145,11 @@ Platform_UnloadModule(platform_module *Module)
 	Platform_CloseModuleBackend(Module);
 }
 
-b08
+bool
 Platform_ReloadModule(platform_module *Module)
 {
 	datetime LastWriteTime;
-	b08		 HasLastWrite =
+	bool	 HasLastWrite =
 		Platform_GetFileTime(Module->FileName, 0, 0, &LastWriteTime);
 
 	if (Platform_IsModuleBackendOpened(Module)) {
@@ -163,6 +163,7 @@ Platform_ReloadModule(platform_module *Module)
 	if (HasLastWrite) Module->LastWriteTime = LastWriteTime;
 
 	Platform_OpenModuleBackend(Module);
+	if (!Module->ELF) return false;
 
 	Platform_GetProcAddress(Module, "Load", (vptr *) &Module->Load);
 	if (!Module->Load) Module->Load = (vptr) Platform_Stub;
@@ -215,7 +216,11 @@ Platform_LoadModule(string Name)
 	);
 
 	Module->Name = Name.Text;
-	Platform_ReloadModule(Module);
+	if (!Platform_ReloadModule(Module)) {
+		HashMap_Remove(&_G.ModuleTable, &Name, nullptr, nullptr);
+		Heap_FreeA(Module);
+		return nullptr;
+	}
 
 	return Module;
 }

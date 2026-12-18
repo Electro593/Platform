@@ -562,8 +562,6 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	_G.WindowSize	  = V2u32(800, 600);
 	_G.ExecutionState = EXECUTION_INITIALIZING;
 
-	platform_module *UtilModule = Platform_LoadModule(STR("util"));
-
 	Platform_SetupArgTable(ArgCount, Args);
 	Platform_SetupEnvTable(EnvCount, EnvParams);
 
@@ -597,8 +595,6 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	}
 
 	HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
-		if (It->IsUtil) continue;
-
 		stack Stack = *Stack_Get();
 		It->Deinit(&_G);
 		*Stack_Get() = Stack;
@@ -613,9 +609,6 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	HashMap_Free(&_G.EnvTable);
 
 	Stack_Pop();
-
-	UtilModule->Deinit(&_G);
-	Platform_UnloadModule(UtilModule);
 
 	Platform_Exit(0);
 }

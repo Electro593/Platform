@@ -1080,8 +1080,6 @@ Platform_Entry(void)
 		&_G.ModuleTable
 	)
 	{
-		if (Module->IsUtil) continue;
-
 		stack Stack = *Stack_Get();
 		Module->Deinit(&_G);
 		*Stack_Get() = Stack;

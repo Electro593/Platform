@@ -34,8 +34,6 @@ struct platform_module {
 	c08 *FileName;
 	c08 *Name;
 
-	b08 IsUtil;
-
 	func_Module_Load   *Load;
 	func_Module_Init   *Init;
 	func_Module_Update *Update;
@@ -297,38 +295,38 @@ exported void Platform_Assert(
 	const char *Expression,
 	const char *Message
 );
-exported vptr	Platform_AllocateMemory(u64 Size);
-exported void	Platform_CloseFile(file_handle FileHandle);
-exported void	Platform_FreeMemory(vptr Base, u64 Size);
+exported vptr Platform_AllocateMemory(u64 Size);
+exported void Platform_CloseFile(file_handle FileHandle);
+exported void Platform_FreeMemory(vptr Base, u64 Size);
 exported string Platform_GetEnvParam(string Name);
-exported u64	Platform_GetFileLength(file_handle FileHandle);
-exported b08	Platform_GetFileTime(
+exported u64 Platform_GetFileLength(file_handle FileHandle);
+exported b08 Platform_GetFileTime(
 	c08		 *FileName,
 	datetime *CreationTime,
 	datetime *LastAccessTime,
 	datetime *LastWriteTime
 );
-exported usize	   Platform_GetPageSize(void);
+exported usize Platform_GetPageSize(void);
 exported timestamp Platform_GetTimestamp(void);
-exported r64	   Platform_GetSecondsElapsed(timestamp From, timestamp To);
-exported void	   Platform_SetEnvParam(string Key, string Value);
-exported void	   Platform_SetProcEnvParam(string Key, string Value);
-exported void	   Platform_UnloadModule(platform_module *Module);
-exported b08	   Platform_ReloadModule(platform_module *Module);
+exported r64 Platform_GetSecondsElapsed(timestamp From, timestamp To);
+exported void Platform_SetEnvParam(string Key, string Value);
+exported void Platform_SetProcEnvParam(string Key, string Value);
+exported void Platform_UnloadModule(platform_module *Module);
+exported bool Platform_ReloadModule(platform_module *Module);
 exported platform_module *Platform_LoadModule(string Name);
-exported opengl_funcs	 *Platform_LoadOpenGL(void);
-exported s32			  Platform_GetThreadId(thread_handle *ThreadHandle);
-exported b08			  Platform_CreateThread(
+exported opengl_funcs *Platform_LoadOpenGL(void);
+exported s32 Platform_GetThreadId(thread_handle *ThreadHandle);
+exported b08 Platform_CreateThread(
 	thread_handle *ThreadHandle,
 	s32 (*Callback)(vptr UserParam),
 	vptr UserParam
 );
-exported b08  Platform_JoinThread(thread_handle ThreadHandle);
+exported b08 Platform_JoinThread(thread_handle ThreadHandle);
 exported void Platform_CreateMutex(mutex_handle *Mutex);
 exported void Platform_DestroyMutex(mutex_handle *Mutex);
 exported void Platform_LockMutex(mutex_handle *Mutex);
 exported void Platform_UnlockMutex(mutex_handle *Mutex);
-exported s08  Platform_CmpFileTime(datetime A, datetime B);
+exported s08 Platform_CmpFileTime(datetime A, datetime B);
 exported b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode);
 exported u64
