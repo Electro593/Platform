@@ -484,6 +484,7 @@ typedef enum sys_clone_flags {
 	SYS_CLONE_FILES			 = 0x00000400,
 	SYS_CLONE_SIGHAND		 = 0x00000800,
 	SYS_CLONE_THREAD		 = 0x00010000,
+	SYS_CLONE_SETTLS		 = 0x00080000,
 	SYS_CLONE_PARENT_SETTID	 = 0x00100000,
 	SYS_CLONE_CHILD_CLEARTID = 0x00200000,
 	SYS_CLONE_IO			 = 0x80000000,
@@ -499,6 +500,7 @@ typedef enum sys_futex_op {
 	#ifndef _USE_LOADER
 extern void *dlopen(const char *Path, sys_rtld Flags);
 extern void *dlsym(void *Handle, const char *Symbol);
+extern const char *dlerror(void);
 extern s32 dlclose(void *Handle);
 	#endif
 
@@ -540,7 +542,7 @@ extern s32 dlclose(void *Handle);
 	SYSCALL(332, StatX,        s32,     s32 Fd, c08 *Path, sys_statx_flags Flags, sys_statx_mask_flags Mask, sys_statx *Stat)        \
 		// clang-format on
 
-	#define SYSCALL(Id, N, R, ...)                            \
+	#define SYSCALL(Id, N, R, ...)                              \
 		exported R __attribute__((naked)) Sys_##N(__VA_ARGS__);
 LINUX_SYSCALLS
 	#undef SYSCALL

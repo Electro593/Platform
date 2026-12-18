@@ -611,7 +611,7 @@ HandleDisplayError(
 {
 	if (Object)
 		FPrintL(
-			"[ERROR] [%d] [Wayland] object error in %sv%u@%u: code %d: "
+			"[ERROR] [%d] [Wayland] object error in %s-v%u@%u: code %d: "
 			"%s\n",
 			Sys_GetTid(),
 			Object->Interface->Name,
@@ -641,7 +641,7 @@ HandleClientError(
 {
 	if (Object)
 		FPrintL(
-			"[ERROR] [%d] [Wayland] client error in %sv%u@%u: %s: %s\n",
+			"[ERROR] [%d] [Wayland] client error in %s-v%u@%u: %s: %s\n",
 			Sys_GetTid(),
 			Object->Interface->Name,
 			Object->Version,
@@ -672,7 +672,7 @@ HandleClientDebug(
 {
 	// FUTURE: Thread names
 	FPrintL(
-		"[DEBUG] [%d] [Wayland] %s: %sv%u@%u.%s(%s)\n",
+		"[DEBUG] [%d] [Wayland] %s: %s-v%u@%u.%s(%s)\n",
 		Sys_GetTid(),
 		WlDebugKindName(Kind),
 		Interface->Name,
@@ -792,8 +792,6 @@ CreateWaylandSurface(
 
 	display_state *State = Display->UserData;
 	wl_queue	  *Queue = Display->CreateQueue(Display);
-
-	Title = FStringL("%s\0", Title);
 
 	if (Width <= 0) Width = 800;
 	if (Height <= 0) Height = 600;

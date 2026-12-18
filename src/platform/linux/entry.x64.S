@@ -20,7 +20,7 @@ ThreadEntry:
 	pop  rdi
 	pop  rax
 	mov  rbp, rsp
-	call [rax]
+	call rax
 	mov  rdi, rax
 	call Sys_Exit
 	ud2

@@ -59,7 +59,6 @@ target_compile_options(module INTERFACE
 		-ffast-math -funsigned-char -masm=intel
 		$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>
 		$<$<AND:$<C_COMPILER_ID:Clang>,$<BOOL:${SAVE_TEMPS}>,$<CONFIG:Debug>>:-Xclang -gsrc-hash=none>
-		$<$<CONFIG:Release>:>
 	>
 )
 
@@ -109,7 +108,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 
 	if(NAME STREQUAL "platform")
 		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
-		target_link_options(${NAME} PRIVATE -Wl,-rpath,.,-e,Platform_Entry)
+		target_link_options(${NAME} PRIVATE -Wl,-rpath,$ORIGIN,-e,Platform_Entry,--export-dynamic)
 		target_link_libraries(${NAME} PRIVATE util)
 		if(OS STREQUAL linux)
 			target_link_libraries(${NAME} PRIVATE wayland)
@@ -124,7 +123,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 			POSITION_INDEPENDENT_CODE ON
 		)
 		target_link_options(${NAME} PRIVATE
-			-Wl,-Bsymbolic,-rpath,.
+			-Wl,-Bsymbolic,-rpath,$ORIGIN
 			-Wl,-soname,$<TARGET_FILE_NAME:${NAME}>
 		)
 		if(NAME STREQUAL "loader")

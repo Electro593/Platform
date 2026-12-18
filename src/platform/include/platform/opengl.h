@@ -234,9 +234,9 @@ typedef void(func_OpenGL_DebugProc)(
 
 #define OPENGL_FUNCS(X) OPENGL_FUNCS_TYPE_1(X) OPENGL_FUNCS_TYPE_2(X)
 
-#define X(N, R, ...)                               \
-	typedef R func_OpenGL_##N(__VA_ARGS__);        \
-	extern R (* nullable OpenGL_##N)(__VA_ARGS__);
+#define X(N, R, ...)                                        \
+	typedef R func_OpenGL_##N(__VA_ARGS__);                 \
+	exported extern R (* nullable OpenGL_##N)(__VA_ARGS__);
 OPENGL_FUNCS(X)
 #undef X
 

@@ -86,8 +86,8 @@ Platform_LoadOpenGL(void)
 bool
 Platform_CreateWindow(string Name, u32 Width, u32 Height)
 {
-	Assert(OpenGLFuncs.Initialized);
 	if (_G.Surface) return true;
+	if (!OpenGLFuncs.Initialized) Platform_LoadOpenGL();
 	if (!_G.Display) {
 		_G.Display = CreateWaylandDisplay(_G.Heap);
 		if (_G.Display && OpenGLFuncs.Initialized) {
@@ -158,6 +158,7 @@ Platform_CreateThread(
 						  | SYS_CLONE_FILES
 						  | SYS_CLONE_SIGHAND
 						  | SYS_CLONE_THREAD
+						  | SYS_CLONE_SETTLS
 						  | SYS_CLONE_PARENT_SETTID
 						  | SYS_CLONE_CHILD_CLEARTID
 						  | SYS_CLONE_IO;
@@ -443,6 +444,7 @@ Platform_OpenModuleBackend(platform_module *Module)
 	Module->ELF = Loader_OpenShared(Module->FileName);
 #else
 	Module->ELF = dlopen(Module->FileName, SYS_RTLD_LAZY | SYS_RTLD_GLOBAL);
+	if (!Module->ELF) Platform_WriteError(CString((c08 *) dlerror()), 1);
 #endif
 }
 
