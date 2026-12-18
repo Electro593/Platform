@@ -226,8 +226,6 @@ _Heap_Allocate(heap *Heap, u32 Size, b08 Anchored)
 	Assert(Heap);
 	Platform_LockMutex(&Heap->Mutex);
 
-	Size = ALIGN_UP(Size, 1 << ALLOC_ALIGN_EXP);
-
 	heap_handle *Handles = Heap->Handles;
 	heap_handle *Handle	 = NULL;
 
@@ -279,6 +277,8 @@ Heap_Allocate(heap *Heap, u64 Size)
 vptr
 Heap_AllocateA(heap *Heap, u64 Size)
 {
+	Size = ALIGN_UP(Size, 1 << ALLOC_ALIGN_EXP);
+
 	heap_handle *Handle =
 		_Heap_Allocate(Heap, Size + sizeof(heap_handle *), TRUE);
 	*((heap_handle **) Handle->Data) = Handle;

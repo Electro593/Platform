@@ -194,6 +194,7 @@ RenderFrame(display_state *State, surface_state *SurfaceState)
 	Surface->Do->SetBufferScale(Surface, SurfaceState->PreferredBufferScale);
 	Surface->Do->SetBufferTransform(Surface, WL_OUTPUT_TRANSFORM_FLIPPED_180);
 	Surface->Do->Commit(Surface);
+	Surface->Display->Flush(Surface->Display, 0);
 
 	OpenGL_BindFramebuffer(
 		GL_FRAMEBUFFER,
@@ -749,7 +750,7 @@ CreateWaylandSurface(
 {
 	if (!Display->IsConnected(Display)) return nullptr;
 
-	sys_fd EventFd = Sys_EventFd2(0, SYS_EFD_CLOEXEC);
+	sys_fd EventFd = Sys_EventFd2(1, SYS_EFD_CLOEXEC);
 	if (EventFd < 0) return nullptr;
 
 	display_state *State = Display->UserData;
@@ -784,10 +785,13 @@ CreateWaylandSurface(
 		SurfaceState
 	);
 
+	xdg_wm_base *WmBaseShim = State->WmBase->CreateShim(State->WmBase);
+	WmBaseShim->LinkQueue(WmBaseShim, Queue);
 	xdg_surface *XdgSurface = SurfaceState->XdgSurface =
-		State->WmBase->Do->GetXdgSurface(State->WmBase, Surface);
+		State->WmBase->Do->GetXdgSurface(WmBaseShim, Surface);
 	XdgSurface->On->Configure = HandleXdgSurfaceConfigure;
 	XdgSurface->UserData	  = SurfaceState;
+	WmBaseShim->Free(WmBaseShim);
 
 	xdg_toplevel *XdgToplevel = SurfaceState->XdgToplevel =
 		XdgSurface->Do->GetToplevel(XdgSurface);

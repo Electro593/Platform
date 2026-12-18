@@ -417,7 +417,7 @@ TrackZwpLinuxDmabufFeedbackV1(
 			HandleZwpLinuxDmabufFeedbackV1TrancheFlags;
 	}
 
-	Queue->Merge(Queue, Dmabuf->Queue);
+	Queue->Merge(Queue, WlSurface ? WlSurface->Queue : Dmabuf->Queue);
 	return Tracker;
 }
 
