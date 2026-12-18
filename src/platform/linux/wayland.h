@@ -34,7 +34,9 @@ typedef struct surface_config {
 
 typedef struct surface_state {
 	bool Configured;
-	
+
+	sys_fd FrameEvent;
+
 	wl_surface * nullable	Surface;
 	xdg_surface * nullable	XdgSurface;
 	xdg_toplevel * nullable XdgToplevel;
@@ -105,3 +107,5 @@ wl_surface * nullable CreateWaylandSurface(
 	s32					 Height
 );
 void DestroyWaylandSurface(wl_surface * nullable Surface);
+
+void SwapWaylandBuffers(wl_surface * nonnull Surface);

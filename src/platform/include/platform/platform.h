@@ -284,6 +284,7 @@ struct platform_state {
 	usize PageSize;
 
 	wl_display *Display;
+	wl_surface *Surface;
 #endif
 };
 

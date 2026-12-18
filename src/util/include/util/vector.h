@@ -87,10 +87,17 @@ exported b08 RayRectIntersectionA(
 #define VECTOR_FUNCS                 \
 	DEFINE_VECTOR_INIT(2, r32)       \
 	DEFINE_VECTOR_INIT(2, r64)       \
+	DEFINE_VECTOR_INIT(2, s16)       \
 	DEFINE_VECTOR_INIT(2, s32)       \
 	DEFINE_VECTOR_INIT(2, u32)       \
+	DEFINE_VECTOR_INIT(3, r32)       \
+	DEFINE_VECTOR_INIT(3, s32)       \
+	DEFINE_VECTOR_INIT(3, u08)       \
+	DEFINE_VECTOR_INIT(3, u32)       \
 	DEFINE_VECTOR_INIT(4, r32)       \
+	DEFINE_VECTOR_INIT(4, s16)       \
 	DEFINE_VECTOR_INIT(4, u08)       \
+	DEFINE_VECTOR_INIT(4, u32)       \
                                      \
 	DEFINE_VECTOR_ADD(2, s32)        \
 	DEFINE_VECTOR_SUB(2, s32)        \

@@ -9,8 +9,9 @@
 
 #pragma once
 
-#include <shared.h>
 #include "../../opengl.h"
+
+#include <shared.h>
 
 #define GL_ZERO				   0x0000
 #define GL_ONE				   0x0001
@@ -219,7 +220,7 @@ typedef void(func_OpenGL_DebugProc)(
 	X(TexBuffer,                   void,                 u32 Target, u32 InternalFormat, u32 Buffer) \
 	X(TexImage3D,                  void,                 u32 Target, s32 Level, s32 InternalFormat, s32 Width, s32 Height, s32 Depth, s32 Border, u32 Format, u32 Type, void *  Pixels) \
 	X(SamplerParameteri,           void,                 u32 Sampler, u32 Name, s32 Param) \
-	X(ShaderSource,                void,                 u32 Shader, s32 Count, const char *  *  String, s32 *  Length) \
+	X(ShaderSource,                void,                 u32 Shader, s32 Count, const char **  String, s32 *  Length) \
 	X(Uniform1f,                   void,                 s32 Location, r32 V0) \
 	X(Uniform1i,                   void,                 s32 Location, s32 V0) \
 	X(Uniform2ui,                  void,                 s32 Location, u32 V0, u32 V1) \

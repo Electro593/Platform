@@ -87,10 +87,13 @@ bool
 Platform_CreateWindow(string Name, u32 Width, u32 Height)
 {
 	Assert(OpenGLFuncs.Initialized);
+	if (_G.Surface) return true;
 	if (!_G.Display) {
 		_G.Display = CreateWaylandDisplay(_G.Heap);
-		if (_G.Display && OpenGLFuncs.Initialized)
-			return CreateWaylandSurface(_G.Display, Name, Width, Height);
+		if (_G.Display && OpenGLFuncs.Initialized) {
+			_G.Surface = CreateWaylandSurface(_G.Display, Name, Width, Height);
+			return _G.Surface;
+		}
 	}
 	return false;
 }
@@ -585,6 +588,8 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 			It->Update(&_G);
 			*Stack_Get() = Stack;
 		}
+
+		if (_G.Surface) SwapWaylandBuffers(_G.Surface);
 
 		timestamp EndTime = Platform_GetTimestamp();
 		r64		  Elapsed = Platform_GetSecondsElapsed(StartTime, EndTime);

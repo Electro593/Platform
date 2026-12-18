@@ -258,9 +258,10 @@ RenderFrame(display_state *State, surface_state *SurfaceState)
 static void
 HandleFrame(wl_callback * nonnull This, unused wl_uint Data)
 {
-	display_state *State		= This->Display->UserData;
 	surface_state *SurfaceState = This->UserData;
-	RenderFrame(State, SurfaceState);
+
+	u64 Value = Data;
+	Sys_Write(SurfaceState->FrameEvent, &Value, sizeof(Value));
 }
 
 static void
@@ -779,6 +780,10 @@ CreateWaylandSurface(
 )
 {
 	if (!Display->IsConnected(Display)) return nullptr;
+
+	sys_fd EventFd = Sys_EventFd2(0, SYS_EFD_CLOEXEC);
+	if (EventFd < 0) return nullptr;
+
 	display_state *State = Display->UserData;
 	wl_queue	  *Queue = Display->CreateQueue(Display);
 
@@ -797,6 +802,7 @@ CreateWaylandSurface(
 		Heap_AllocateA(State->Heap, sizeof(surface_state));
 	*SurfaceState = (surface_state){
 		.Surface			  = Surface,
+		.FrameEvent			  = EventFd,
 		.PendingResize		  = true,
 		.PreferredBufferScale = 1,
 		.Config				  = {.Size = V2s32(Width, Height)}
@@ -837,8 +843,11 @@ void
 DestroyWaylandSurface(wl_surface * nullable Surface)
 {
 	if (!Surface) return;
-
 	surface_state *SurfaceState = Surface->UserData;
+
+	u64 Value = 1;
+	Sys_Write(SurfaceState->FrameEvent, &Value, sizeof(Value));
+	Sys_Close(SurfaceState->FrameEvent);
 
 	DestroyZwpLinuxDmabufFeedbackV1Tracker(SurfaceState->Feedback);
 
@@ -862,4 +871,16 @@ DestroyWaylandSurface(wl_surface * nullable Surface)
 	WlArrayFree(SurfaceState->Config.Capabilities);
 	Heap_FreeA(SurfaceState);
 	Surface->Do->Destroy(Surface);
+}
+
+void
+SwapWaylandBuffers(wl_surface * nonnull Surface)
+{
+	display_state *State		= Surface->Display->UserData;
+	surface_state *SurfaceState = Surface->UserData;
+
+	u64 Value = 0;
+	while (!Value) Sys_Read(SurfaceState->FrameEvent, &Value, sizeof(Value));
+
+	RenderFrame(State, SurfaceState);
 }

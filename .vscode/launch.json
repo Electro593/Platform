@@ -17,7 +17,7 @@
                 "/": "/"
             },
             "initCommands": [
-                "settings set target.x64-disassembly-flavor intel"
+                "settings set target.x86-disassembly-flavor intel"
             ]
         },
         {
@@ -39,7 +39,7 @@
                 "/": "/"
             },
             "initCommands": [
-                "settings set target.x64-disassembly-flavor intel"
+                "settings set target.x86-disassembly-flavor intel"
             ]
         },
         {
@@ -61,7 +61,7 @@
                 "/": "/"
             },
             "initCommands": [
-                "settings set target.x64-disassembly-flavor intel"
+                "settings set target.x86-disassembly-flavor intel"
             ]
         }
     ]
