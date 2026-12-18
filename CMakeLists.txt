@@ -98,8 +98,15 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		continue()
 	endif()
 
-	file(GLOB_RECURSE ASM_SRCS CONFIGURE_DEPENDS "${DIR}/*.${ARCH}.S")
 	file(GLOB_RECURSE SRCS CONFIGURE_DEPENDS "${DIR}/*.c")
+	file(GLOB_RECURSE ASM_SRCS CONFIGURE_DEPENDS "${DIR}/*.${ARCH}.S")
+	file(GLOB_RECURSE SPEC_SRCS CONFIGURE_DEPENDS "${DIR}/*.spec.c")
+
+	if(SPEC_SRCS AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+		list(APPEND SRCS "${CMAKE_SOURCE_DIR}/Platform/src/util/test.c")
+	else()
+		list(REMOVE_ITEM SRCS ${SPEC_SRCS} "${CMAKE_SOURCE_DIR}/Platform/src/util/test.c")
+	endif()
 
 	foreach(DISABLED_OS IN ITEMS linux win32)
 		if(NOT DISABLED_OS STREQUAL OS)
@@ -139,10 +146,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 
 	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
 	target_link_libraries(${NAME} PRIVATE module)
-	target_compile_definitions(${NAME} PRIVATE
-		_MODULE_NAME=${NAME}
-		_${UPPER_NAME}_MODULE
-	)
+	target_compile_definitions(${NAME} PRIVATE _${UPPER_NAME}_MODULE)
 
 	if(SAVE_TEMPS AND UNIX)
 		if(OBJDUMP)

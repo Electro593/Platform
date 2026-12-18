@@ -317,27 +317,6 @@ extern void Platform_Assert(
 	#define Debug_FillFreed(Buffer, Size)	  (void) 0
 #endif
 
-struct test_def {
-	const char * nonnull Function;
-	const char * nonnull Name;
-	s32 (* const nonnull Test)(void * const nullable Data);
-	const void * const nullable Data;
-};
-
-DECLARE_SECTION(testdef, read)
-DECLARE_SECTION(test, read, execute)
-#define TEST(_Function, _Name, ...)                                           \
-	static s32 Test_##_Function##_##_Name(void * const nullable Data);        \
-	section(testdef) static struct test_def TestDef_##_Function##_##_Name = { \
-		.Function = #_Function,                                               \
-		.Name	  = #_Name,                                                   \
-		.Test	  = Test_##_Function##_##_Name,                               \
-		.Data	  = MAC_WHEN(MAC_IS_EMPTY(__VA_ARGS__))(nullptr) __VA_ARGS__  \
-	};                                                                        \
-	section(test) static s32 Test_##_Function##_##_Name(                      \
-		void * const nullable Data                                            \
-	)
-
 #ifdef _WIN32
 // Win32 depends on some weird symbols, so we add them here
 s32 _fltused;

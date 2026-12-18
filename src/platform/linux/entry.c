@@ -513,6 +513,25 @@ Platform_SetupEnvTable(usize EnvCount, c08 **EnvParams)
 	}
 }
 
+void
+Platform_RunTests()
+{
+	void (*Test)();
+
+	void *Util = dlopen("util.so", SYS_RTLD_LAZY);
+	Test	   = dlsym(Util, "Test");
+	if (Test) Test();
+	dlclose(Util);
+
+	HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
+		Platform_GetProcAddress(It, "Test", (void *) &Test);
+		if (Test) Test();
+	}
+
+	FPrintL("\nAll tests ran successfully!\n");
+	Platform_Exit(0);
+}
+
 typedef enum elf_aux_type {
 	ELF_AUX_TYPE_NULL	   = 0,
 	ELF_AUX_TYPE_PAGE_SIZE = 6,
@@ -568,6 +587,9 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 
 	Platform_SetupArgTable(ArgCount, Args);
 	Platform_SetupEnvTable(EnvCount, EnvParams);
+
+	for (usize I = 0; I < ArgCount; I++)
+		if (!String_Cmp(_G.Args[I], STR("-RunTests"))) Platform_RunTests();
 
 	Platform_LoadModule(CStringL("base"));
 

@@ -212,6 +212,20 @@ HandleFrame(wl_callback * nonnull This, unused wl_uint Data)
 }
 
 static void
+HandleSurfaceEnter(wl_surface * nonnull This, wl_output * nullable Output)
+{
+	surface_state *SurfaceState = This->UserData;
+	if (!SurfaceState->Output) SurfaceState->Output = Output;
+}
+
+static void
+HandleSurfaceLeave(wl_surface * nonnull This, wl_output * nullable Output)
+{
+	surface_state *SurfaceState = This->UserData;
+	if (SurfaceState->Output == Output) SurfaceState->Output = nullptr;
+}
+
+static void
 HandleSurfacePreferredBufferScale(wl_surface * nonnull This, wl_int Factor)
 {
 	surface_state *SurfaceState = This->UserData;
@@ -309,7 +323,7 @@ HandleRelPtrRelativeMotion(
 	unused wl_fixed							 DeltaXUnaccel,
 	unused wl_fixed							 DeltaYUnaccel
 )
-{ _G.CursorPos = V2s32_Add(_G.CursorPos, V2s32(DeltaX.Whole, DeltaY.Whole)); }
+{ _G.CursorPos = V2s32_Add(_G.CursorPos, V2s32(DeltaX.Whole, -DeltaY.Whole)); }
 
 static void
 HandleKeyboardKeymap(
@@ -636,7 +650,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 
 	Display->OnClientError(Display, HandleClientError);
 #ifdef _DEBUG
-	Display->MaskDebug(Display, WL_DEBUG_NONE);
+	Display->MaskDebug(Display, WL_DEBUG_METHOD);
 	Display->OnDebug(Display, HandleClientDebug);
 #endif
 	Display->On->Error = HandleDisplayError;
@@ -762,6 +776,8 @@ CreateWaylandSurface(
 	wl_compositor *CompShim = State->Compositor->CreateShim(State->Compositor);
 	CompShim->LinkQueue(CompShim, Queue);
 	wl_surface *Surface				  = CompShim->Do->CreateSurface(CompShim);
+	Surface->On->Enter				  = HandleSurfaceEnter;
+	Surface->On->Leave				  = HandleSurfaceLeave;
 	Surface->On->PreferredBufferScale = HandleSurfacePreferredBufferScale;
 	Surface->On->PreferredBufferTransform =
 		HandleSurfacePreferredBufferTransform;

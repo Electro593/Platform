@@ -38,6 +38,7 @@ typedef struct surface_state {
 	sys_fd FrameEvent;
 
 	wl_surface * nullable	Surface;
+	wl_output * nullable	Output;
 	xdg_surface * nullable	XdgSurface;
 	xdg_toplevel * nullable XdgToplevel;
 	wl_callback * nullable	FrameCallback;
