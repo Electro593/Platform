@@ -9,6 +9,7 @@
 
 #include <platform/linux.h>
 #include <platform/linux/drm.h>
+#include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
@@ -38,10 +39,10 @@ drm_node_iterator * nullable
 IterateDrmNodes(heap * nonnull Heap, const sys_dev * nullable Dev)
 {
 	Stack_Push();
-	string DirName = STR("/dev/dri");
+	string DirName = STR("/dev/dri\0");
 	if (Dev)
 		DirName = FNStringL(
-			"/sys/dev/char/%d:%d/device/drm",
+			"/sys/dev/char/%d:%d/device/drm\0",
 			SYS_DEV_MAJOR(*Dev),
 			SYS_DEV_MINOR(*Dev)
 		);
@@ -74,23 +75,38 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 {
 	if (!Iter) return nullptr;
 	while (true) {
-		if (Iter->Index >= Iter->Count) {
+		if (Iter->Offset + sizeof(sys_dirent64) > Iter->Size) {
+			Iter->Size -= Iter->Offset;
+			Mem_Cpy(
+				Iter->DirEntries,
+				Iter->DirEntries + Iter->Offset,
+				Iter->Size
+			);
+			Iter->Offset = 0;
+
 			ssize Result = Sys_GetDirEnts64(
 				Iter->DirFd,
-				Iter->DirEntries,
-				sizeof(Iter->DirEntries)
+				(void *) (Iter->DirEntries + Iter->Size),
+				sizeof(Iter->DirEntries) - Iter->Size
 			);
-			if (Result <= 0) return nullptr;
-			Iter->Index = 0;
-			Iter->Count = Result;
+			if (Result < 0) return nullptr;
+			Iter->Size += Result;
+			if (Iter->Size < sizeof(sys_dirent64)) return nullptr;
 		}
 
-		sys_dirent64 Entry = Iter->DirEntries[Iter->Index++];
-		if (Entry.FileType != SYS_DT_CHARACTER) continue;
+		sys_dirent64 *Entry	 = (void *) (Iter->DirEntries + Iter->Offset);
+		Iter->Offset		+= Entry->EntrySize;
+		if (Entry->FileType != SYS_DT_DIRECTORY
+			&& Entry->FileType != SYS_DT_CHARACTER)
+			continue;
+
+		string Name = CString(Entry->Name);
+		if (!String_Cmp(Name, STR(".")) || !String_Cmp(Name, STR("..")))
+			continue;
 
 		Stack_Push();
 		sys_fd Fd = Sys_Open(
-			FStringL("/dev/dri/%s", CString(Entry.Name)).Text,
+			FStringL("/dev/dri/%s\0", Name).Text,
 			SYS_OPEN_READWRITE | SYS_OPEN_CLOEXEC,
 			0
 		);
@@ -104,13 +120,15 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 			continue;
 		}
 
-		sys_drm_version Version;
+		sys_drm_version Version = {};
+
 		Result = DrmIoCtl(Fd, SYS_DRM_IOCTL_VERSION, &Version);
 		if (Result < 0) {
 			Sys_Close(Fd);
 			continue;
 		}
 
+		Stack_Push();
 		string GpuPath = FStringL(
 			"/sys/dev/char/%d:%d/device\0",
 			SYS_DEV_MAJOR(Stat.SpecialDeviceId),
@@ -121,6 +139,7 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 			SYS_OPEN_READONLY | SYS_OPEN_DIRECTORY | SYS_OPEN_CLOEXEC,
 			0
 		);
+		Stack_Pop();
 		if (GpuFd < 0) {
 			Sys_Close(Fd);
 			continue;
@@ -151,12 +170,13 @@ FreeDrmNode(drm_node * nullable Device)
 drm_node * nullable
 OpenDrmRenderNodeFromDevice(heap * nonnull Heap, sys_dev Dev)
 {
-	drm_node		  *Device;
+	drm_node		  *Node;
 	drm_node_iterator *Iter = IterateDrmNodes(Heap, &Dev);
-	while ((Device = NextDrmNode(Iter))) {
-		sys_drm_node_type Type = DrmNodeType(Device);
+	while ((Node = NextDrmNode(Iter))) {
+		sys_drm_node_type Type = DrmNodeType(Node);
 		if (Type == SYS_DRM_TYPE_RENDER) break;
+		FreeDrmNode(Node);
 	}
 	FreeDrmNodeIterator(Iter);
-	return Device;
+	return Node;
 }

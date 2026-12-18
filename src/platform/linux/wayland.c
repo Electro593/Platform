@@ -30,55 +30,6 @@
 #include <wayland/wire.h>
 
 static void
-HandleDefaultDmabufFeedbackUpdate(
-	unused zwp_linux_dmabuf_v1 * nonnull				  This,
-	unused zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker,
-	void * nullable										  UserData
-)
-{
-	display_state *State = UserData;
-	if (State->Egl) return;
-
-	auto FeedbackState = AcquireZwpLinuxDmabufFeedbackV1State(Tracker);
-
-	ARRAY_LIST_FOREACH_PTR (
-		&FeedbackState->Tranches,
-		const zwp_linux_dmabuf_v1_tranche,
-		Tranche,
-		TI
-	)
-	{
-		if (!Tranche->Device) continue;
-		if (!(Tranche->Flags
-			  & ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING))
-			continue;
-
-		sys_fd Fd = Sys_Fcntl(Tranche->Device->Fd, SYS_F_DUPFD_CLOEXEC, 0);
-		if (Fd < 0) continue;
-
-		State->GbmDevice = GbmCreateDevice(Fd);
-		if (!State->GbmDevice) {
-			Sys_Close(Fd);
-			continue;
-		}
-
-		State->Egl = InitEgl(State->Heap, State->GbmDevice);
-		if (!State->Egl) {
-			GbmDeviceDestroy(State->GbmDevice);
-			State->GbmDevice = nullptr;
-			Sys_Close(Fd);
-			continue;
-		}
-
-		break;
-	}
-
-	ReleaseZwpLinuxDmabufFeedbackV1State(Tracker);
-
-	if (!State->Egl) This->Display->Disconnect(This->Display);
-}
-
-static void
 HandleDmabufFeedbackUpdate(
 	unused zwp_linux_dmabuf_v1 * nonnull				  This,
 	unused zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker,
@@ -215,39 +166,22 @@ RenderFrame(display_state *State, surface_state *SurfaceState)
 {
 	wl_surface *Surface = SurfaceState->Surface;
 
+	SurfaceState->FrameCallback			  = Surface->Do->Frame(Surface);
+	SurfaceState->FrameCallback->On->Done = HandleFrame;
+	SurfaceState->FrameCallback->UserData = SurfaceState;
+
 	v2s32 Size = V2s32_MulS(
 		SurfaceState->Config.Size,
 		SurfaceState->PreferredBufferScale
 	);
 
+	OpenGL_Finish();
 	u32 Index	  = SurfaceState->BackBufferIndex;
 	u32 NextIndex = (Index + 1) % ARRAY_COUNT(SurfaceState->Buffers);
 	SurfaceState->BackBufferIndex = NextIndex;
 
-	if (SurfaceState->PrevFrame) {
-		OpenGL_Finish();
-
-		SurfaceState->FrameCallback			  = Surface->Do->Frame(Surface);
-		SurfaceState->FrameCallback->On->Done = HandleFrame;
-		SurfaceState->FrameCallback->UserData = SurfaceState;
-
-		Surface->Do->Attach(Surface, SurfaceState->Buffers[Index], 0, 0);
-		Surface->Do->DamageBuffer(Surface, 0, 0, Size.X, Size.Y);
-		Surface->Do->SetBufferScale(
-			Surface,
-			SurfaceState->PreferredBufferScale
-		);
-		Surface->Do->SetBufferTransform(
-			Surface,
-			WL_OUTPUT_TRANSFORM_FLIPPED_180
-		);
-		Surface->Do->Commit(Surface);
-	}
-	SurfaceState->PrevFrame = true;
-
 	if (SurfaceState->PendingResize) {
 		SurfaceState->PendingResize = false;
-		SurfaceState->PrevFrame		= false;
 		if (!ReinitBuffers(State, SurfaceState, Size.X, Size.Y)) {
 			Surface->Display->Disconnect(Surface->Display);
 			return;
@@ -255,9 +189,15 @@ RenderFrame(display_state *State, surface_state *SurfaceState)
 		_G.Updates |= WINDOW_RESIZED;
 	}
 
+	Surface->Do->Attach(Surface, SurfaceState->Buffers[Index], 0, 0);
+	Surface->Do->DamageBuffer(Surface, 0, 0, Size.X, Size.Y);
+	Surface->Do->SetBufferScale(Surface, SurfaceState->PreferredBufferScale);
+	Surface->Do->SetBufferTransform(Surface, WL_OUTPUT_TRANSFORM_FLIPPED_180);
+	Surface->Do->Commit(Surface);
+
 	OpenGL_BindFramebuffer(
 		GL_FRAMEBUFFER,
-		SurfaceState->EglWindow->FramebufferIds[SurfaceState->BackBufferIndex]
+		SurfaceState->EglWindow->FramebufferIds[NextIndex]
 	);
 }
 
@@ -266,7 +206,7 @@ HandleFrame(wl_callback * nonnull This, unused wl_uint Data)
 {
 	surface_state *SurfaceState = This->UserData;
 
-	u64 Value = Data;
+	u64 Value = 1;
 	Sys_Write(SurfaceState->FrameEvent, &Value, sizeof(Value));
 }
 
@@ -305,11 +245,6 @@ HandleXdgSurfaceConfigure(xdg_surface * nonnull This, wl_uint Serial)
 		WlArrayClone(State->Heap, SurfaceState->Config.Capabilities);
 
 	This->Do->AckConfigure(This, Serial);
-
-	if (!SurfaceState->Configured) {
-		RenderFrame(State, SurfaceState);
-		SurfaceState->Configured = true;
-	}
 }
 
 static void
@@ -530,8 +465,8 @@ HandleRegistryGlobal(
 		State->DefaultFeedback = TrackZwpLinuxDmabufFeedbackV1(
 			State->Dmabuf,
 			nullptr,
-			HandleDefaultDmabufFeedbackUpdate,
-			State
+			nullptr,
+			nullptr
 		);
 		Shim->UserData = State->Dmabuf;
 		HashMap_Add(&State->Globals, &Name, &Shim);
@@ -686,19 +621,8 @@ HandleClientDebug(
 static s32
 HandleEvents(void * nonnull Data)
 {
-	wl_display	  *Display = Data;
-	display_state *State   = Display->UserData;
-
+	wl_display *Display = Data;
 	while (Display->Queue->Next(Display->Queue, -1));
-
-	if (State->Egl)
-		EglMakeCurrent(
-			State->Egl->Display,
-			EGL_NO_SURFACE,
-			EGL_NO_SURFACE,
-			EGL_NO_CONTEXT
-		);
-
 	_G.ExecutionState = EXECUTION_ENDED;
 	return Display->IsConnected(Display) ? 0 : -1;
 }
@@ -727,6 +651,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 		HashMap_Init(Heap, sizeof(wl_uint), sizeof(wl_object * nonnull));
 
 	State->Registry->Queue->Sync(State->Registry->Queue, -1);
+	State->Registry->Queue->Sync(State->Registry->Queue, -1);
 
 	if (!State->Compositor
 		|| !State->WmBase
@@ -738,9 +663,46 @@ CreateWaylandDisplay(heap * nonnull Heap)
 		return nullptr;
 	}
 
-	b08 Success =
-		Platform_CreateThread(&State->EventThread, HandleEvents, Display);
-	if (!Success) {
+	auto FeedbackState =
+		AcquireZwpLinuxDmabufFeedbackV1State(State->DefaultFeedback);
+
+	ARRAY_LIST_FOREACH_PTR (
+		&FeedbackState->Tranches,
+		const zwp_linux_dmabuf_v1_tranche,
+		Tranche,
+		TI
+	)
+	{
+		if (!Tranche->Device) continue;
+		if (!(Tranche->Flags
+			  & ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING))
+			continue;
+
+		sys_fd Fd = Sys_Fcntl(Tranche->Device->Fd, SYS_F_DUPFD_CLOEXEC, 0);
+		if (Fd < 0) continue;
+
+		State->GbmDevice = GbmCreateDevice(Fd);
+		if (!State->GbmDevice) {
+			Sys_Close(Fd);
+			continue;
+		}
+
+		State->Egl = InitEgl(State->Heap, State->GbmDevice);
+		if (!State->Egl) {
+			GbmDeviceDestroy(State->GbmDevice);
+			State->GbmDevice = nullptr;
+			Sys_Close(Fd);
+			continue;
+		}
+
+		break;
+	}
+
+	ReleaseZwpLinuxDmabufFeedbackV1State(State->DefaultFeedback);
+
+	if (!State->Egl
+		|| !Platform_CreateThread(&State->EventThread, HandleEvents, Display))
+	{
 		DestroyWaylandDisplay(Display);
 		return nullptr;
 	}
@@ -838,8 +800,10 @@ CreateWaylandSurface(
 	XdgToplevel->UserData = SurfaceState;
 
 	Surface->Do->Commit(Surface);
-
+	Queue->Sync(Queue, -1);
 	Queue->Merge(Queue, nullptr);
+
+	SwapWaylandBuffers(Surface);
 	return Surface;
 }
 

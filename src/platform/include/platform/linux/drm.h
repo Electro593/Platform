@@ -23,9 +23,9 @@ typedef struct drm_node_iterator {
 	heap * nonnull Heap;
 	sys_fd		   DirFd;
 
-	usize		 Index;
-	usize		 Count;
-	sys_dirent64 DirEntries[16];
+	usize Offset;
+	usize Size;
+	alignas(sys_dirent64) u08 DirEntries[512];
 } drm_node_iterator;
 
 s32 GetDrmMagicNumber(sys_fd Fd, u32 * nonnull MagicOut);

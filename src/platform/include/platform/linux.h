@@ -244,7 +244,7 @@ typedef struct sys_dirent64 {
 	#define SYS_DEV_MAJOR(Dev)                                    \
 		((((Dev) >> 8) & 0xFFF) | ((u32) ((Dev) >> 32) & ~0xFFF))
 	#define SYS_DEV_MINOR(Dev)                                \
-		(((Dev) & 0xFF) | ((u32) ((Dev) >> 12) & ~0xFFFFF00))
+		(((Dev) & 0xFF) | ((u32) ((Dev) >> 12) & ~0xFFu))
 
 	#define SYS_DRM_FOURCC_CODE(A, B, C, D)                                    \
 		((u32) (A) | ((u32) (B) << 8) | ((u32) (C) << 16) | ((u32) (D) << 24))
@@ -303,7 +303,7 @@ typedef enum sys_fcntl_op {
 	#define SYS_IOC_READ	 2u
 	#define SYS_IOC_SIZEBITS 14
 	#define SYS_IOC(Mode, Base, Id, Size)                                     \
-		((Mode << (16 + SYS_IOC_SIZEBITS)) | (Size << 16) | (Base << 8) | Id)
+		(((Mode) << (16 + SYS_IOC_SIZEBITS)) | ((Size) << 16) | ((Base) << 8) | (Id))
 
 	#define SYS_IOR(Base, Id, Type)                   \
 		SYS_IOC(SYS_IOC_READ, Base, Id, sizeof(Type))

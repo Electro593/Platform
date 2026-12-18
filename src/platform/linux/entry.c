@@ -158,7 +158,6 @@ Platform_CreateThread(
 						  | SYS_CLONE_FILES
 						  | SYS_CLONE_SIGHAND
 						  | SYS_CLONE_THREAD
-						  | SYS_CLONE_SETTLS
 						  | SYS_CLONE_PARENT_SETTID
 						  | SYS_CLONE_CHILD_CLEARTID
 						  | SYS_CLONE_IO;
