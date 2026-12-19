@@ -7,6 +7,16 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+/**
+ * @file
+ * @ingroup util
+ * 
+ * @defgroup util_context util/context
+ * @brief Thread-local context stack.
+ * 
+ * @{
+ */
+
 #pragma once
 
 #include <shared.h>
@@ -19,13 +29,13 @@
  * modified before calling library functions.
  */
 typedef struct context {
-	/// The previous context entry.
+	/** The previous context entry. */
 	struct context * nullable Parent;
 
-	/// The alloctor to use when calling Alloc().
+	/** The alloctor to use when calling Alloc(). */
 	allocator Allocator;
 
-	/// The allocator to use when calling TempAlloc().
+	/** The allocator to use when calling TempAlloc(). */
 	allocator TempAllocator;
 } context;
 
@@ -94,3 +104,5 @@ exported void PopContext();
  * use the default allocator instead.
  */
 #define NOTEMP CTX (TEMP, TEMP.TempAllocator = TEMP.Allocator)
+
+/** @} */

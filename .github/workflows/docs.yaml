@@ -7,6 +7,7 @@ on:
       - '.github/workflows/docs.yaml'
       - 'src/**'
       - 'CMakeLists.txt'
+      - 'README.md'
 
 jobs:
   docs:

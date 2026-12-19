@@ -19,8 +19,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(Doxygen)
 set(DOXYGEN_OPTIMIZE_OUTPUT_FOR_C YES)
-set(DOXYGEN_EXTRACT_ALL YES)
+set(DOXYGEN_EXTRACT_ALL NO)
 set(DOXYGEN_GENERATE_LATEX NO)
+set(DOXYGEN_GENERATE_TREEVIEW YES)
+set(DOXYGEN_FULL_PATH_NAMES YES)
+set(DOXYGEN_STRIP_FROM_PATH "${CMAKE_SOURCE_DIR}")
+set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_SOURCE_DIR}/README.md")
+set(DOXYGEN_EXCLUDE_PATTERNS "*.spec.c")
 
 option(USE_LOADER "Use custom dynamic loader" OFF)
 option(SAVE_TEMPS "Keep intermediate files and dumps" ON)
@@ -83,7 +88,7 @@ foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src" "${CMAKE_SOURCE_DIR}/src")
 endforeach()
 
 if(Doxygen_FOUND)
-	doxygen_add_docs(docs ${SOURCE_ROOTS})
+	doxygen_add_docs(docs "${CMAKE_SOURCE_DIR}/README.md" ${SOURCE_ROOTS})
 endif()
 
 set(MODULE_DIRS)
