@@ -7,8 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "module.h"
-
 #include <util/module.h>
 
 util_state G_Util;

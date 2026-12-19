@@ -7,6 +7,13 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+/**
+ * @defgroup util util
+ * @brief Shared utilities and libc replacements for Platform modules.
+ *
+ * @{
+ */
+
 #pragma once
 
 #include <shared.h>
@@ -23,4 +30,6 @@ typedef struct util_tls {
 	struct stack *Stack;
 } util_tls;
 
-extern util_state G_Util;
+exported extern util_state G_Util;
+
+/** @} */
