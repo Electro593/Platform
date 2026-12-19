@@ -11,14 +11,19 @@ on:
 jobs:
   docs:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     permissions:
       contents: read
       pages: write
       id-token: write
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y doxygen graphviz
-      - run: cmake --build build --target docs
+      - run: |
+          sudo apt-get update && sudo apt-get install -y doxygen graphviz
+          cmake -B build
+          cmake --build build --target docs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/html

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 4.5.1)
+cmake_minimum_required(VERSION 3.25)
 
 if(CMAKE_C_COMPILER_TARGET AND NOT CMAKE_ASM_COMPILER_TARGET)
 	set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_C_COMPILER_TARGET}")
@@ -17,11 +17,10 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_COLOR_DIAGNOSTICS ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Doxygen REQUIRED)
+find_package(Doxygen)
 set(DOXYGEN_OPTIMIZE_OUTPUT_FOR_C YES)
 set(DOXYGEN_EXTRACT_ALL YES)
 set(DOXYGEN_GENERATE_LATEX NO)
-doxygen_add_docs(docs ${CMAKE_SOURCE_DIR}/src)
 
 option(USE_LOADER "Use custom dynamic loader" OFF)
 option(SAVE_TEMPS "Keep intermediate files and dumps" ON)
@@ -82,6 +81,10 @@ foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src" "${CMAKE_SOURCE_DIR}/src")
 		list(APPEND SOURCE_ROOTS "${DIR}")
 	endif()
 endforeach()
+
+if(Doxygen_FOUND)
+	doxygen_add_docs(docs ${SOURCE_ROOTS})
+endif()
 
 set(MODULE_DIRS)
 foreach(ROOT IN LISTS SOURCE_ROOTS)
