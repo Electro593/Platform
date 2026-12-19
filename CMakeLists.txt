@@ -21,7 +21,7 @@ find_package(Doxygen REQUIRED)
 set(DOXYGEN_OPTIMIZE_OUTPUT_FOR_C YES)
 set(DOXYGEN_EXTRACT_ALL YES)
 set(DOXYGEN_GENERATE_LATEX NO)
-doxygen_add_docs(docs ${CMAKE_SOURCE_DIR}/Platform/src)
+doxygen_add_docs(docs ${CMAKE_SOURCE_DIR}/src)
 
 option(USE_LOADER "Use custom dynamic loader" OFF)
 option(SAVE_TEMPS "Keep intermediate files and dumps" ON)
