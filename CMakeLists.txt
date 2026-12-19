@@ -17,6 +17,12 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_COLOR_DIAGNOSTICS ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+find_package(Doxygen REQUIRED)
+set(DOXYGEN_OPTIMIZE_OUTPUT_FOR_C YES)
+set(DOXYGEN_EXTRACT_ALL YES)
+set(DOXYGEN_GENERATE_LATEX NO)
+doxygen_add_docs(docs ${CMAKE_SOURCE_DIR}/Platform/src)
+
 option(USE_LOADER "Use custom dynamic loader" OFF)
 option(SAVE_TEMPS "Keep intermediate files and dumps" ON)
 
