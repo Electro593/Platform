@@ -642,7 +642,7 @@ Stack_SetCursor(vptr Cursor)
 stack *
 Stack_Get(void)
 {
-	util_tls *Tls = Tls_Get(&G_Util.Tls, NULL);
+	util_tls *Tls = Tls_Get(&G_Util.Tls);
 
 	if (!Tls->Stack) {
 		vptr Mem   = Platform_AllocateMemory(G_Util.StackSize);
@@ -655,7 +655,7 @@ Stack_Get(void)
 void
 Stack_Set(stack *Stack)
 {
-	util_tls *Tls = Tls_Get(&G_Util.Tls, NULL);
+	util_tls *Tls = Tls_Get(&G_Util.Tls);
 	Tls->Stack	  = Stack;
 }
 

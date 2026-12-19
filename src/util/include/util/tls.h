@@ -12,14 +12,13 @@
 #include "memory.h"
 #include "set.h"
 
-#include <platform/shared.h>
 #include <shared.h>
 
 typedef struct tls {
 	hashmap ThreadMap;
 } tls;
 
-exported tls  Tls_Init(heap *Heap, usize EntrySize);
-exported vptr Tls_Get(tls *Tls, thread_handle *Thread);
-exported b08  Tls_Set(tls *Tls, vptr Entry, thread_handle *Thread);
-exported b08  Tls_Remove(tls *Tls, thread_handle *Thread);
+exported tls Tls_Init(heap *Heap, usize EntrySize);
+exported vptr Tls_Get(tls *Tls);
+exported b08 Tls_Set(tls *Tls, vptr Entry);
+exported b08 Tls_Remove(tls *Tls);

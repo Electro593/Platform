@@ -26,12 +26,12 @@ Tls_Init(heap *Heap, usize EntrySize)
 }
 
 vptr
-Tls_Get(tls *Tls, thread_handle *Thread)
+Tls_Get(tls *Tls)
 {
 	Assert(Tls);
 	Assert(Tls->ThreadMap.Data);
 
-	s32	 ThreadId = Platform_GetThreadId(Thread);
+	s32	 ThreadId = Platform_GetThreadId();
 	vptr Entry	  = HashMap_GetRef(&Tls->ThreadMap, &ThreadId);
 	if (Entry) return Entry;
 
@@ -39,22 +39,22 @@ Tls_Get(tls *Tls, thread_handle *Thread)
 }
 
 b08
-Tls_Set(tls *Tls, vptr Entry, thread_handle *Thread)
+Tls_Set(tls *Tls, vptr Entry)
 {
 	Assert(Tls);
 	Assert(Tls->ThreadMap.Data);
 	Assert(Entry);
 
-	s32 ThreadId = Platform_GetThreadId(Thread);
+	s32 ThreadId = Platform_GetThreadId();
 	return HashMap_Add(&Tls->ThreadMap, &ThreadId, Entry) != NULL;
 }
 
 b08
-Tls_Remove(tls *Tls, thread_handle *Thread)
+Tls_Remove(tls *Tls)
 {
 	Assert(Tls);
 	Assert(Tls->ThreadMap.Data);
 
-	s32 ThreadId = Platform_GetThreadId(Thread);
+	s32 ThreadId = Platform_GetThreadId();
 	return HashMap_Remove(&Tls->ThreadMap, &ThreadId, NULL, NULL);
 }

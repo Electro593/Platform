@@ -588,11 +588,11 @@ Platform_CmpFileTime(datetime A, datetime B)
 	return EQUAL;
 }
 
-b08
+bool
 Platform_CreateThread(
 	thread_handle *ThreadHandle,
-	s32 (*Callback)(vptr UserData),
-	vptr UserData
+	s32 (*Callback)(void *UserData),
+	void * restrict UserData
 )
 {
 	// TODO
@@ -600,12 +600,12 @@ Platform_CreateThread(
 	return FALSE;
 }
 
-b08
+s32
 Platform_JoinThread(thread_handle ThreadHandle)
 {
 	// TODO
 	Assert(FALSE);
-	return FALSE;
+	return 0;
 }
 
 void
@@ -645,9 +645,10 @@ Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 }
 
 s32
-Platform_GetThreadId(thread_handle *ThreadHandle)
+Platform_GetThreadId()
 {
-	if (ThreadHandle) return ThreadHandle->ThreadId;
+	Assert(false);
+	// TODO
 	return 0;
 }
 

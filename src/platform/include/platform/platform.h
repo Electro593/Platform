@@ -316,13 +316,13 @@ exported void Platform_UnloadModule(platform_module *Module);
 exported bool Platform_ReloadModule(platform_module *Module);
 exported platform_module *Platform_LoadModule(string Name);
 exported opengl_funcs *Platform_LoadOpenGL(void);
-exported s32 Platform_GetThreadId(thread_handle *ThreadHandle);
-exported b08 Platform_CreateThread(
+exported s32 Platform_GetThreadId();
+exported bool Platform_CreateThread(
 	thread_handle *ThreadHandle,
-	s32 (*Callback)(vptr UserParam),
-	vptr UserParam
+	s32 (*Callback)(void *UserParam),
+	void * restrict UserParam
 );
-exported b08 Platform_JoinThread(thread_handle ThreadHandle);
+exported s32 Platform_JoinThread(thread_handle ThreadHandle);
 exported void Platform_CreateMutex(mutex_handle *Mutex);
 exported void Platform_DestroyMutex(mutex_handle *Mutex);
 exported void Platform_LockMutex(mutex_handle *Mutex);

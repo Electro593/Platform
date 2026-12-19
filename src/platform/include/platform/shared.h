@@ -15,11 +15,10 @@ typedef struct platform_state  platform_state;
 typedef struct platform_module platform_module;
 typedef struct opengl_funcs	   opengl_funcs;
 
-typedef struct datetime		 datetime;
-typedef struct timestamp	 timestamp;
-typedef struct mutex_handle	 mutex_handle;
-typedef struct file_handle	 file_handle;
-typedef struct thread_handle thread_handle;
+typedef struct datetime		datetime;
+typedef struct timestamp	timestamp;
+typedef struct mutex_handle mutex_handle;
+typedef struct file_handle	file_handle;
 
 #if defined(_WIN32)
 
@@ -41,9 +40,9 @@ struct file_handle {
 	win32_handle Handle;
 };
 
-struct thread_handle {
+typedef struct thread_handle {
 	s32 ThreadId;
-};
+} thread_handle;
 
 	#define NULL_FILE_HANDLE                             \
 		(file_handle) { .Handle = INVALID_HANDLE_VALUE }
@@ -68,12 +67,7 @@ struct file_handle {
 	u32 FileDescriptor;
 };
 
-struct thread_handle {
-	s32			ThreadId;
-	atomic u32 *TidLock;
-	vptr		Stack;
-	usize		MemSize;
-};
+typedef sys_pthread thread_handle;
 
 	#define NULL_FILE_HANDLE                              \
 		(file_handle) { .FileDescriptor = SYS_FILE_NONE }

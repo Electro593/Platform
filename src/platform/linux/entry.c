@@ -126,81 +126,20 @@ Platform_GetFileLength(file_handle FileHandle)
 	return Stat.Size;
 }
 
-b08
+bool
 Platform_CreateThread(
 	thread_handle *ThreadHandle,
-	s32 (*Callback)(vptr UserData),
-	vptr UserData
+	s32 (*Callback)(void *UserData),
+	void *UserData
 )
-{
-	usize MemSize  = 8 * 1024 * 1024;
-	vptr  Stack	   = Platform_AllocateMemory(MemSize);
-	vptr  StackTop = Stack + MemSize;
+{ return !pthread_create(ThreadHandle, nullptr, (void *) Callback, UserData); }
 
-	// Make room for the tid
-	StackTop	 -= sizeof(s32);
-	s32 *TidLock  = StackTop;
-
-	// Set up the call stack, aligned to 16 bytes
-	StackTop = (vptr) ((usize) StackTop & ~0xFull);
-#ifdef X64
-	StackTop	-= 4 * sizeof(vptr);
-	vptr *Words	 = StackTop;
-	Words[3]	 = Callback;	 // Popped into RAX and called
-	Words[2]	 = UserData;	 // Popped into RDX, first argument
-	Words[1]	 = 0;			 // Popped into RSI, second argument
-	Words[0]	 = ThreadEntry;	 // Clone RETs into here
-#else
-	#error
-#endif
-	sys_clone_flags Flags = SYS_CLONE_VM
-						  | SYS_CLONE_FS
-						  | SYS_CLONE_FILES
-						  | SYS_CLONE_SIGHAND
-						  | SYS_CLONE_THREAD
-						  | SYS_CLONE_PARENT_SETTID
-						  | SYS_CLONE_CHILD_CLEARTID
-						  | SYS_CLONE_IO;
-
-	s32 ThreadId = Sys_Clone(Flags, StackTop, TidLock, TidLock, 0);
-
-	if (ThreadId < 0) {
-		Platform_FreeMemory(Stack, MemSize);
-		return FALSE;
-	}
-
-	*ThreadHandle = (thread_handle){
-		.TidLock  = (atomic u32 *) TidLock,
-		.ThreadId = ThreadId,
-		.Stack	  = Stack,
-		.MemSize  = MemSize,
-	};
-
-	return TRUE;
-}
-
-b08
+s32
 Platform_JoinThread(thread_handle ThreadHandle)
 {
-	// TODO: Make this do nothing if the thread was never created
-	while (TRUE) {
-		if (*ThreadHandle.TidLock == 0) break;
-
-		s32 Result = Sys_Futex(
-			ThreadHandle.TidLock,
-			SYS_FUTEX_WAIT,
-			ThreadHandle.ThreadId,
-			NULL,
-			NULL,
-			0
-		);
-
-		if (Result < 0 && Result != -SYS_EAGAIN && Result != -SYS_EINTR)
-			return FALSE;
-	}
-
-	Platform_FreeMemory(ThreadHandle.Stack, ThreadHandle.MemSize);
-	return TRUE;
+	void *Retval;
+	s32	  Result = pthread_join(ThreadHandle, &Retval);
+	return Result ? Result : (s32) (ssize) Retval;
 }
 
 void
@@ -426,11 +365,8 @@ Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 }
 
 s32
-Platform_GetThreadId(thread_handle *ThreadHandle)
-{
-	if (ThreadHandle) return ThreadHandle->ThreadId;
-	return Sys_GetTid();
-}
+Platform_GetThreadId()
+{ return Sys_GetTid(); }
 
 b08
 Platform_IsModuleBackendOpened(platform_module *Module)
