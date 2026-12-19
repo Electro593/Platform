@@ -41,6 +41,11 @@
 	#define constructor [[gnu::constructor]]
 	#define destructor	[[gnu::constructor]]
 
+	#define MemSet	__builtin_memset
+	#define MemCpy	__builtin_memcpy
+	#define MemMove __builtin_memmove
+	#define MemCmp	__builtin_memcmp
+
 	#define exported [[gnu::visibility("default")]]
 	#if defined(__clang__)
 		#define nonnull	 _Nonnull
@@ -68,10 +73,23 @@
 		const Type									SECTION_START(Name)[] = {}; \
 		__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};
 
-pragma("section(\".CRT$XCU\", read)");
-pragma("section(\".CRT$XPU\", read)");
+	#pragma section(".CRT$XCU", read)
+	#pragma section(".CRT$XPU", read)
 	#define constructor __declspec(allocate(".CRT$XCU"))
 	#define destructor	__declspec(allocate(".CRT$XPU"))
+
+	#pragma intrinsic(memset)
+	#pragma intrinsic(memcpy)
+	#pragma intrinsic(memmove)
+	#pragma intrinsic(memcmp)
+void *memset(void *Dest, s32 Byte, usize Count);
+void *memcpy(void * restrict Dest, const void * restrict Src, usize Count);
+void *memmove(void *Dest, const void *Src, usize Count);
+s32 memcmp(const void *Lhs, const void *Rhs, usize Count);
+	#define MemSet	memset
+	#define MemCpy	memcpy
+	#define MemMove memmove
+	#define MemCmp	memcmp
 
 	#define exported __declspec(dllexport)
 	#define nonnull
@@ -301,14 +319,14 @@ extern void Platform_Assert(
 						"" __VA_ARGS__ \
 					),                 \
 					STOP,              \
-					0))
+					false))
+
 	#define STOP							  Intrin_DebugBreak()
 	#define NOP								  Intrin_Nop()
 	#define Debug_FillAllocated(Buffer, Size) Mem_Set(Buffer, 0xDA, Size)
 	#define Debug_FillDeleted(Buffer, Size)	  Mem_Set(Buffer, 0xDD, Size)
 	#define Debug_FillFreed(Buffer, Size)	  Mem_Set(Buffer, 0xDF, Size)
 #else
-	#include <platform/platform.h>
 	#define Assert(...)						  (void) 0
 	#define STOP							  Platform_Exit(-1)
 	#define NOP								  (void) 0
@@ -316,6 +334,13 @@ extern void Platform_Assert(
 	#define Debug_FillRemoved(Buffer, Size)	  (void) 0
 	#define Debug_FillFreed(Buffer, Size)	  (void) 0
 #endif
+
+static inline void * nonnull
+AssertNonnull(void * nullable Value)
+{
+	Assert(Value, "cannot be null");
+	return (void * nonnull) Value;
+}
 
 #ifdef _WIN32
 // Win32 depends on some weird symbols, so we add them here

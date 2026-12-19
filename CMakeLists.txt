@@ -56,7 +56,7 @@ target_compile_options(module INTERFACE
 	$<$<CONFIG:Release>:-flto>
 	$<$<COMPILE_LANGUAGE:C>:
 		-ffreestanding -fvisibility=hidden
-		-Wall -Wextra -Werror -Wshadow -Winvalid-pch
+		-Wall -Wextra -Werror -Wshadow -Winvalid-pch -Wnullable-to-nonnull-conversion
 		-ffast-math -funsigned-char -masm=intel
 		$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>
 		$<$<CONFIG:Debug>:-O0 -g>

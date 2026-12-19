@@ -72,8 +72,9 @@ ReinitGbm(
 	}
 	SurfaceState->FeedbackUpdated = false;
 
-	auto FeedbackState =
-		AcquireZwpLinuxDmabufFeedbackV1State(SurfaceState->Feedback);
+	auto FeedbackState = AcquireZwpLinuxDmabufFeedbackV1State(
+		AssertNonnull(SurfaceState->Feedback)
+	);
 
 	ARRAY_LIST_FOREACH_PTR (
 		&FeedbackState->Tranches,
@@ -102,7 +103,7 @@ ReinitGbm(
 		if (SurfaceState->GbmWindow) break;
 	}
 
-	ReleaseZwpLinuxDmabufFeedbackV1State(SurfaceState->Feedback);
+	ReleaseZwpLinuxDmabufFeedbackV1State(AssertNonnull(SurfaceState->Feedback));
 
 	return SurfaceState->GbmWindow;
 }
@@ -115,10 +116,13 @@ ReinitBuffers(
 	s32			   Height
 )
 {
+	if (!State->Egl) return false;
 	if (!ReinitGbm(State, SurfaceState, Width, Height)) return false;
 
-	SurfaceState->EglWindow =
-		InitEglWindow(State->Egl, SurfaceState->GbmWindow);
+	SurfaceState->EglWindow = InitEglWindow(
+		AssertNonnull(State->Egl),
+		AssertNonnull(SurfaceState->GbmWindow)
+	);
 	if (!SurfaceState->EglWindow) return false;
 
 	for (usize I = 0; I < 2; I++) {
@@ -126,7 +130,7 @@ ReinitBuffers(
 			SurfaceState->Buffers[I]->Do->Destroy(SurfaceState->Buffers[I]);
 
 		zwp_linux_buffer_params_v1 *BufferParams =
-			CreateZwpLinuxDmabufV1BufferParams(State->Dmabuf);
+			CreateZwpLinuxDmabufV1BufferParams(AssertNonnull(State->Dmabuf));
 
 		gbm_bo				   *Bo = SurfaceState->GbmWindow->BufferObjects[I];
 		usize					PlaneCount = GbmBoGetPlaneCount(Bo);
@@ -145,13 +149,13 @@ ReinitBuffers(
 			Sys_Close(Fd);
 		}
 
-		SurfaceState->Buffers[I] = CreateZwpLinuxDmabufV1Buffer(
+		SurfaceState->Buffers[I] = AssertNonnull(CreateZwpLinuxDmabufV1Buffer(
 			BufferParams,
 			GbmBoGetWidth(Bo),
 			GbmBoGetHeight(Bo),
 			GbmBoGetFormat(Bo),
 			0
-		);
+		));
 
 		BufferParams->Do->Destroy(BufferParams);
 	}
@@ -478,7 +482,7 @@ HandleRegistryGlobal(
 			ZwpLinuxDmabufV1->CreateShim(ZwpLinuxDmabufV1);
 		State->Dmabuf		   = TrackZwpLinuxDmabufV1(ZwpLinuxDmabufV1);
 		State->DefaultFeedback = TrackZwpLinuxDmabufFeedbackV1(
-			State->Dmabuf,
+			AssertNonnull(State->Dmabuf),
 			nullptr,
 			nullptr,
 			nullptr
@@ -525,7 +529,7 @@ DestroyGlobal(wl_display * nonnull Display, wl_object * nonnull Global)
 		zwp_linux_dmabuf_v1 *Shim = Object;
 		Assert(Shim->UserData == State->Dmabuf);
 		DestroyZwpLinuxDmabufFeedbackV1Tracker(State->DefaultFeedback);
-		DestroyZwpLinuxDmabufV1Tracker(State->Dmabuf);
+		DestroyZwpLinuxDmabufV1Tracker(AssertNonnull(State->Dmabuf));
 		State->DefaultFeedback = nullptr;
 		State->Dmabuf		   = nullptr;
 		Shim->Free(Shim);
@@ -678,8 +682,9 @@ CreateWaylandDisplay(heap * nonnull Heap)
 		return nullptr;
 	}
 
-	auto FeedbackState =
-		AcquireZwpLinuxDmabufFeedbackV1State(State->DefaultFeedback);
+	auto FeedbackState = AcquireZwpLinuxDmabufFeedbackV1State(
+		AssertNonnull(State->DefaultFeedback)
+	);
 
 	ARRAY_LIST_FOREACH_PTR (
 		&FeedbackState->Tranches,
@@ -696,11 +701,12 @@ CreateWaylandDisplay(heap * nonnull Heap)
 		sys_fd Fd = Sys_Fcntl(Tranche->Device->Fd, SYS_F_DUPFD_CLOEXEC, 0);
 		if (Fd < 0) continue;
 
-		State->GbmDevice = GbmCreateDevice(Fd);
-		if (!State->GbmDevice) {
+		gbm_device *GbmDevice = GbmCreateDevice(Fd);
+		if (!GbmDevice) {
 			Sys_Close(Fd);
 			continue;
 		}
+		State->GbmDevice = GbmDevice;
 
 		State->Egl = InitEgl(State->Heap, State->GbmDevice);
 		if (!State->Egl) {
@@ -713,7 +719,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 		break;
 	}
 
-	ReleaseZwpLinuxDmabufFeedbackV1State(State->DefaultFeedback);
+	ReleaseZwpLinuxDmabufFeedbackV1State(AssertNonnull(State->DefaultFeedback));
 
 	if (!State->Egl
 		|| !Platform_CreateThread(&State->EventThread, HandleEvents, Display))
@@ -729,6 +735,7 @@ void
 DestroyWaylandDisplay(wl_display * nullable Display)
 {
 	if (!Display) return;
+
 	display_state *State = Display->UserData;
 
 	Display->Disconnect(Display);
@@ -741,7 +748,7 @@ DestroyWaylandDisplay(wl_display * nullable Display)
 	else State->Registry->Free(State->Registry);
 
 	HASHMAP_FOREACH_VALUE (&State->Globals, wl_object *)
-		DestroyGlobal(Display, It);
+		DestroyGlobal(AssertNonnull(Display), It);
 
 	if (State->GbmDevice) {
 		sys_fd Fd = GbmDeviceGetFd(State->GbmDevice);
@@ -795,7 +802,7 @@ CreateWaylandSurface(
 	CompShim->Free(CompShim);
 
 	SurfaceState->Feedback = TrackZwpLinuxDmabufFeedbackV1(
-		State->Dmabuf,
+		AssertNonnull(State->Dmabuf),
 		Surface,
 		HandleDmabufFeedbackUpdate,
 		SurfaceState

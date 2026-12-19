@@ -67,9 +67,11 @@ InitGbmWindow(
 	};
 
 	ARRAY_FOREACH_PTR (Gbm.BufferObjects) {
+		gbm_bo *Bo = nullptr;
+
 		if (Modifier != DRM_FORMAT_MOD_INVALID) {
 			if (GbmBoCreateWithModifiers2) {
-				*It = GbmBoCreateWithModifiers2(
+				Bo = GbmBoCreateWithModifiers2(
 					Gbm.Device,
 					Width,
 					Height,
@@ -79,8 +81,8 @@ InitGbmWindow(
 					GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING
 				);
 
-				if (!*It)
-					*It = GbmBoCreateWithModifiers2(
+				if (!Bo)
+					Bo = GbmBoCreateWithModifiers2(
 						Gbm.Device,
 						Width,
 						Height,
@@ -90,7 +92,7 @@ InitGbmWindow(
 						GBM_BO_USE_RENDERING
 					);
 			} else if (GbmBoCreateWithModifiers) {
-				*It = GbmBoCreateWithModifiers(
+				Bo = GbmBoCreateWithModifiers(
 					Gbm.Device,
 					Width,
 					Height,
@@ -100,7 +102,7 @@ InitGbmWindow(
 				);
 			}
 		} else {
-			*It = GbmBoCreate(
+			Bo = GbmBoCreate(
 				Gbm.Device,
 				Width,
 				Height,
@@ -108,8 +110,8 @@ InitGbmWindow(
 				GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING
 			);
 
-			if (!*It)
-				*It = GbmBoCreate(
+			if (!Bo)
+				Bo = GbmBoCreate(
 					Gbm.Device,
 					Width,
 					Height,
@@ -118,16 +120,18 @@ InitGbmWindow(
 				);
 		}
 
-		if (!*It) {
+		if (!Bo) {
 			FPrintL(
 				"Failed to create gbm buffer object: code %m\n",
 				GetGbmError()
 			);
 
-			ARRAY_FOREACH (Gbm.BufferObjects, Bo, I)
-				if (I < Index) GbmBoDestroy(Bo);
+			ARRAY_FOREACH (Gbm.BufferObjects, Jt, I)
+				if (I < Index) GbmBoDestroy(Jt);
 			return nullptr;
 		}
+
+		*It = Bo;
 	}
 
 	FPrintL("Successfully initialized gbm!\n");
@@ -137,7 +141,7 @@ InitGbmWindow(
 }
 
 void
-DeinitGbmWindow(gbm_window * nonnull Gbm)
+DeinitGbmWindow(gbm_window * nullable Gbm)
 {
 	if (!Gbm) return;
 

@@ -106,7 +106,7 @@ gbm_window * nullable InitGbmWindow(
  *
  * @param[in] Gbm The buffers to free.
  */
-void DeinitGbmWindow(gbm_window * nonnull Gbm);
+void DeinitGbmWindow(gbm_window * nullable Gbm);
 
 // clang-format off
 #define GBM_IMPORTS(X) \
