@@ -8,12 +8,10 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 /**
- * @file
- * @ingroup util
- * 
  * @defgroup util_context util/context
+ * @ingroup util
  * @brief Thread-local context stack.
- * 
+ *
  * @{
  */
 

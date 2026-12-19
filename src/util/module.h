@@ -8,8 +8,6 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 /**
- * @file
- *
  * @defgroup util util
  * @brief Shared utilities and libc replacements for Platform modules.
  *
