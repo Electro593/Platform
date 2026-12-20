@@ -92,6 +92,7 @@ BreakBeforeTernaryOperators: true
 BreakBinaryOperations: RespectPrecedence
 BreakStringLiterals: true
 ColumnLimit: 80
+CommentPragmas: '^(\||</?(table|tr|th|td|caption|thead|tbody|tfoot)\b)'
 ContinuationIndentWidth: 4
 Cpp11BracedListStyle: true
 DerivePointerAlignment: false

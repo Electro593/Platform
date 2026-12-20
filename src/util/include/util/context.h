@@ -8,7 +8,7 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 /**
- * @defgroup util_context util/context
+ * @defgroup util_context context
  * @ingroup util
  * @brief Thread-local context stack.
  *
@@ -45,7 +45,7 @@ typedef struct context {
  *
  * @return A pointer to the current context.
  */
-exported context * nonnull GetContext();
+exported nodiscard() context * nonnull GetContext();
 
 /**
  * @brief Pushes a new thread context entry.
@@ -56,19 +56,18 @@ exported context * nonnull GetContext();
 exported void PushContext(context * restrict nonnull Context);
 
 /**
- * @brief Pops off the topmost thread context entry.
+ * @brief Pops thread context entries.
+ *
+ * @param[in] Context A pointer to the context entry to return to, or nullptr to
+ * pop just the topmost entry.
  */
-exported void PopContext();
+exported void PopContext(context * restrict nullable Context);
 
 /**
  * @brief Manages a new thread context entry for the following block.
  *
  * The context entry will be stored on the stack, and automatically popped when
  * the block ends.
- *
- * Avoid using `break` or `continue` directly within the block,
- * as those will be consumed by the hidden for-loop rather than any parent
- * blocks, and `break` will prevent the context entry from being popped.
  *
  * @code{.c}
  * 	CTX(Ctx, Logger = MyLogger, Assert = MyAssert) {
@@ -79,10 +78,13 @@ exported void PopContext();
  * @param Context The name of the context entry variable.
  * @param ... Comma-separated expression for initializing Context.
  */
-#define CTX(Context, ...)                                                      \
-	for (                                                                      \
-		context Context; PushContext(&Context), (__VA_ARGS__), Context.Parent; \
-		PopContext(), Context.Parent = nullptr                                 \
+#define CTX(Context, ...)                                                \
+	for (                                                                \
+		context Context [[gnu::cleanup(PopContext)]],                    \
+		*Context##_ =                                                    \
+			(PushContext(&Context) __VA_OPT__(, __VA_ARGS__), &Context); \
+		Context##_;                                                      \
+		Context##_ = nullptr                                             \
 	)
 
 /**
@@ -91,6 +93,8 @@ exported void PopContext();
  *
  * Useful for having library functions allocate onto the temporary allocator
  * even if they call Alloc().
+ *
+ * Due to variable shadowing, avoid nesting TEMP or NOTEMP.
  */
 #define TEMP CTX (TEMP, TEMP.Allocator = TEMP.TempAllocator)
 
@@ -100,6 +104,8 @@ exported void PopContext();
  *
  * Useful for having temporary library allocations, such as string.c functions,
  * use the default allocator instead.
+ *
+ * Due to variable shadowing, avoid nesting TEMP or NOTEMP.
  */
 #define NOTEMP CTX (TEMP, TEMP.TempAllocator = TEMP.Allocator)
 

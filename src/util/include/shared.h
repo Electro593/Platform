@@ -25,77 +25,34 @@
 #define SECTION_START(Name) __start_##Name
 #define SECTION_END(Name)	__stop_##Name
 
-#if defined(__GNUC__) || defined(__clang__)
+#define PUSH_WARNINGS() pragma("GCC diagnostic push")
+#define POP_WARNINGS()	pragma("GCC diagnostic pop")
+#define CLEAR_DEPRECATION_WARNING()                                \
+	pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
 
-	#define PUSH_WARNINGS() pragma("GCC diagnostic push")
-	#define POP_WARNINGS()	pragma("GCC diagnostic pop")
-	#define CLEAR_DEPRECATION_WARNING()                                \
-		pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
+#define section(Name) [[gnu::__section__(#Name)]]
+#define DECLARE_SECTION(Name, ...)
+#define DEFINE_SECTION(Name, Type)           \
+	extern const Type SECTION_START(Name)[]; \
+	extern const Type SECTION_END(Name)[];
 
-	#define section(Name) [[gnu::__section__(#Name)]]
-	#define DECLARE_SECTION(Name, ...)
-	#define DEFINE_SECTION(Name, Type)           \
-		extern const Type SECTION_START(Name)[]; \
-		extern const Type SECTION_END(Name)[];
+#define constructor [[gnu::constructor]]
+#define destructor	[[gnu::destructor]]
 
-	#define constructor [[gnu::constructor]]
-	#define destructor	[[gnu::constructor]]
+#define MemSet	__builtin_memset
+#define MemCpy	__builtin_memcpy
+#define MemMove __builtin_memmove
+#define MemCmp	__builtin_memcmp
 
-	#define MemSet	__builtin_memset
-	#define MemCpy	__builtin_memcpy
-	#define MemMove __builtin_memmove
-	#define MemCmp	__builtin_memcmp
-
-	#define exported [[gnu::visibility("default")]]
-	#if defined(__clang__)
-		#define nonnull	 _Nonnull
-		#define nullable _Nullable
-		#define used	 [[gnu::used, gnu::retain]]
-	#else
-		#define nonnull
-		#define nullable
-		#define used [[gnu::used, gnu::externally_visible]]
-	#endif
-
-#elif defined(_MSC_VER)
-
-	#define PUSH_WARNINGS()				pragma("warning(push)")
-	#define POP_WARNINGS()				pragma("warning(pop)")
-	#define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
-
-	#define section(Name) __declspec(allocate(#Name "$m"))
-	#define DECLARE_SECTION(Name, ...)                       \
-		pragma("section(\"" #Name "$a\", " #__VA_ARGS__ ")") \
-		pragma("section(\"" #Name "$m\", " #__VA_ARGS__ ")") \
-		pragma("section(\"" #Name "$z\", " #__VA_ARGS__ ")")
-	#define DEFINE_SECTION(Name, Type)                                          \
-		__declspec(allocate(#Name "$a"))                                        \
-		const Type									SECTION_START(Name)[] = {}; \
-		__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};
-
-	#pragma section(".CRT$XCU", read)
-	#pragma section(".CRT$XPU", read)
-	#define constructor __declspec(allocate(".CRT$XCU"))
-	#define destructor	__declspec(allocate(".CRT$XPU"))
-
-	#pragma intrinsic(memset)
-	#pragma intrinsic(memcpy)
-	#pragma intrinsic(memmove)
-	#pragma intrinsic(memcmp)
-void *memset(void *Dest, s32 Byte, usize Count);
-void *memcpy(void * restrict Dest, const void * restrict Src, usize Count);
-void *memmove(void *Dest, const void *Src, usize Count);
-s32 memcmp(const void *Lhs, const void *Rhs, usize Count);
-	#define MemSet	memset
-	#define MemCpy	memcpy
-	#define MemMove memmove
-	#define MemCmp	memcmp
-
-	#define exported __declspec(dllexport)
+#define exported [[gnu::visibility("default")]]
+#if defined(__clang__)
+	#define nonnull	 _Nonnull
+	#define nullable _Nullable
+	#define used	 [[gnu::used, gnu::retain]]
+#else
 	#define nonnull
 	#define nullable
-	#define used
-
+	#define used [[gnu::used, gnu::externally_visible]]
 #endif
 
 typedef signed char	  s08;
@@ -114,13 +71,8 @@ static_assert(sizeof(s32) == 4, "s32 must be 32-bit!");
 static_assert(sizeof(u32) == 4, "u32 must be 32-bit!");
 
 #if _WORD_SIZE == 64
-	#if defined(_MSC_VER)
-typedef signed long long   s64;
-typedef unsigned long long u64;
-	#else
 typedef signed long	  s64;
 typedef unsigned long u64;
-	#endif
 static_assert(sizeof(s64) == 8, "s64 must be 64-bit!");
 static_assert(sizeof(u64) == 8, "u64 must be 64-bit!");
 #endif
@@ -180,6 +132,8 @@ typedef u32	 c32;
 #define FLAG_SET(Value, Flag)	(((Value) & (Flag)) == (Flag))
 #define ALIGN_DOWN(Value, Size) ((Value) & ~((Size) - 1))
 #define ALIGN_UP(Value, Size)	ALIGN_DOWN((Value) + ((Size) - 1), Size)
+
+#define UNIQUE_NAME(Name) MAC_CAT2(MAC_CAT2(Name, __unique__), __COUNTER__)
 
 #define MASK(Bits) (((usize) 1 << (Bits)) - 1)
 
