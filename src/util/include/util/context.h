@@ -45,7 +45,7 @@ typedef struct context {
  *
  * @return A pointer to the current context.
  */
-exported nodiscard() context * nonnull GetContext();
+exported reproducible nodiscard context * nonnull GetContext();
 
 /**
  * @brief Pushes a new thread context entry.

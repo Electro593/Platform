@@ -8,3 +8,16 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #pragma once
+
+#include <shared.h>
+typedef struct array {
+	usize			Size;
+	void * nullable Data;
+} array;
+
+typedef struct array_view {
+	usize				  Size;
+	const void * nullable Data;
+} array_view;
+
+#define nullarr ((array) {})

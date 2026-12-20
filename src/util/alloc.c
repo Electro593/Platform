@@ -9,6 +9,7 @@
 
 #include <shared.h>
 #include <util/alloc.h>
+#include <util/array.h>
 #include <util/context.h>
 
 alloc_caps
@@ -26,7 +27,14 @@ AllocNew(allocator Allocator, usize Size, usize Align)
 
 array
 AllocResize(allocator Allocator, array Data, usize Size, usize Align)
-{ return Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align); }
+{
+	if (AllocCaps(Allocator).SupportedOps & ALLOC_RESIZE)
+		return Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align);
+
+	array New = AllocNew(Allocator, Size, Align);
+	AllocFree(Allocator, Data);
+	return New;
+}
 
 void
 AllocFree(allocator Allocator, array Data)
@@ -67,23 +75,26 @@ array
 AllocAligned(usize Size, usize Align)
 { return AllocNew(GetContext()->Allocator, Size, Align); }
 
-void
+bool
 Realloc(array * nonnull Data, usize Size)
 {
-	array Resized = AllocResize(GetContext()->Allocator, *Data, Size, 0);
-	MemCpy(Data, &Resized, sizeof(array));
+	*Data = AllocResize(GetContext()->Allocator, *Data, Size, 0);
+	return Data->Data;
 }
 
-void
+bool
 ReallocAligned(array * nonnull Data, usize Size, usize Align)
 {
-	array Resized = AllocResize(GetContext()->Allocator, *Data, Size, Align);
-	MemCpy(Data, &Resized, sizeof(array));
+	*Data = AllocResize(GetContext()->Allocator, *Data, Size, Align);
+	return Data->Data;
 }
 
 void
 Free(array * nonnull Data)
-{ AllocFree(GetContext()->Allocator, *Data); }
+{
+	AllocFree(GetContext()->Allocator, *Data);
+	*Data = nullarr;
+}
 
 array
 AllocTemp(usize Size)

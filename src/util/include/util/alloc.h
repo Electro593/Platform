@@ -18,20 +18,10 @@
 #pragma once
 
 #include <shared.h>
+#include <util/array.h>
 
-typedef struct array {
-	const usize			  Size;
-	void * nullable const Data;
-} array;
-
-typedef struct array_view {
-	usize				  Size;
-	const void * nullable Data;
-} array_view;
-
+/** An opaque allocator frame marker. */
 typedef const void * nullable alloc_frame;
-
-#define nullarr ((array) {})
 
 /** Allocator operation flags. */
 typedef enum alloc_op : u16 {
@@ -94,14 +84,14 @@ typedef struct alloc_caps {
 	 */
 	bool Multithreaded;
 
-	/** The default power-of-two alignment when left unspecified. */
-	u08 DefaultAlign;
-
 	/**
 	 * @brief A bitmask of the allocator's supported operations. Unsupported
 	 * operations will act as no-ops.
 	 */
 	alloc_op SupportedOps;
+
+	/** The default power-of-two alignment when left unspecified. */
+	usize DefaultAlign;
 } alloc_caps;
 
 /**
@@ -149,7 +139,7 @@ typedef struct allocator {
  * @param Allocator The allocator to query.
  * @return The allocator's capabilities.
  */
-exported nodiscard() alloc_caps AllocCaps(allocator Allocator);
+exported unsequenced nodiscard alloc_caps AllocCaps(allocator Allocator);
 
 /**
  * @brief Allocates a new block of memory.
@@ -167,8 +157,7 @@ exported nodiscard() alloc_caps AllocCaps(allocator Allocator);
  * @retval nullarr Not enough memory could be acquired.
  * @retval nullarr Allocator does not support #ALLOC_NEW.
  */
-exported nodiscard() array
-AllocNew(allocator Allocator, usize Size, usize Align);
+exported nodiscard array AllocNew(allocator Allocator, usize Size, usize Align);
 
 /**
  * @brief Resizes an existing block of memory.
@@ -190,7 +179,7 @@ AllocNew(allocator Allocator, usize Size, usize Align);
  * @retval nullarr Not enough memory could be acquired.
  * @retval nullarr Allocator does not support #ALLOC_RESIZE.
  */
-exported nodiscard() array
+exported nodiscard array
 AllocResize(allocator Allocator, array Data, usize Size, usize Align);
 
 /**
@@ -215,7 +204,8 @@ exported void AllocFree(allocator Allocator, array Data);
  * @retval false Allocator does not own Data.
  * @retval false Allocator does not support #ALLOC_OWNS.
  */
-exported bool AllocOwns(allocator Allocator, array_view Data);
+exported reproducible nodiscard bool
+AllocOwns(allocator Allocator, array_view Data);
 
 /**
  * @brief Pushes a new frame onto the allocator's stack.
@@ -232,9 +222,9 @@ exported bool AllocOwns(allocator Allocator, array_view Data);
  * @param Allocator The allocator to push a frame to.
  * @return The frame that was pushed.
  * @retval nullptr Not enough memory could be acquired.
- * @retval nullptr Allocator does not support #ALLOC_PUSH.
+ * @retval nullptr Allocator does not support #ALLOC_FRAME.
  */
-exported alloc_frame AllocPush(allocator Allocator);
+exported nodiscard alloc_frame AllocPush(allocator Allocator);
 
 /**
  * @brief Frees a frame from the allocator's stack.
@@ -275,7 +265,7 @@ exported void AllocDestroy(allocator Allocator);
  * @param Size The number of bytes to allocate.
  * @return The allocated data, or nullarr on error.
  */
-exported array Alloc(usize Size);
+exported nodiscard array Alloc(usize Size);
 
 /**
  * @brief Allocates an explicitly-aligned block of memory from
@@ -288,7 +278,7 @@ exported array Alloc(usize Size);
  * be raised to be at least alloc_caps.DefaultAlign.
  * @return The allocated data, or nullarr on error.
  */
-exported array AllocAligned(usize Size, usize Align);
+exported nodiscard array AllocAligned(usize Size, usize Align);
 
 /**
  * @brief Reallocates an existing block of memory with a new size.
@@ -299,7 +289,7 @@ exported array AllocAligned(usize Size, usize Align);
  * @param Data A pointer to the data to resize.
  * @param Size The number of bytes to resize to.
  */
-exported void Realloc(array * nonnull Data, usize Size);
+exported bool Realloc(array * nonnull Data, usize Size);
 
 /**
  * @brief Reallocates an existing block of memory with a new size and alignment.
@@ -312,7 +302,7 @@ exported void Realloc(array * nonnull Data, usize Size);
  * @param Align The minimum power-of-two alignment of the resized data. Will be
  * raised to be at least alloc_caps.DefaultAlign.
  */
-exported void ReallocAligned(array * nonnull Data, usize Size, usize Align);
+exported bool ReallocAligned(array * nonnull Data, usize Size, usize Align);
 
 /**
  * @brief Frees an allocated block of memory.
@@ -328,20 +318,20 @@ exported void Free(array * nonnull Data);
  * @brief Allocates a new block of memory from context.TempAllocator.
  * @copydetails Alloc
  */
-exported array AllocTemp(usize Size);
+exported nodiscard array AllocTemp(usize Size);
 
 /**
  * @brief Allocates an explicitly-aligned block of memory from
  * context.TempAllocator.
  * @copydetails AllocAligned
  */
-exported array AllocTempAligned(usize Size, usize Align);
+exported nodiscard array AllocTempAligned(usize Size, usize Align);
 
 /**
  * @brief Pushes a new frame to context.TempAllocator.
  * @return The pushed frame.
  */
-exported alloc_frame PushTemp();
+exported nodiscard alloc_frame PushTemp();
 
 /**
  * @brief Pops a frame from context.TempAllocator.

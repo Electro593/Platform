@@ -14,7 +14,7 @@
 #define defer			_Defer
 #define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
 #define fallthrough		[[__fallthrough__]]
-#define nodiscard(...)	[[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]
+#define nodiscard		[[__nodiscard__]]
 #define noreturn		[[__noreturn__]]
 #define reproducible	[[__reproducible__]]
 #define unsequenced		[[__unsequenced__]]
