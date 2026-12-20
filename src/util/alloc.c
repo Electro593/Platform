@@ -32,6 +32,8 @@ AllocResize(allocator Allocator, array Data, usize Size, usize Align)
 		return Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align);
 
 	array New = AllocNew(Allocator, Size, Align);
+	if (New.Data && Data.Data)
+		MemCpy(New.Data, Data.Data, MIN(New.Size, Data.Size));
 	AllocFree(Allocator, Data);
 	return New;
 }
