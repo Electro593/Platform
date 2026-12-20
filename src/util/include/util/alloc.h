@@ -139,7 +139,7 @@ typedef struct allocator {
  * @param Allocator The allocator to query.
  * @return The allocator's capabilities.
  */
-exported unsequenced nodiscard alloc_caps AllocCaps(allocator Allocator);
+exported unsequenced nodiscard() alloc_caps AllocCaps(allocator Allocator);
 
 /**
  * @brief Allocates a new block of memory.
@@ -157,7 +157,8 @@ exported unsequenced nodiscard alloc_caps AllocCaps(allocator Allocator);
  * @retval nullarr Not enough memory could be acquired.
  * @retval nullarr Allocator does not support #ALLOC_NEW.
  */
-exported nodiscard array AllocNew(allocator Allocator, usize Size, usize Align);
+exported nodiscard() array
+AllocNew(allocator Allocator, usize Size, usize Align);
 
 /**
  * @brief Resizes an existing block of memory.
@@ -179,7 +180,7 @@ exported nodiscard array AllocNew(allocator Allocator, usize Size, usize Align);
  * @retval nullarr Not enough memory could be acquired.
  * @retval nullarr Allocator does not support #ALLOC_RESIZE.
  */
-exported nodiscard array
+exported nodiscard() array
 AllocResize(allocator Allocator, array Data, usize Size, usize Align);
 
 /**
@@ -204,7 +205,7 @@ exported void AllocFree(allocator Allocator, array Data);
  * @retval false Allocator does not own Data.
  * @retval false Allocator does not support #ALLOC_OWNS.
  */
-exported reproducible nodiscard bool
+exported reproducible nodiscard() bool
 AllocOwns(allocator Allocator, array_view Data);
 
 /**
@@ -224,7 +225,7 @@ AllocOwns(allocator Allocator, array_view Data);
  * @retval nullptr Not enough memory could be acquired.
  * @retval nullptr Allocator does not support #ALLOC_FRAME.
  */
-exported nodiscard alloc_frame AllocPush(allocator Allocator);
+exported nodiscard() alloc_frame AllocPush(allocator Allocator);
 
 /**
  * @brief Frees a frame from the allocator's stack.
@@ -265,7 +266,7 @@ exported void AllocDestroy(allocator Allocator);
  * @param Size The number of bytes to allocate.
  * @return The allocated data, or nullarr on error.
  */
-exported nodiscard array Alloc(usize Size);
+exported nodiscard() array Alloc(usize Size);
 
 /**
  * @brief Allocates an explicitly-aligned block of memory from
@@ -278,7 +279,7 @@ exported nodiscard array Alloc(usize Size);
  * be raised to be at least alloc_caps.DefaultAlign.
  * @return The allocated data, or nullarr on error.
  */
-exported nodiscard array AllocAligned(usize Size, usize Align);
+exported nodiscard() array AllocAligned(usize Size, usize Align);
 
 /**
  * @brief Reallocates an existing block of memory with a new size.
@@ -318,20 +319,20 @@ exported void Free(array * nonnull Data);
  * @brief Allocates a new block of memory from context.TempAllocator.
  * @copydetails Alloc
  */
-exported nodiscard array AllocTemp(usize Size);
+exported nodiscard() array AllocTemp(usize Size);
 
 /**
  * @brief Allocates an explicitly-aligned block of memory from
  * context.TempAllocator.
  * @copydetails AllocAligned
  */
-exported nodiscard array AllocTempAligned(usize Size, usize Align);
+exported nodiscard() array AllocTempAligned(usize Size, usize Align);
 
 /**
  * @brief Pushes a new frame to context.TempAllocator.
  * @return The pushed frame.
  */
-exported nodiscard alloc_frame PushTemp();
+exported nodiscard() alloc_frame PushTemp();
 
 /**
  * @brief Pops a frame from context.TempAllocator.
