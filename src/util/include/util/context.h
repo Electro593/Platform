@@ -58,16 +58,18 @@ exported void PushContext(context * restrict nonnull Context);
 /**
  * @brief Pops thread context entries.
  *
- * @param[in] Context A pointer to the context entry to return to, or nullptr to
- * pop just the topmost entry.
+ * All context entries after Context will be popped as well.
+ *
+ * @param[in] Context A pointer to the context entry to pop.
  */
-exported void PopContext(context * restrict nullable Context);
+exported void PopContext(context * restrict nonnull Context);
 
 /**
  * @brief Manages a new thread context entry for the following block.
  *
  * The context entry will be stored on the stack, and automatically popped when
- * the block ends.
+ * the block ends. Note that `break` and `continue` will be consumed by the
+ * hidden for-loop rather than applying to any outer blocks.
  *
  * @code{.c}
  * 	CTX(Ctx, Logger = MyLogger, Assert = MyAssert) {
@@ -105,8 +107,8 @@ exported void PopContext(context * restrict nullable Context);
  * Useful for having temporary library allocations, such as string.c functions,
  * use the default allocator instead.
  *
- * Due to variable shadowing, avoid nesting TEMP or NOTEMP.
+ * Due to variable shadowing, avoid nesting #TEMP or #NOTEMP.
  */
-#define NOTEMP CTX (TEMP, TEMP.TempAllocator = TEMP.Allocator)
+#define NOTEMP CTX (NOTEMP, NOTEMP.TempAllocator = NOTEMP.Allocator)
 
 /** @} */

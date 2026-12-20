@@ -65,7 +65,7 @@ target_compile_options(module INTERFACE
 	-nostdinc
 	$<$<CONFIG:Release>:-flto>
 	$<$<COMPILE_LANGUAGE:C>:
-		-ffreestanding -fvisibility=hidden
+		-ffreestanding -fvisibility=hidden -fdefer-ts
 		-Wall -Wextra -Werror -Wshadow -Winvalid-pch -Wnullable-to-nonnull-conversion
 		-ffast-math -funsigned-char -masm=intel
 		$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>

@@ -41,5 +41,15 @@ PushContext(context * restrict nonnull Context)
 }
 
 void
-PopContext()
-{ G_Context = AssertNonnull(G_Context->Parent); }
+PopContext(context * restrict nonnull Context)
+{
+#if defined(_DEBUG)
+	context *Parent = G_Context;
+	while (Parent != Context) {
+		Assert(Parent);
+		Parent = Parent->Parent;
+	}
+#endif
+
+	G_Context = AssertNonnull(Context->Parent);
+}

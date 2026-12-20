@@ -11,6 +11,7 @@
 #define _SHARED_H
 
 #define atomic			_Atomic
+#define defer			_Defer
 #define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
 #define fallthrough		[[__fallthrough__]]
 #define nodiscard(...)	[[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]

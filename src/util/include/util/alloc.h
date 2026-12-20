@@ -19,12 +19,26 @@
 
 #include <shared.h>
 
+typedef struct array {
+	const usize			  Size;
+	void * nullable const Data;
+} array;
+
+typedef struct array_view {
+	usize				  Size;
+	const void * nullable Data;
+} array_view;
+
+typedef const void * nullable alloc_frame;
+
+#define nullarr ((array) {})
+
 /** Allocator operation flags. */
 typedef enum alloc_op : u16 {
 	/**
 	 * @brief Query the allocator's capabilities.
 	 *
-	 * Size and Align are unused. Data must be alloc_caps*. Returns nullptr.
+	 * Size and Align are unused. Data must be alloc_caps*. Returns nullarr.
 	 */
 	ALLOC_CAPS = 0x0000,
 
@@ -41,22 +55,35 @@ typedef enum alloc_op : u16 {
 	/**
 	 * @brief Free an existing block of memory.
 	 *
-	 * Size and Align are unused. Returns nullptr.
+	 * Size and Align are unused. Returns nullarr.
 	 */
 	ALLOC_FREE = 0x0004,
 
 	/**
 	 * @brief Check whether the allocator owns a given block of memory.
 	 *
-	 * Size and Align are unused. Returns a non-null pointer on success, or
-	 * nullptr on failure.
+	 * Size and Align are unused. Returns a non-null array on success, or
+	 * nullarr on failure.
 	 */
 	ALLOC_OWNS = 0x0008,
 
-	ALLOC_PUSH	  = 0x0010,
-	ALLOC_POP	  = 0x0020,
-	ALLOC_RESET	  = 0x0040,
-	ALLOC_DESTROY = 0x0080,
+	/**
+	 * @brief Push and pop frames on the allocator's stack.
+	 *
+	 * Data.Size, Size, and Align are unused.
+	 *
+	 * Data.Data is nullptr on push, and a non-null empty array is returned on
+	 * success, or nullarr on failure.
+	 *
+	 * Data.Data is an alloc frame on pop, and nullarr is returned.
+	 */
+	ALLOC_FRAME = 0x0010,
+
+	/** Free all memory allocated by this allocator. */
+	ALLOC_RESET = 0x0020,
+
+	/** Destroy this allocator. */
+	ALLOC_DESTROY = 0x0040,
 } alloc_op;
 
 /** Baseline capabilities of an allocator, queried by AllocCaps(). */
@@ -84,17 +111,17 @@ typedef struct alloc_caps {
  *
  * @param[in] AllocData A pointer to this allocator's context data.
  * @param Op The operation to perform.
- * @param[in, out] Data A pointer to any input data, or nullptr.
+ * @param Data An input array.
  * @param Size A number of bytes to allocate.
  * @param Align A power-of-two alignment.
- * @return A pointer to any returned data, or nullptr.
+ * @return An output array, or nullarr on no-op or unsupported operation.
  */
-typedef void *(*alloc_Proc)(
+typedef array (*alloc_Proc)(
 	void * nullable AllocData,
 	alloc_op		Op,
-	void * nullable Data,
+	array			Data,
 	usize			Size,
-	u08				Align
+	usize			Align
 );
 
 /**
@@ -122,12 +149,12 @@ typedef struct allocator {
  * @param Allocator The allocator to query.
  * @return The allocator's capabilities.
  */
-nodiscard() alloc_caps AllocCaps(allocator Allocator);
+exported nodiscard() alloc_caps AllocCaps(allocator Allocator);
 
 /**
  * @brief Allocates a new block of memory.
  *
- * The returned memory must be freed via alloc_Free unless its allocator
+ * The returned memory must be freed via AllocFree unless its allocator
  * doesn't support freeing (such as a bump allocator). The returned memory
  * must not be used after being freed.
  *
@@ -135,13 +162,13 @@ nodiscard() alloc_caps AllocCaps(allocator Allocator);
  * @param Size The number of bytes to allocate.
  * @param Align The minimum power-of-two alignment of any newly allocated data,
  * or alloc_caps.DefaultAlign when zero.
- * @return A pointer to the newly allocated memory.
- * @retval nullptr Size is zero.
- * @retval nullptr Not enough memory could be acquired.
- * @retval nullptr Allocator does not support #ALLOC_NEW.
+ * @return A newly allocated array.
+ * @retval nullarr Size is zero.
+ * @retval nullarr Not enough memory could be acquired.
+ * @retval nullarr Allocator does not support #ALLOC_NEW.
  */
-nodiscard() void * nullable
-AllocNew(allocator Allocator, usize Size, u08 Align);
+exported nodiscard() array
+AllocNew(allocator Allocator, usize Size, usize Align);
 
 /**
  * @brief Resizes an existing block of memory.
@@ -151,126 +178,199 @@ AllocNew(allocator Allocator, usize Size, u08 Align);
  * bytes must be treated as undefined. Data must have been allocated by
  * Allocator.
  *
- * @pre Allocator must support #ALLOC_RESIZE.
- *
  * @param Allocator The allocator that Data was allocated from.
- * @param[in] Data A pointer to the memory to resize.
+ * @param Data The memory to resize. If nullarr, the effect is the same as
+ * AllocNew().
  * @param Size The number of bytes to resize to.
  * @param Align The minimum power-of-two alignment of the memory buffer, or
  * alloc_caps.DefaultAlign when zero. May be different than Data's original
  * alignment.
- * @return A pointer to the newly resized memory.
- * @retval nullptr Size is zero.
- * @retval nullptr Not enough memory could be acquired.
- * @retval nullptr Allocator does not support #ALLOC_RESIZE.
+ * @return The newly resized memory.
+ * @retval nullarr Size is zero.
+ * @retval nullarr Not enough memory could be acquired.
+ * @retval nullarr Allocator does not support #ALLOC_RESIZE.
  */
-nodiscard() void * nullable AllocResize(
-	allocator Allocator,
-	void * nullable restrict Data,
-	usize Size,
-	u08	  Align
-);
+exported nodiscard() array
+AllocResize(allocator Allocator, array Data, usize Size, usize Align);
 
 /**
  * @brief Frees an allocated block of memory.
  *
  * Data must not be used afterward, and to help avoid bugs, should usually be
- * set to nullptr. Data must have been allocated by Allocator.
+ * set to nullarr. Data must have been allocated by Allocator.
  *
- * @note No-op if Allocator doesn't support #ALLOC_FREE.
+ * @see #ALLOC_FREE
  *
  * @param Allocator The allocator that Data was allocated from.
- * @param[in] Data A pointer to the memory to free. This function is a no-op if
- * null.
+ * @param Data The memory to free. This function is a no-op if nullarr.
  */
-void AllocFree(allocator Allocator, void * nullable restrict Data);
+exported void AllocFree(allocator Allocator, array Data);
 
 /**
  * @brief Queries whether an allocator owns a block of memory.
  *
  * @param Allocator The allocator to query.
- * @param[in] Data A pointer to the data to check ownership on.
+ * @param Data The data to check ownership on.
  * @retval true Allocator owns Data.
  * @retval false Allocator does not own Data.
  * @retval false Allocator does not support #ALLOC_OWNS.
  */
-bool AllocOwns(allocator Allocator, void * nullable restrict Data);
+exported bool AllocOwns(allocator Allocator, array_view Data);
 
 /**
- * @brief Allocate a new block of memory from context.Allocator.
+ * @brief Pushes a new frame onto the allocator's stack.
+ *
+ * If supported, all allocations made after the frame will be freed by a
+ * corresponding AllocPop(). Frames may be nested. If the allocator is
+ * multithreaded, pushing any frame will lock it to the current thread until all
+ * frames are popped.
+ *
+ * Allocator frames are opaque and allocator-defined. Do not attempt to pop a
+ * frame that was not returned by the same allocator's AllocPush(). Do not use
+ * Frame, or any allocated data or frames after it, after AllocPop().
+ *
+ * @param Allocator The allocator to push a frame to.
+ * @return The frame that was pushed.
+ * @retval nullptr Not enough memory could be acquired.
+ * @retval nullptr Allocator does not support #ALLOC_PUSH.
+ */
+exported alloc_frame AllocPush(allocator Allocator);
+
+/**
+ * @brief Frees a frame from the allocator's stack.
+ *
+ * See AllocPush() for details.
+ *
+ * @param Allocator The allocator to pop from.
+ * @param Frame The frame that was pushed.
+ */
+exported void AllocPop(allocator Allocator, alloc_frame Frame);
+
+/**
+ * @brief Frees everything from an allocator.
+ *
+ * Be careful when calling this on a multithreaded allocator, as it will free
+ * all allocations on all threads.
+ *
+ * @param Allocator The allocator to reset.
+ */
+exported void AllocReset(allocator Allocator);
+
+/**
+ * @brief Destroys an allocator.
+ *
+ * Be careful when calling this on a multithreaded allocator, as it will
+ * invalidate all allocations from this allocator immediately. Do not use this
+ * allocator after destruction.
+ *
+ * @param Allocator The allocator to destroy.
+ */
+exported void AllocDestroy(allocator Allocator);
+
+/**
+ * @brief Allocates a new block of memory from context.Allocator.
  *
  * See AllocNew() for details.
  *
  * @param Size The number of bytes to allocate.
- * @return A pointer to the allocated data, or nullptr on error.
+ * @return The allocated data, or nullarr on error.
  */
-void * nullable Alloc(usize Size);
+exported array Alloc(usize Size);
 
 /**
- * @brief Allocate an explicitly-aligned block of memory from context.Allocator.
+ * @brief Allocates an explicitly-aligned block of memory from
+ * context.Allocator.
  *
  * See AllocNew() for details.
  *
  * @param Size The number of bytes to allocate.
  * @param Align The minimum power-of-two alignment of the allocated data. Will
- * be raised to be at least alloc_caps.MinAlign.
- * @return A pointer to the allocated data, or nullptr on error.
+ * be raised to be at least alloc_caps.DefaultAlign.
+ * @return The allocated data, or nullarr on error.
  */
-void * nullable AllocAligned(usize Size, u08 Align);
+exported array AllocAligned(usize Size, usize Align);
 
 /**
- * @brief Reallocate an existing block of memory with a new size.
+ * @brief Reallocates an existing block of memory with a new size.
  *
  * Data must have been allocated from context.Allocator. See AllocResize() for
  * details.
  *
- * @param[in] Data A pointer to the data to resize. Must not be used afterward.
+ * @param Data A pointer to the data to resize.
  * @param Size The number of bytes to resize to.
- * @return A pointer to the resized data, or nullptr on error.
  */
-void * nullable Realloc(void * nullable restrict Data, u08 Size);
+exported void Realloc(array * nonnull Data, usize Size);
 
 /**
- * @brief Reallocate an existing block of memory with a new size and alignment.
+ * @brief Reallocates an existing block of memory with a new size and alignment.
  *
  * Data must have been allocated from context.Allocator. See AllocResize() for
  * details.
  *
- * @param[in] Data A pointer to the data to resize. Must not be used afterward.
+ * @param Data A pointer to the data to resize.
  * @param Size The number of bytes to resize to.
  * @param Align The minimum power-of-two alignment of the resized data. Will be
- * raised to be at least alloc_caps.MinAlign.
- * @return A pointer to the resized data, or nullptr on error.
+ * raised to be at least alloc_caps.DefaultAlign.
  */
-void * nullable
-ReallocAligned(void * nullable restrict Data, usize Size, u08 Align);
+exported void ReallocAligned(array * nonnull Data, usize Size, usize Align);
 
 /**
- * @brief Free an allocated block of memory.
+ * @brief Frees an allocated block of memory.
  *
  * Data must have been allocated from context.Allocator. See AllocFree() for
  * details.
  *
- * @param[in] Data A pointer to the data to free. Must not be used afterward.
+ * @param Data A pointer to the data to free.
  */
-void Free(void * nullable restrict Data);
+exported void Free(array * nonnull Data);
 
 /**
- * @brief Allocate a new block of memory from context.TempAllocator.
+ * @brief Allocates a new block of memory from context.TempAllocator.
  * @copydetails Alloc
  */
-void * nullable AllocTemp(usize Size);
+exported array AllocTemp(usize Size);
 
 /**
- * @brief Allocate an explicitly-aligned block of memory from
+ * @brief Allocates an explicitly-aligned block of memory from
  * context.TempAllocator.
  * @copydetails AllocAligned
  */
-void * nullable AllocTempAligned(usize Size, u08 Align);
+exported array AllocTempAligned(usize Size, usize Align);
 
-// TODO: Macro frame cleanup
-void TempFrame();
+/**
+ * @brief Pushes a new frame to context.TempAllocator.
+ * @return The pushed frame.
+ */
+exported alloc_frame PushTemp();
 
-void ResetTemp();
+/**
+ * @brief Pops a frame from context.TempAllocator.
+ * @param Frame The frame to pop.
+ */
+exported void PopTemp(alloc_frame Frame);
+
+/**
+ * @brief Manages a new temp frame for the following block.
+ *
+ * The frame is pushed onto context.TempAllocator. Note that `break` and
+ * `continue` will be consumed by the hidden for-loop rather than applying to
+ * any outer blocks.
+ *
+ * @see PushTemp(), PopTemp()
+ *
+ * @param Name The name of the pushed frame.
+ */
+#define NAMED_TEMP_FRAME(Name) NAMED_TEMP_FRAME_(Name)
+#define NAMED_TEMP_FRAME_(Name)                                        \
+	for (                                                              \
+		[[gnu::cleanup(PopTemp)]] alloc_frame Name = PushTemp(); Name; \
+		Name									   = nullptr           \
+	)
+
+/** Creates a new anonymous temp frame. See #NAMED_TEMP_FRAME for details. */
+#define TEMP_FRAME NAMED_TEMP_FRAME(UNIQUE_NAME(TEMP_FRAME))
+
+/** Resets context.TempAllocator. */
+exported void ResetTemp();
 
 /** @} */
