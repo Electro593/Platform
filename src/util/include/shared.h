@@ -40,11 +40,6 @@
 #define constructor [[gnu::constructor]]
 #define destructor	[[gnu::destructor]]
 
-#define MemSet	__builtin_memset
-#define MemCpy	__builtin_memcpy
-#define MemMove __builtin_memmove
-#define MemCmp	__builtin_memcmp
-
 #define exported [[gnu::visibility("default")]]
 #if defined(__clang__)
 	#define nonnull	 _Nonnull
@@ -111,7 +106,21 @@ typedef u32	 c32;
 
 #define SIZE_ALIGN_EXP (_WORD_SIZE == 64 ? 3 : 2)
 
-#define RETURNS(...)
+static inline void * nonnull
+MemSet(void * nonnull Dest, s32 Byte, usize Size)
+{ return __builtin_memset(Dest, Byte, Size); }
+
+static inline void * nonnull
+MemCpy(void * nonnull Dest, const void * nonnull Src, usize Size)
+{ return __builtin_memcpy(Dest, Src, Size); }
+
+static inline void * nonnull
+MemMove(void * nonnull Dest, const void * nonnull Src, usize Size)
+{ return __builtin_memmove(Dest, Src, Size); }
+
+static inline s32
+MemCmp(const void * nonnull A, const void * nonnull B, usize Size)
+{ return __builtin_memcmp(A, B, Size); }
 
 #define FORCE_CAST(OldType, Constant, NewType) \
 	(((union {                                 \
@@ -295,6 +304,13 @@ AssertNonnull(void * nullable Value)
 {
 	Assert(Value, "cannot be null");
 	return (void * nonnull) Value;
+}
+
+static inline const void * nonnull
+AssertNonnullConst(const void * nullable Value)
+{
+	Assert(Value, "cannot be null");
+	return (const void * nonnull) Value;
 }
 
 #ifdef _WIN32

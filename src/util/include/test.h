@@ -32,7 +32,7 @@ DECLARE_SECTION(test, read)
 
 #define DTEST(Function, Name, Type, ...)                                     \
 	static void Test_##Function##_##Name(const Type * nonnull Data);         \
-	static const Type[] TestData_##Function##_##Name = {__VA_ARGS__};        \
+	static const Type TestData_##Function##_##Name[] = {__VA_ARGS__};        \
 	section(test) used static const test_def TestDef_##Function##_##Name = { \
 		.Description = STR(__FILE__ ": " #Function " " #Name),               \
 		.Test		 = (void *) Test_##Function##_##Name,                    \

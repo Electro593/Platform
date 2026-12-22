@@ -1,0 +1,30 @@
+/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *\
+*                                                                             *
+*  Author: Aria Seiler                                                        *
+*                                                                             *
+*  This program is in the public domain. There is no implied warranty, so use *
+*  it at your own risk.                                                       *
+*                                                                             *
+\* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+
+#include <shared.h>
+#include <util/array.h>
+
+array
+SliceArray(array Array, usize Offset, usize Size)
+{
+	if (!Array.Data) return (array){};
+	if (Offset > Array.Size) Offset = Array.Size;
+	if (Size > Array.Size - Offset) Size = Array.Size - Offset;
+	return (array){Size, (void *) ((usize) Array.Data + Offset)};
+}
+
+void
+CopyArray(array Dest, array Src)
+{
+	MemMove(
+		AssertNonnull(Dest.Data),
+		AssertNonnullConst(Src.Data),
+		MIN(Dest.Size, Src.Size)
+	);
+}
