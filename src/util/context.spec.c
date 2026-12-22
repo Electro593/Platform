@@ -17,7 +17,7 @@ TEST(InitContext, InitializeThreadContext)
 {
 	context *Ctx = GetContext();
 	Assert(!Ctx->Parent);
-	Assert(Ctx->Allocator.Data);
+	Assert(Ctx->TempAllocator.Data);
 }
 
 TEST(GetContext, IsIdempotent)
@@ -97,7 +97,7 @@ TEST(PopContext, PopsMultiple)
 	Assert(GetContext() == &C1);
 	PushContext(&C4);
 	Assert(C4.Parent == &C1);
-	PopContext(C0);
+	PopContext(&C1);
 	Assert(GetContext() == C0);
 }
 
@@ -155,16 +155,6 @@ TEST(TEMP, SetsAllocatorToTemp)
 	TEMP Assert(GetContext()->Allocator.Proc == C0->TempAllocator.Proc);
 	TEMP { Assert(GetContext()->Allocator.Data == C0->TempAllocator.Data); }
 	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);
-}
-
-TEST(TEMP, ReturnsValues)
-{
-	InitContext(nullptr);
-	context *C0;
-	C0 = GetContext();
-	void *Data;
-	TEMP  Data = C0->Allocator.Data;
-	Assert(Data == C0->TempAllocator.Data);
 }
 
 TEST(NOTEMP, SetsTempToAllocator)

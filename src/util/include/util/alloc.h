@@ -21,7 +21,7 @@
 #include <util/array.h>
 
 /** An opaque allocator frame marker. */
-typedef const void * nullable alloc_frame;
+typedef struct alloc_frame alloc_frame;
 
 /** Allocator operation flags. */
 typedef enum alloc_op : u16 {
@@ -74,6 +74,16 @@ typedef enum alloc_op : u16 {
 
 	/** Destroy this allocator. */
 	ALLOC_DESTROY = 0x0040,
+
+	/** The allocator supports all features. */
+	ALLOC_ALL = ALLOC_CAPS
+		| ALLOC_NEW
+		| ALLOC_RESIZE
+		| ALLOC_FREE
+		| ALLOC_OWNS
+		| ALLOC_FRAME
+		| ALLOC_RESET
+		| ALLOC_DESTROY
 } alloc_op;
 
 /** Baseline capabilities of an allocator, queried by AllocCaps(). */
@@ -125,11 +135,42 @@ typedef array (*alloc_Proc)(
  */
 typedef struct allocator {
 	/** The allocator's data. */
-	void * nullable Data;
+	void * nonnull Data;
 
 	/** The allocator's dispatch procedure. */
 	nonnull alloc_Proc Proc;
 } allocator;
+
+/**
+ * @brief Create a new bump allocator.
+ *
+ * Bump allocators are very efficient, though restricted in that you can't free
+ * granular allocations.
+ *
+ * @param InitialCapacity The base capacity of the allocator. Additional
+ * capacity will be requested as needed.
+ * @param DefaultAlign The default allocation alignment when not explicitly
+ * specified. If 0, it will default to 2 times the operating system's data word
+ * alignment.
+ * @return The new allocator.
+ */
+exported allocator
+CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign);
+
+/**
+ * @brief Create a new block allocator.
+ *
+ * Similar to the standard malloc().
+ *
+ * @param InitialCapacity The base capacity of the allocator. Additional
+ * capacity will be requested as needed.
+ * @param DefaultAlign The default allocation alignment when not explicitly
+ * specified. If 0, it will default to 2 times the operating system's data word
+ * alignment.
+ * @return The new allocator.
+ */
+exported allocator
+CreateBlockAllocator(usize InitialCapacity, usize DefaultAlign);
 
 /**
  * @brief Queries an allocator's capabilities.
@@ -206,7 +247,7 @@ exported void AllocFree(allocator Allocator, array Data);
  * @retval false Allocator does not support #ALLOC_OWNS.
  */
 exported reproducible nodiscard() bool
-AllocOwns(allocator Allocator, array_view Data);
+AllocOwns(allocator Allocator, array Data);
 
 /**
  * @brief Pushes a new frame onto the allocator's stack.
@@ -225,7 +266,7 @@ AllocOwns(allocator Allocator, array_view Data);
  * @retval nullptr Not enough memory could be acquired.
  * @retval nullptr Allocator does not support #ALLOC_FRAME.
  */
-exported nodiscard() alloc_frame AllocPush(allocator Allocator);
+exported nodiscard() alloc_frame * nullable AllocPush(allocator Allocator);
 
 /**
  * @brief Frees a frame from the allocator's stack.
@@ -235,7 +276,7 @@ exported nodiscard() alloc_frame AllocPush(allocator Allocator);
  * @param Allocator The allocator to pop from.
  * @param Frame The frame that was pushed.
  */
-exported void AllocPop(allocator Allocator, alloc_frame Frame);
+exported void AllocPop(allocator Allocator, alloc_frame * nullable Frame);
 
 /**
  * @brief Frees everything from an allocator.
@@ -332,13 +373,13 @@ exported nodiscard() array AllocTempAligned(usize Size, usize Align);
  * @brief Pushes a new frame to context.TempAllocator.
  * @return The pushed frame.
  */
-exported nodiscard() alloc_frame PushTemp();
+exported nodiscard() alloc_frame * nullable PushTemp();
 
 /**
  * @brief Pops a frame from context.TempAllocator.
  * @param Frame The frame to pop.
  */
-exported void PopTemp(alloc_frame Frame);
+exported void PopTemp(alloc_frame * nullable * nonnull Frame);
 
 /**
  * @brief Manages a new temp frame for the following block.

@@ -8,6 +8,7 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include <shared.h>
+#include <util/alloc.h>
 #include <util/context.h>
 
 static thread_local context			  G_ContextBase;
@@ -16,8 +17,10 @@ static thread_local context * nonnull G_Context;
 constructor void
 InitContext()
 {
-	G_ContextBase.Parent = nullptr;
-	G_Context			 = &G_ContextBase;
+	G_ContextBase.Parent	 = nullptr;
+	G_Context				 = &G_ContextBase;
+	G_Context->TempAllocator = CreateBumpAllocator(64 * 1024 * 1024, 0);
+	G_Context->Allocator	 = CreateBlockAllocator(64 * 1024 * 1024, 0);
 }
 
 context * nonnull
