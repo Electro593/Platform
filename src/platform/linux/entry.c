@@ -11,7 +11,7 @@
 #include "gbm.h"
 #include "wayland.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <platform/opengl.h>
 #include <platform/platform.h>
 #include <platform/shared.h>

@@ -13,7 +13,7 @@
 #include "macro.h"
 #include "queue.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>

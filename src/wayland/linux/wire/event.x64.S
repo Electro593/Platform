@@ -1,15 +1,17 @@
-;- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -;
-;                                                                             ;
-;  Author: Aria Seiler                                                        ;
-;                                                                             ;
-;  This program is in the public domain. There is no implied warranty, so     ;
-;  use it at your own risk.                                                   ;
-;                                                                             ;
-;- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -;
+/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *\
+*                                                                             *
+*  Author: Aria Seiler                                                        *
+*                                                                             *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
+*                                                                             *
+\* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 .intel_syntax noprefix
+.section .note.GNU-stack,"",@progbits
 .section .text
 
+.p2align 4
 .global CallHandler
 .hidden CallHandler
 .type CallHandler, @function

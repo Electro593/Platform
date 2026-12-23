@@ -10,7 +10,6 @@
 #include <platform/opengl.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
-#include <platform/win32.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
@@ -18,6 +17,7 @@
 #include <util/set.h>
 #include <util/string.h>
 #include <util/vector.h>
+#include <win32.h>
 
 platform_state _G;
 

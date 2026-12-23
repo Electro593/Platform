@@ -13,7 +13,7 @@
 #include "debug.h"
 #include "object.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>

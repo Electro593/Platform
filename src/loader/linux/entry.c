@@ -13,7 +13,7 @@
 #include "elf.h"
 #include "linux.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>

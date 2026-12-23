@@ -9,7 +9,7 @@
 
 #include "stable_linux_dmabuf_v1.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <platform/linux/drm.h>
 #include <platform/platform.h>
 #include <shared.h>

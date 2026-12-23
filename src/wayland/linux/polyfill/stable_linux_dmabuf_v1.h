@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <platform/linux/drm.h>
 #include <platform/shared.h>
 #include <shared.h>

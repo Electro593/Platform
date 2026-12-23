@@ -7,21 +7,23 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/linux.h>
+.intel_syntax noprefix
+.section .note.GNU-stack,"",@progbits
+.section .text
 
-#ifdef X64
+#include "syscall.x64.h"
 
-	// rdi, rsi, rdx, rcx, r8, r9 -> rdi, rsi, rdx, r10, r8, r9
-	#define SYSCALL(Id, N, R, ...)                    \
-		R __attribute__((naked)) Sys_##N(__VA_ARGS__) \
-		{                                             \
-			__asm__("mov eax, " #Id                   \
-					"\n"                              \
-					"mov r10, rcx	\n"                 \
-					"syscall		\n"                     \
-					"ret			\n");             \
-		}
-LINUX_SYSCALLS
-	#undef SYSCALL
-
-#endif
+#define X(I, N, ...)                \
+    .p2align 4;                     \
+    .global Sys_##N;                \
+    .type Sys_##N, @function;       \
+    Sys_##N:;                       \
+        .cfi_startproc;             \
+        mov eax, I;                 \
+        mov r10, rcx;               \
+        syscall;                    \
+        ret;                        \
+        .cfi_endproc;               \
+    .size Sys_##N, . - Sys_##N;
+LINUX_SYSCALLS(X)
+#undef X

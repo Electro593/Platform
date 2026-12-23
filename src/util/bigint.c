@@ -255,7 +255,7 @@ BigInt_SShift(bigint A, ssize ShiftBy)
 	shalf Msb;
 	uhalf MsbMask =
 		AC ? ~AP.Words[AP.WordCount - 1] : AP.Words[AP.WordCount - 1];
-	if (!Intrin_BitScanReverse((uhalf *) &Msb, MsbMask)) Msb = -1;
+	if (!Intrin_BitScanReverse((u32 *) &Msb, MsbMask)) Msb = -1;
 	Msb++;
 
 	uhalf  AH, AL, DW;

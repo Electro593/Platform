@@ -11,7 +11,7 @@
 
 #include "gbm.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <platform/opengl.h>
 #include <shared.h>
 #include <util/memory.h>

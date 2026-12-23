@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <shared.h>
 #include <util/memory.h>
 

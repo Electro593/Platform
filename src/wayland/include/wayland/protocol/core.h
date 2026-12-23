@@ -11,7 +11,7 @@
 
 #include "../../../linux/wire/macro.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>

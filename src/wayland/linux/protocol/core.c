@@ -9,7 +9,7 @@
 
 #include "protocol.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <util/memory.h>
 #include <util/string.h>
 #include <wayland/protocol/core.h>

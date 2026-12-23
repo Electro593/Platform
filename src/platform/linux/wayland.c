@@ -13,7 +13,7 @@
 #include "egl.h"
 #include "gbm.h"
 
-#include <platform/linux.h>
+#include <linux.h>
 #include <platform/linux/drm.h>
 #include <platform/opengl.h>
 #include <platform/platform.h>
