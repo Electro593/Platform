@@ -931,14 +931,14 @@ Platform_SetupEnvTable(void)
 	Win32_FreeEnvironmentStringsW(Variables);
 }
 
-void __attribute__((noreturn))
+noreturn void
 Platform_Exit(u32 ExitCode)
 {
 	Win32_ExitProcess(ExitCode);
 	while (1);
 }
 
-external void
+exported void
 Platform_Entry(void)
 {
 	usize HeapSize	 = 8 * 1024 * 1024;
