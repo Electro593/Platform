@@ -7,41 +7,25 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <loader/linux/linux.c>
-#include <loader/linux/elf.c>
+#include "entry.h"
 
-#ifdef INCLUDE_HEADER
+#include "elf.c"
+#include "elf.h"
+#include "linux.h"
 
-typedef struct loader_state {
-	usize PageSize;
-	c08 **EnvParams;
+#include <platform/linux.h>
+#include <shared.h>
+#include <util/memory.h>
+#include <util/set.h>
+#include <util/string.h>
 
-	string AbsoluteProgramName;
-
-	heap   *Heap;
-	hashmap Links;
-
-	sys_r_debug	  Debug;
-	sys_link_map *DebugLastLink;
-} loader_state;
-
-typedef struct loader_module {
-	elf_state	  Elf;
-	sys_link_map *Link;
-	usize		  RefCount;
-} loader_module;
-
-#endif	// INCLUDE_HEADER
-
-#ifdef INCLUDE_SOURCE
-
-global loader_state _G;
+static loader_state _G;
 
 void
 Loader_DebugRendezvousCallback(void)
 { }
 
-internal string
+string
 Loader_ResolveModuleName(c08 *ModuleName)
 {
 	string Str = CString(ModuleName);
@@ -75,7 +59,7 @@ Loader_ResolveModuleName(c08 *ModuleName)
 	return Result;
 }
 
-internal sys_link_map *
+sys_link_map *
 Loader_AddDebugLink(elf_state Elf)
 {
 	_G.Debug.State = SYS_R_DEBUG_STATE_ADD;
@@ -104,7 +88,7 @@ Loader_AddDebugLink(elf_state Elf)
 	return LinkEntry;
 }
 
-internal void
+void
 Loader_RegisterElfModule(elf_state Elf, b08 AddLink)
 {
 	sys_link_map *LinkEntry = AddLink ? Loader_AddDebugLink(Elf) : NULL;
@@ -120,7 +104,7 @@ Loader_RegisterElfModule(elf_state Elf, b08 AddLink)
 	_G.Debug.Breakpoint();
 }
 
-external vptr
+vptr
 Loader_OpenShared(c08 *Name)
 {
 	string AbsoluteFileName = Loader_ResolveModuleName(Name);
@@ -142,7 +126,7 @@ Loader_OpenShared(c08 *Name)
 	return Module;
 }
 
-external vptr
+vptr
 Loader_GetSymbol(vptr Module, c08 *Name)
 {
 	vptr		   Symbol;
@@ -155,7 +139,7 @@ Loader_GetSymbol(vptr Module, c08 *Name)
 	return Symbol;
 }
 
-external void
+void
 Loader_CloseShared(vptr Module)
 {
 	loader_module *Loader = Module;
@@ -192,28 +176,29 @@ Loader_CloseShared(vptr Module)
 	}
 }
 
-internal elf_state
+elf_state
 Loader_LoadUtil()
 {
-	string Name = { .Text = "util.so", .Length = 7 };
+	// TODO: fix
+	// 	string Name = {.Text = "util.so", .Length = 7};
 
-	elf_state UtilElf = { 0 };
-	elf_error Error	  = Elf_Load(&UtilElf, Name, _G.EnvParams, _G.PageSize);
-	if (Error) Sys_Exit(-1);
+	elf_state UtilElf = {0};
+	// 	elf_error Error	  = Elf_Load(&UtilElf, Name, _G.EnvParams, _G.PageSize);
+	// 	if (Error) Sys_Exit(-1);
 
-	platform_module UtilPlatformModule = { 0 };
-	Elf_GetProcAddress(&UtilElf, "Load", (vptr *) &UtilPlatformModule.Load);
-	UtilPlatformModule.Load(NULL, &UtilPlatformModule);
-	util_funcs Funcs = *(util_funcs *) UtilPlatformModule.Funcs;
+	// 	platform_module UtilPlatformModule = {0};
+	// 	Elf_GetProcAddress(&UtilElf, "Load", (vptr *) &UtilPlatformModule.Load);
+	// 	UtilPlatformModule.Load(NULL, &UtilPlatformModule);
+	// 	util_funcs Funcs = *(util_funcs *) UtilPlatformModule.Funcs;
 
-#define EXPORT(R, N, ...) N = Funcs.N;
-#define X UTIL_FUNCS
-#include <x.h>
+	// #define EXPORT(R, N, ...) N = Funcs.N;
+	// #define X				  UTIL_FUNCS
+	// #include <x.h>
 
 	return UtilElf;
 }
 
-internal vptr
+vptr
 Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 {
 	usize EnvCount = 0;
@@ -244,14 +229,14 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 		}
 	}
 
-	elf_state LoaderElf = { 0 };
+	elf_state LoaderElf = {0};
 	elf_error Error =
 		Elf_ReadLoadedImage(&LoaderElf, BaseAddress, _G.EnvParams, _G.PageSize);
 	if (Error) return NULL;
 
 	elf_state UtilElf = Loader_LoadUtil();
 
-	vptr HeapBase = Sys_MemMap(
+	vptr HeapBase = Sys_MMap(
 		NULL,
 		1024 * 1024,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -287,7 +272,7 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 	UtilElf.FileName = Loader_ResolveModuleName("util.so");
 	Loader_RegisterElfModule(UtilElf, FALSE);
 
-	elf_state ProgramElf	 = { 0 };
+	elf_state ProgramElf	 = {0};
 	ProgramElf.Dynamic.Debug = &_G.Debug;
 	if (ProgramHeaders) {
 		vptr				ProgramBase = NULL;
@@ -350,7 +335,5 @@ __asm__(
 	"	call Loader_LoadProcess   \n"
 	"   jmp *%rax                 \n"
 );
-
-#endif
 
 #endif

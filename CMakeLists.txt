@@ -143,12 +143,18 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		endif()
 	endforeach()
 
+	if(NOT SRCS AND NOT ASM_SRCS)
+		continue()
+	endif()
+
 	if(NAME STREQUAL "platform")
 		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
-		target_link_options(${NAME} PRIVATE -Wl,-rpath,$ORIGIN,-e,Platform_Entry,--export-dynamic)
 		target_link_libraries(${NAME} PRIVATE util)
 		if(OS STREQUAL linux)
+			target_link_options(${NAME} PRIVATE -Wl,-rpath,$ORIGIN,-e,Platform_Entry,--export-dynamic)
 			target_link_libraries(${NAME} PRIVATE wayland)
+		else()
+			target_link_options(${NAME} PRIVATE /entry:Platform_Entry /subsystem:windows)
 		endif()
 		if(NOT USE_LOADER AND UNIX)
 			target_link_libraries(${NAME} PRIVATE c)
@@ -159,17 +165,12 @@ foreach(DIR IN LISTS MODULE_DIRS)
 			PREFIX ""
 			POSITION_INDEPENDENT_CODE ON
 		)
-		target_link_options(${NAME} PRIVATE
-			-Wl,-Bsymbolic,-rpath,$ORIGIN
-			-Wl,-soname,$<TARGET_FILE_NAME:${NAME}>
-		)
-		if(NAME STREQUAL "loader")
-			target_link_options(${NAME} PRIVATE -eLoader_Entry -Wl,-z,now)
+		if(OS STREQUAL linux)
+			target_link_options(${NAME} PRIVATE
+				-Wl,-Bsymbolic,-rpath,$ORIGIN
+				-Wl,-soname,$<TARGET_FILE_NAME:${NAME}>
+			)
 		endif()
-	endif()
-
-	if(EXISTS "${DIR}/pch.h")
-		target_precompile_headers(${NAME} PRIVATE "${DIR}/pch.h")
 	endif()
 
 	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
@@ -194,7 +195,8 @@ foreach(DIR IN LISTS MODULE_DIRS)
 endforeach()
 
 foreach(DIR IN LISTS MODULE_DIRS)
-	if(EXISTS "${DIR}/module.cmake")
+	get_filename_component(NAME "${DIR}" NAME)
+	if(TARGET ${NAME} AND EXISTS "${DIR}/module.cmake")
 		include("${DIR}/module.cmake")
 	endif()
 endforeach()
