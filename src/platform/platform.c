@@ -16,7 +16,7 @@
 #include <util/set.h>
 #include <util/string.h>
 
-void
+static void
 Platform_Stub(void)
 { }
 

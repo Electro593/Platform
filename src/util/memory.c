@@ -7,6 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <os.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
@@ -645,7 +646,7 @@ Stack_Get(void)
 	util_tls *Tls = Tls_Get(&G_Util.Tls);
 
 	if (!Tls->Stack) {
-		vptr Mem   = Platform_AllocateMemory(G_Util.StackSize);
+		vptr Mem   = OsAlloc(G_Util.StackSize);
 		Tls->Stack = Stack_Init(Mem, G_Util.StackSize);
 	}
 

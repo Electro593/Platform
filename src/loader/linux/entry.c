@@ -241,7 +241,7 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 		1024 * 1024,
 		LINUX_PROT_READ | LINUX_PROT_WRITE,
 		LINUX_MAP_PRIVATE | LINUX_MAP_ANONYMOUS,
-		LINUX_FILE_NONE,
+		-1,
 		0
 	);
 	_G.Heap	 = Heap_Init(HeapBase, 1024 * 1024);

@@ -267,7 +267,6 @@ struct platform_state {
 	hashmap ModuleTable;
 
 	v2u32				   WindowSize;
-	struct platform_funcs *Funcs;
 	atomic execution_state ExecutionState;
 	focus_state			   FocusState;
 	platform_updates	   Updates;
@@ -297,9 +296,7 @@ exported void Platform_Assert(
 	const char *Expression,
 	const char *Message
 );
-exported vptr Platform_AllocateMemory(u64 Size);
 exported void Platform_CloseFile(file_handle FileHandle);
-exported void Platform_FreeMemory(vptr Base, u64 Size);
 exported string Platform_GetEnvParam(string Name);
 exported u64 Platform_GetFileLength(file_handle FileHandle);
 exported b08 Platform_GetFileTime(

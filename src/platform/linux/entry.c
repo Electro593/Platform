@@ -12,6 +12,7 @@
 #include "wayland.h"
 
 #include <linux.h>
+#include <os.h>
 #include <platform/opengl.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
@@ -97,25 +98,6 @@ Platform_CreateWindow(string Name, u32 Width, u32 Height)
 	}
 	return false;
 }
-
-vptr
-Platform_AllocateMemory(u64 Size)
-{
-	vptr Address = LinuxMMap(
-		NULL,
-		Size,
-		LINUX_PROT_READ | LINUX_PROT_WRITE,
-		LINUX_MAP_PRIVATE | LINUX_MAP_ANONYMOUS,
-		-1,
-		0
-	);
-	VALIDATE(Address, "Failed to map memory");
-	return Address;
-}
-
-void
-Platform_FreeMemory(vptr Base, u64 Size)
-{ VALIDATE(LinuxMUnmap(Base, Size), "Failed to unmap memory"); }
 
 u64
 Platform_GetFileLength(file_handle FileHandle)
@@ -531,7 +513,7 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	Ctx.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
 
 	usize HeapSize	 = 8 * 1024 * 1024;
-	vptr  Mem		 = Platform_AllocateMemory(HeapSize);
+	vptr  Mem		 = OsAlloc(HeapSize);
 	_G.Heap			 = Heap_Init(Mem, HeapSize);
 	G_Util.StackSize = 64 * 1024 * 1024;
 	G_Util.Tls		 = Tls_Init(_G.Heap, sizeof(util_tls));

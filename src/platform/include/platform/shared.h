@@ -22,7 +22,7 @@ typedef struct file_handle	file_handle;
 
 #if defined(_WINDOWS)
 
-	#include "win32.h"
+	#include <windows.h>
 
 struct datetime {
 	win32_file_time Value;
@@ -49,7 +49,7 @@ typedef struct thread_handle {
 
 #elif defined(_LINUX)
 
-	#include "linux.h"
+	#include <linux.h>
 
 struct datetime {
 	linux_statx_timestamp Value;
@@ -73,7 +73,7 @@ typedef struct thread_handle {
 } thread_handle;
 
 	#define NULL_FILE_HANDLE                                \
-		(file_handle) { .FileDescriptor = LINUX_FILE_NONE }
+		(file_handle) { .FileDescriptor = -1 }
 
 #else
 	#error Unsupported platform

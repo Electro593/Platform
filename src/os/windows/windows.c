@@ -7,18 +7,21 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <os.h>
 #include <shared.h>
 #include <windows.h>
 
 void * nullable
 OsAlloc(usize Size)
 {
-	vptr MemoryBlock =
-		Win32_VirtualAlloc(0, Size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	Assert(MemoryBlock);
-	return MemoryBlock;
+	return WindowsVirtualAlloc(
+		0,
+		Size,
+		WINDOWS_MEM_COMMIT | WINDOWS_MEM_RESERVE,
+		WINDOWS_PAGE_READWRITE
+	);
 }
 
 void
 OsFree(void * nonnull Base, unused usize Size)
-{ Win32_VirtualFree(Base, 0, MEM_RELEASE); }
+{ WindowsVirtualFree(Base, 0, WINDOWS_MEM_RELEASE); }
