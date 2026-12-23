@@ -15,15 +15,15 @@
 
 #define X(I, N, ...)                \
     .p2align 4;                     \
-    .global Sys_##N;                \
-    .type Sys_##N, @function;       \
-    Sys_##N:;                       \
+    .global Linux##N;               \
+    .type Linux##N, @function;      \
+    Linux##N:;                      \
         .cfi_startproc;             \
         mov eax, I;                 \
         mov r10, rcx;               \
         syscall;                    \
         ret;                        \
         .cfi_endproc;               \
-    .size Sys_##N, . - Sys_##N;
+    .size Linux##N, . - Linux##N;
 LINUX_SYSCALLS(X)
 #undef X

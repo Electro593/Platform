@@ -53,7 +53,7 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	set(OS "linux")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-	set(OS "win32")
+	set(OS "windows")
 else()
 	message(FATAL_ERROR "Unsupported OS ${CMAKE_SYSTEM_NAME}")
 endif()
@@ -66,7 +66,7 @@ add_library(module INTERFACE)
 
 target_compile_definitions(module INTERFACE
 	$<$<PLATFORM_ID:Linux>:_LINUX>
-	$<$<PLATFORM_ID:Windows>:_WIN32>
+	$<$<PLATFORM_ID:Windows>:_WINDOWS>
 	$<$<STREQUAL:${ARCH},x64>:X64>
 	$<$<STREQUAL:${ARCH},arm64>:ARM64>
 	$<$<CONFIG:Debug>:_DEBUG>
@@ -133,7 +133,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	file(GLOB_RECURSE ASM_SRCS CONFIGURE_DEPENDS "${DIR}/*.${ARCH}.S")
 	file(GLOB_RECURSE SPEC_SRCS CONFIGURE_DEPENDS "${DIR}/*.spec.c")
 
-	foreach(DISABLED_OS IN ITEMS linux win32)
+	foreach(DISABLED_OS IN ITEMS linux windows)
 		if(NOT DISABLED_OS STREQUAL OS)
 			list(FILTER SRCS EXCLUDE REGEX "/${DISABLED_OS}/")
 			list(FILTER ASM_SRCS EXCLUDE REGEX "/${DISABLED_OS}/")

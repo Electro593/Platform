@@ -61,13 +61,13 @@ Platform_LoadOpenGL(void)
 	Platform_OpenModuleBackend(&Egl);
 	if (!Platform_IsModuleBackendOpened(&Egl)) {
 		FPrintL("Failed to load libEGL.so!\n");
-		Sys_Exit(-1);
+		LinuxExit(-1);
 	}
 
 	Platform_OpenModuleBackend(&Gbm);
 	if (!Platform_IsModuleBackendOpened(&Gbm)) {
 		FPrintL("Failed to load gbm.so!\n");
-		Sys_Exit(-1);
+		LinuxExit(-1);
 	}
 
 	LoadGbm();
@@ -101,12 +101,12 @@ Platform_CreateWindow(string Name, u32 Width, u32 Height)
 vptr
 Platform_AllocateMemory(u64 Size)
 {
-	vptr Address = Sys_MMap(
+	vptr Address = LinuxMMap(
 		NULL,
 		Size,
 		SYS_PROT_READ | SYS_PROT_WRITE,
 		SYS_MAP_PRIVATE | SYS_MAP_ANONYMOUS,
-		SYS_FILE_NONE,
+		-1,
 		0
 	);
 	VALIDATE(Address, "Failed to map memory");
@@ -115,13 +115,13 @@ Platform_AllocateMemory(u64 Size)
 
 void
 Platform_FreeMemory(vptr Base, u64 Size)
-{ VALIDATE(Sys_MUnmap(Base, Size), "Failed to unmap memory"); }
+{ VALIDATE(LinuxMUnmap(Base, Size), "Failed to unmap memory"); }
 
 u64
 Platform_GetFileLength(file_handle FileHandle)
 {
 	sys_stat Stat;
-	s32		 Result = Sys_FileStat(FileHandle.FileDescriptor, &Stat);
+	s32		 Result = LinuxFileStat(FileHandle.FileDescriptor, &Stat);
 	VALIDATE(Result, "Failed to stat the file");
 	return Stat.Size;
 }
@@ -218,7 +218,7 @@ Platform_LockMutex(mutex_handle *Mutex)
 		// potentially re-locked) between then and now, futex will return EAGAIN
 		// immediately and we'll try again. Otherwise, we'll sleep until WAKE is
 		// signalled, at which point we'll try again.
-		s32 Result = Sys_Futex(Value, SYS_FUTEX_WAIT, 2, NULL, NULL, 0);
+		s32 Result = LinuxFutex(Value, SYS_FUTEX_WAIT, 2, NULL, NULL, 0);
 		if (Result < 0) Assert(Result == -SYS_EAGAIN || Result == -SYS_EINTR);
 	}
 }
@@ -234,7 +234,7 @@ Platform_UnlockMutex(mutex_handle *Mutex)
 	Assert(OldValue != 0);
 
 	// If it was contended, wake up a sleeping thread that was waiting on it.
-	if (OldValue == 2) Sys_Futex(Value, SYS_FUTEX_WAKE, 1, NULL, NULL, 0);
+	if (OldValue == 2) LinuxFutex(Value, SYS_FUTEX_WAKE, 1, NULL, NULL, 0);
 }
 
 b08
@@ -264,10 +264,10 @@ Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 	if ((OpenMode & FILE_APPEND) == FILE_APPEND) Flags |= SYS_OPEN_APPEND;
 	if ((OpenMode & FILE_CLEAR) == FILE_CLEAR) Flags |= SYS_OPEN_TRUNCATE;
 
-	s32 FD		= Sys_Open(FileName, Flags, Mode);
+	s32 FD		= LinuxOpen(FileName, Flags, Mode);
 	b08 Success = CHECK(FD);
 
-	FileHandle->FileDescriptor = Success ? FD : SYS_FILE_NONE;
+	FileHandle->FileDescriptor = Success ? FD : -1;
 
 	return Success;
 }
@@ -277,10 +277,10 @@ Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 {
 	if (Offset != (usize) -1)
 		VALIDATE(
-			Sys_Seek(FileHandle.FileDescriptor, Offset, SYS_SEEK_BEGINNING),
+			LinuxSeek(FileHandle.FileDescriptor, Offset, SYS_SEEK_BEGINNING),
 			"Failed to seek file"
 		);
-	s64 BytesRead = Sys_Read(FileHandle.FileDescriptor, Dest, Length);
+	s64 BytesRead = LinuxRead(FileHandle.FileDescriptor, Dest, Length);
 	VALIDATE(BytesRead, "Failed to read file");
 	return BytesRead;
 }
@@ -290,10 +290,10 @@ Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 {
 	if (Offset != (usize) -1)
 		VALIDATE(
-			Sys_Seek(FileHandle.FileDescriptor, Offset, SYS_SEEK_BEGINNING),
+			LinuxSeek(FileHandle.FileDescriptor, Offset, SYS_SEEK_BEGINNING),
 			"Failed to seek file"
 		);
-	s64 BytesWritten = Sys_Write(FileHandle.FileDescriptor, Src, Length);
+	s64 BytesWritten = LinuxWrite(FileHandle.FileDescriptor, Src, Length);
 	VALIDATE(BytesWritten, "Failed to write file");
 	return BytesWritten;
 }
@@ -302,7 +302,7 @@ void
 Platform_WriteConsole(string Message)
 {
 	VALIDATE(
-		Sys_Write(SYS_FILE_OUT, Message.Text, Message.Length),
+		LinuxWrite(SYS_STDOUT_FILENO, Message.Text, Message.Length),
 		"Failed to write to stdout"
 	);
 }
@@ -311,13 +311,13 @@ void
 Platform_WriteError(string Message, u32 Exit)
 {
 	// Can't validate here since Assert calls this
-	Sys_Write(SYS_FILE_ERR, Message.Text, Message.Length);
+	LinuxWrite(SYS_STDERR_FILENO, Message.Text, Message.Length);
 	if (Exit) Platform_Exit(Exit);
 }
 
 void
 Platform_CloseFile(file_handle FileHandle)
-{ VALIDATE(Sys_Close(FileHandle.FileDescriptor), "Failed to close the file"); }
+{ VALIDATE(LinuxClose(FileHandle.FileDescriptor), "Failed to close the file"); }
 
 b08
 Platform_GetFileTime(
@@ -337,7 +337,7 @@ Platform_GetFileTime(
 	if (LastAccessTime) MaskFlags |= SYS_STATX_MASK_ATIME;
 	if (LastWriteTime) MaskFlags |= SYS_STATX_MASK_MTIME;
 
-	s32 Result = Sys_StatX(
+	s32 Result = LinuxStatX(
 		FileHandle.FileDescriptor,
 		"",
 		SYS_STATX_FLAG_EMPTY_PATH,
@@ -363,7 +363,7 @@ timestamp
 Platform_GetTimestamp(void)
 {
 	timestamp Timestamp;
-	Sys_GetClockTime(SYS_CLOCK_MONOTONIC, &Timestamp.Value);
+	LinuxGetClockTime(SYS_CLOCK_MONOTONIC, &Timestamp.Value);
 	return Timestamp;
 }
 
@@ -404,7 +404,7 @@ Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 
 s32
 Platform_GetThreadId()
-{ return Sys_GetTid(); }
+{ return LinuxGetTid(); }
 
 b08
 Platform_IsModuleBackendOpened(platform_module *Module)
@@ -435,7 +435,7 @@ Platform_CloseModuleBackend(platform_module *Module)
 noreturn void
 Platform_Exit(u32 ExitCode)
 {
-	Sys_ExitGroup(ExitCode);
+	LinuxExitGroup(ExitCode);
 	while (1);
 }
 

@@ -359,7 +359,7 @@ InitEglWindow(egl * nonnull Egl, gbm_window * nonnull Gbm)
 			for (s32 PI = 0; PI < PlaneCount; PI++) {
 				BoFds[PI] = GbmBoGetFdForPlane(Bo, PI);
 				if (BoFds[PI] < 0) {
-					for (s32 PJ = 0; PJ < PI; PJ++) Sys_Close(BoFds[PJ]);
+					for (s32 PJ = 0; PJ < PI; PJ++) LinuxClose(BoFds[PJ]);
 					FPrintL(
 						"Failed to get gbm bo fd for plane %d: code %m\n",
 						PI,
@@ -440,7 +440,7 @@ InitEglWindow(egl * nonnull Egl, gbm_window * nonnull Gbm)
 				ImageAttribs
 			);
 
-			for (s32 PI = 0; PI < PlaneCount; PI++) Sys_Close(BoFds[PI]);
+			for (s32 PI = 0; PI < PlaneCount; PI++) LinuxClose(BoFds[PI]);
 
 			if (!EglWindow->Images[I]) {
 				FPrintL(

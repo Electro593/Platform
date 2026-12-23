@@ -592,7 +592,7 @@ Elf_LoadDynamicLoadSegment(
 
 	// Try to map the file portion into memory
 	if (Header->FileSize > 0) {
-		vptr Addr = Sys_MMap(
+		vptr Addr = LinuxMMap(
 			(vptr) ((usize) ProgBase & ~PageMask),
 			(Header->FileSize + Padding + PageMask) & ~PageMask,
 			Prot,
@@ -618,7 +618,7 @@ Elf_LoadDynamicLoadSegment(
 						& ~PageMask);
 			usize NoBitsExtra =
 				Header->MemSize - Header->FileSize - NoBitsPadding;
-			vptr Addr = Sys_MMap(
+			vptr Addr = LinuxMMap(
 				NoBitsBase,
 				NoBitsExtra,
 				Prot,
@@ -670,7 +670,7 @@ Elf_LoadSegments(elf_state *State)
 		elf_error Error = Elf_ReadSegments(State);
 		if (Error) return Error;
 
-		vptr Base = Sys_MMap(
+		vptr Base = LinuxMMap(
 			NULL,
 			State->ImageSize,
 			SYS_PROT_NONE,
@@ -711,7 +711,7 @@ Elf_FixPermsAfterReloc(elf_state *State)
 				| ((Header->Flags & ELF_SEGMENT_FLAG_WRITE) ? SYS_PROT_WRITE
 															: 0)
 				| ((Header->Flags & ELF_SEGMENT_FLAG_EXEC) ? SYS_PROT_EXEC : 0);
-			Sys_MProtect(
+			LinuxMProtect(
 				(vptr) ((usize) Data & ~PageMask),
 				(Header->MemSize + PageMask) & ~PageMask,
 				Prot
@@ -812,11 +812,11 @@ Elf_LoadWithDescriptor(
 	State->FileDescriptor = FileDescriptor;
 
 	sys_stat Stat;
-	s32		 StatResult = Sys_FileStat(State->FileDescriptor, &Stat);
+	s32		 StatResult = LinuxFileStat(State->FileDescriptor, &Stat);
 	if (StatResult < 0 && StatResult >= -4096) return ELF_ERROR_UNKNOWN;
 	State->FileSize = Stat.Size;
 
-	State->File = Sys_MMap(
+	State->File = LinuxMMap(
 		NULL,
 		State->FileSize,
 		SYS_PROT_READ,
@@ -841,8 +841,8 @@ Elf_LoadWithDescriptor(
 	Error = Elf_FixPermsAfterReloc(State);
 	if (Error) return Error;
 
-	Sys_MUnmap(State->File, State->FileSize);
-	Sys_Close(State->FileDescriptor);
+	LinuxMUnmap(State->File, State->FileSize);
+	LinuxClose(State->FileDescriptor);
 
 	return ELF_ERROR_SUCCESS;
 }
@@ -855,7 +855,7 @@ Elf_Load(elf_state *State, string FileName, c08 **EnvParams, usize PageSize)
 	State->FileName = FileName;
 	State->PageSize = PageSize;
 
-	u32 FD = Sys_Open(FileName.Text, SYS_OPEN_READONLY, 0);
+	u32 FD = LinuxOpen(FileName.Text, SYS_OPEN_READONLY, 0);
 	if (FD >= 0xFFFFF000) return ELF_ERROR_UNKNOWN;
 
 	return Elf_LoadWithDescriptor(State, FD, EnvParams, PageSize);
@@ -931,7 +931,7 @@ Elf_Unload(elf_state *State)
 		Dynamic++;
 	}
 
-	Sys_MUnmap(State->ImageAddress + State->VAddrOffset, State->ImageSize);
+	LinuxMUnmap(State->ImageAddress + State->VAddrOffset, State->ImageSize);
 
 	return ELF_ERROR_SUCCESS;
 }

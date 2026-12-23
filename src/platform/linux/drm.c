@@ -9,7 +9,6 @@
 
 #include <linux.h>
 #include <platform/linux/drm.h>
-#include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
@@ -19,7 +18,7 @@ DrmIoCtl(sys_fd Fd, usize Op, void * nonnull Data)
 {
 	s32 Result;
 	do {
-		Result = Sys_IoCtl(Fd, Op, Data);
+		Result = LinuxIoCtl(Fd, Op, Data);
 	} while (Result == -SYS_EINTR || Result == -SYS_EAGAIN);
 	return Result;
 }
@@ -47,7 +46,7 @@ IterateDrmNodes(heap * nonnull Heap, const sys_dev * nullable Dev)
 			SYS_DEV_MINOR(*Dev)
 		);
 
-	sys_fd DirFd = Sys_Open(
+	sys_fd DirFd = LinuxOpen(
 		DirName.Text,
 		SYS_OPEN_READONLY | SYS_OPEN_DIRECTORY | SYS_OPEN_CLOEXEC,
 		0
@@ -66,7 +65,7 @@ void
 FreeDrmNodeIterator(drm_node_iterator * nullable Iter)
 {
 	if (!Iter) return;
-	Sys_Close(Iter->DirFd);
+	LinuxClose(Iter->DirFd);
 	Heap_FreeA(Iter);
 }
 
@@ -84,7 +83,7 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 			);
 			Iter->Offset = 0;
 
-			ssize Result = Sys_GetDirEnts64(
+			ssize Result = LinuxGetDirEnts64(
 				Iter->DirFd,
 				(void *) (Iter->DirEntries + Iter->Size),
 				sizeof(Iter->DirEntries) - Iter->Size
@@ -105,7 +104,7 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 			continue;
 
 		Stack_Push();
-		sys_fd Fd = Sys_Open(
+		sys_fd Fd = LinuxOpen(
 			FStringL("/dev/dri/%s\0", Name).Text,
 			SYS_OPEN_READWRITE | SYS_OPEN_CLOEXEC,
 			0
@@ -114,9 +113,9 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 		if (Fd < 0) continue;
 
 		sys_stat Stat;
-		s32		 Result = Sys_FileStat(Fd, &Stat);
+		s32		 Result = LinuxFileStat(Fd, &Stat);
 		if (Result < 0 || !SYS_STAT_MODE_IS_CHARACTER(Stat.Mode)) {
-			Sys_Close(Fd);
+			LinuxClose(Fd);
 			continue;
 		}
 
@@ -124,7 +123,7 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 
 		Result = DrmIoCtl(Fd, SYS_DRM_IOCTL_VERSION, &Version);
 		if (Result < 0) {
-			Sys_Close(Fd);
+			LinuxClose(Fd);
 			continue;
 		}
 
@@ -134,22 +133,22 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 			SYS_DEV_MAJOR(Stat.SpecialDeviceId),
 			SYS_DEV_MINOR(Stat.SpecialDeviceId)
 		);
-		sys_fd GpuFd = Sys_Open(
+		sys_fd GpuFd = LinuxOpen(
 			GpuPath.Text,
 			SYS_OPEN_READONLY | SYS_OPEN_DIRECTORY | SYS_OPEN_CLOEXEC,
 			0
 		);
 		Stack_Pop();
 		if (GpuFd < 0) {
-			Sys_Close(Fd);
+			LinuxClose(Fd);
 			continue;
 		}
 
 		sys_stat GpuStat;
-		Result = Sys_FileStat(GpuFd, &GpuStat);
-		Sys_Close(GpuFd);
+		Result = LinuxFileStat(GpuFd, &GpuStat);
+		LinuxClose(GpuFd);
 		if (Result < 0) {
-			Sys_Close(Fd);
+			LinuxClose(Fd);
 			continue;
 		}
 
@@ -163,7 +162,7 @@ void
 FreeDrmNode(drm_node * nullable Device)
 {
 	if (!Device) return;
-	Sys_Close(Device->Fd);
+	LinuxClose(Device->Fd);
 	Heap_FreeA(Device);
 }
 

@@ -188,7 +188,7 @@ Platform_LoadModule(string Name)
 {
 	platform_module *Module;
 
-#ifdef _WIN32
+#ifdef _WINDOWS
 	#define PLATFORM_DYNLIB_SUFFIX ".dll"
 #else
 	#define PLATFORM_DYNLIB_SUFFIX ".so"

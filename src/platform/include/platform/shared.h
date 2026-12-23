@@ -20,7 +20,7 @@ typedef struct timestamp	timestamp;
 typedef struct mutex_handle mutex_handle;
 typedef struct file_handle	file_handle;
 
-#if defined(_WIN32)
+#if defined(_WINDOWS)
 
 	#include "win32.h"
 

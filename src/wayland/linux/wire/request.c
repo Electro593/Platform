@@ -128,7 +128,7 @@ WriteFile(request *Request, wl_file File, bool AllowOverflow)
 	Request->FileCount++;
 	if (Request->FileCountToSkip >= Request->FileCount) return;
 
-	sys_fd Result = Sys_Fcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
+	sys_fd Result = LinuxFcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
 	if (Result < 0) {
 		RequestArgError(
 			Request,
@@ -168,7 +168,7 @@ WriteFile(request *Request, wl_file File, bool AllowOverflow)
 	return;
 
 error:
-	Sys_Close(Result);
+	LinuxClose(Result);
 	return;
 }
 

@@ -32,7 +32,7 @@ IsSocketConnected(sys_fd Socket)
 
 	while (true) {
 		sys_pollfd Poll	  = {.Fd = Socket};
-		s32		   Result = Sys_Poll(&Poll, 1, 0);
+		s32		   Result = LinuxPoll(&Poll, 1, 0);
 		if (Result == -SYS_EINTR || Result == -SYS_EAGAIN) continue;
 		Assert(Result >= 0);
 		return !(Poll.RetEvents & (SYS_POLLHUP | SYS_POLLERR | SYS_POLLNVAL));
@@ -53,7 +53,7 @@ PollSocketForRead(sys_fd Socket, sys_fd EventFd, timeout Timeout)
 			{.Fd = Socket, .Events = SYS_POLLIN},
 			{.Fd = EventFd, .Events = SYS_POLLIN}
 		};
-		s32 Result = Sys_Poll(PollFds, ARRAY_COUNT(PollFds), Remaining);
+		s32 Result = LinuxPoll(PollFds, ARRAY_COUNT(PollFds), Remaining);
 
 		if (Result == -SYS_EINTR) {
 			if (!Timeout.Milli) return -SYS_ETIMEDOUT;
@@ -64,7 +64,7 @@ PollSocketForRead(sys_fd Socket, sys_fd EventFd, timeout Timeout)
 
 		u64 Event = 0;
 		if (PollFds[1].RetEvents & SYS_POLLIN)
-			Sys_Read(EventFd, &Event, sizeof(Event));
+			LinuxRead(EventFd, &Event, sizeof(Event));
 
 		if (PollFds[0].RetEvents & (SYS_POLLERR | SYS_POLLNVAL))
 			return -SYS_ECONNRESET;
@@ -89,7 +89,7 @@ PollSocketForWrite(sys_fd Socket, timeout Timeout)
 			return -SYS_ETIMEDOUT;
 
 		sys_pollfd Poll	  = {.Fd = Socket, .Events = SYS_POLLOUT};
-		s32		   Result = Sys_Poll(&Poll, 1, Remaining);
+		s32		   Result = LinuxPoll(&Poll, 1, Remaining);
 
 		if (Result == -SYS_EINTR) {
 			if (!Timeout.Milli) return -SYS_ETIMEDOUT;
@@ -112,7 +112,7 @@ ConnectToSocketByName(string Name)
 	sys_sockaddr_unix Address;
 	if (Name.Length >= sizeof(Address.Data)) return -SYS_EINVAL;
 
-	sys_fd Socket = Sys_Socket(
+	sys_fd Socket = LinuxSocket(
 		SYS_ADDRESS_FAMILY_UNIX,
 		SYS_SOCK_STREAM | SYS_SOCK_NONBLOCK,
 		0
@@ -124,13 +124,13 @@ ConnectToSocketByName(string Name)
 	Address.Data[Name.Length] = 0;
 
 	s32 Result =
-		Sys_Connect(Socket, (sys_sockaddr *) &Address, sizeof(Address));
+		LinuxConnect(Socket, (sys_sockaddr *) &Address, sizeof(Address));
 	if (Result == 0) return Socket;
 	if (Result == -SYS_EAGAIN || Result == -SYS_EINPROGRESS) {
 		if (!PollSocketForWrite(Socket, StartTimeout(100))) {
 			s32			Error;
 			sys_socklen ErrorLen = sizeof(Error);
-			Result				 = Sys_GetSockOpt(
+			Result				 = LinuxGetSockOpt(
 				Socket,
 				SYS_SOL_SOCKET,
 				SYS_SO_ERROR,
@@ -141,7 +141,7 @@ ConnectToSocketByName(string Name)
 		}
 	}
 
-	Sys_Close(Socket);
+	LinuxClose(Socket);
 	return -SYS_EINVAL;
 }
 
@@ -227,7 +227,7 @@ ReadFromSocket(
 	};
 
 	while (true) {
-		ssize Result = Sys_RecvMsg(
+		ssize Result = LinuxRecvMsg(
 			Socket,
 			&Message,
 			SYS_MSG_DONTWAIT | SYS_MSG_CMSG_CLOEXEC
@@ -262,7 +262,7 @@ ReadFromSocket(
 			Assert(FileBytesRead % sizeof(sys_fd) == 0);
 			if (FileBytesRead > *FilesSize || CTrunc) {
 				for (usize I = 0; I < FileBytesRead / sizeof(sys_fd); I++)
-					Sys_Close(((sys_fd *) Header->Data)[I]);
+					LinuxClose(((sys_fd *) Header->Data)[I]);
 				return -SYS_ENOMEM;
 			}
 			Mem_Cpy(Files, Header->Data, FileBytesRead);
@@ -324,7 +324,7 @@ WriteToSocket(
 
 	while (true) {
 		ssize Result =
-			Sys_SendMsg(Socket, &Message, SYS_MSG_DONTWAIT | SYS_MSG_NOSIGNAL);
+			LinuxSendMsg(Socket, &Message, SYS_MSG_DONTWAIT | SYS_MSG_NOSIGNAL);
 
 		if (Result == -SYS_EINTR) continue;
 		if (Result == -SYS_EAGAIN) return -SYS_EAGAIN;
@@ -336,7 +336,7 @@ WriteToSocket(
 		Assert(Result > 0);
 		if (Result <= 0) return -SYS_ECONNRESET;
 
-		for (usize I = 0; I < FileCount; I++) Sys_Close(((sys_fd *) Files)[I]);
+		for (usize I = 0; I < FileCount; I++) LinuxClose(((sys_fd *) Files)[I]);
 
 		Assert((usize) Result <= Message.IOVectors[0].Length);
 		*WordsSize = Result;
@@ -350,16 +350,16 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 {
 	Assert(Data);
 
-	sys_fd Fd = Sys_MemFdCreate("", SYS_MFD_CLOEXEC);
+	sys_fd Fd = LinuxMemFdCreate("", SYS_MFD_CLOEXEC);
 	if (Fd < 0) return nullptr;
 
 	usize BufferSize = PageSize * PageCount;
 	void *Buffer1 = nullptr, *Buffer2 = nullptr;
 
-	s32 Result = Sys_FTruncate(Fd, BufferSize);
+	s32 Result = LinuxFTruncate(Fd, BufferSize);
 	if (Result < 0) goto cleanup;
 
-	Buffer1 = Sys_MMap(
+	Buffer1 = LinuxMMap(
 		Data,
 		BufferSize,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -369,7 +369,7 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 	);
 	if ((usize) Buffer1 >= (usize) -SYS_MAX_ERRNO) goto cleanup;
 
-	Buffer2 = Sys_MMap(
+	Buffer2 = LinuxMMap(
 		(u08 *) Data + BufferSize,
 		BufferSize,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -379,15 +379,15 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 	);
 	if ((usize) Buffer2 >= (usize) -SYS_MAX_ERRNO) goto cleanup;
 
-	Sys_Close(Fd);
+	LinuxClose(Fd);
 	return Buffer1;
 
 cleanup:
 	if (Buffer2 && (usize) Buffer2 < (usize) -SYS_MAX_ERRNO)
-		Sys_MUnmap(Buffer2, BufferSize);
+		LinuxMUnmap(Buffer2, BufferSize);
 	if (Buffer1 && (usize) Buffer1 < (usize) -SYS_MAX_ERRNO)
-		Sys_MUnmap(Buffer1, BufferSize);
-	Sys_Close(Fd);
+		LinuxMUnmap(Buffer1, BufferSize);
+	LinuxClose(Fd);
 	return nullptr;
 }
 
@@ -397,9 +397,9 @@ WakeReaders(client *Client)
 	AtomicFetchAdd(&Client->InSerial, 1 << 1, ATOMIC_FENCE_STORE);
 
 	u64 Value = 1;
-	Sys_Write(Client->EventFd, &Value, sizeof(Value));
+	LinuxWrite(Client->EventFd, &Value, sizeof(Value));
 
-	s32 Result = Sys_Futex(
+	s32 Result = LinuxFutex(
 		&Client->InSerial,
 		SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
 		S32_MAX,
@@ -423,7 +423,7 @@ Disconnect(client *Client)
 	Assert(Client);
 	sys_fd Socket = AtomicFetchOr(&Client->Socket, S32_MIN, ATOMIC_FENCE_NONE);
 	if (Socket < 0) return false;
-	Sys_Shutdown(Socket, SYS_SHUT_RDWR);
+	LinuxShutdown(Socket, SYS_SHUT_RDWR);
 	WakeReaders(Client);
 	return true;
 }
@@ -502,7 +502,7 @@ WaitOnIn(client *Client, u32 Serial, timeout Timeout)
 	if (Timeout.Milli > 0 && !TimeoutRemainingTimespec(Timeout, &Remaining))
 		return false;
 
-	s32 Result = Sys_Futex(
+	s32 Result = LinuxFutex(
 		&Client->InSerial,
 		SYS_FUTEX_WAIT | SYS_FUTEX_PRIVATE_FLAG,
 		Serial,
@@ -535,7 +535,7 @@ void
 UnlockIn(client *Client)
 {
 	AtomicFetchAdd(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
-	s32 Result = Sys_Futex(
+	s32 Result = LinuxFutex(
 		&Client->InSerial,
 		SYS_FUTEX_WAKE | SYS_FUTEX_PRIVATE_FLAG,
 		S32_MAX,
@@ -556,7 +556,7 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 
 	usize HeapSize = Heap ? 0 : 16 * 1024 * 1024;
 	usize DataSize = HeapSize + 9 * PageSize;
-	void *Data	   = Sys_MMap(
+	void *Data	   = LinuxMMap(
 		nullptr,
 		DataSize,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -565,7 +565,7 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 		0
 	);
 	if ((usize) Data >= (usize) -SYS_MAX_ERRNO) {
-		Sys_Close(Socket);
+		LinuxClose(Socket);
 		return nullptr;
 	}
 
@@ -574,8 +574,8 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 
 	client *Client = Heap_AllocateA(Heap, sizeof(client));
 	if (!Client) {
-		Sys_MUnmap(Data, DataSize);
-		Sys_Close(Socket);
+		LinuxMUnmap(Data, DataSize);
+		LinuxClose(Socket);
 		return nullptr;
 	}
 
@@ -586,7 +586,7 @@ CreateClient(heap *Heap, sys_fd SocketFd, string SocketName)
 		.PageExp	= IntrinBitScanReverse(PageSize),
 		.BufferSize = PageSize,
 		.Socket		= Socket,
-		.EventFd	= Sys_EventFd2(0, SYS_EFD_NONBLOCK | SYS_EFD_CLOEXEC),
+		.EventFd	= LinuxEventFd2(0, SYS_EFD_NONBLOCK | SYS_EFD_CLOEXEC),
 		.RegisteredInterfaces = (void *) ((u08 *) Data + HeapSize),
 		.QueueCount			  = 1,
 		.InWords			  = CreateRingBuffer(
@@ -654,7 +654,7 @@ DestroyClient(client *Client)
 	Assert(Client->InFilesBase % sizeof(sys_fd) == 0);
 	Assert(Client->InFilesSize % sizeof(sys_fd) == 0);
 	for (usize I = 0; I < Client->InFilesSize / sizeof(sys_fd); I++)
-		Sys_Close(((sys_fd *) (Client->InFiles + Client->InFilesBase))[I]);
+		LinuxClose(((sys_fd *) (Client->InFiles + Client->InFilesBase))[I]);
 	Client->InFilesSize = 0;
 
 	if (Client->PartialEvent) {
@@ -664,7 +664,7 @@ DestroyClient(client *Client)
 		wl_file *Files		 = (wl_file *) (Event->Data + Event->WordCount);
 		usize	 FilesNeeded = Client->EventFileBytesNeeded / sizeof(wl_file);
 		for (usize I = 0; I < Event->FileCount - FilesNeeded; I++)
-			Sys_Close(Files[I]);
+			LinuxClose(Files[I]);
 
 		Client->PartialEvent = nullptr;
 		Heap_FreeA(Event);
@@ -675,7 +675,7 @@ DestroyClient(client *Client)
 	Assert(Client->OutFilesBase % sizeof(sys_fd) == 0);
 	Assert(Client->OutFilesSize % sizeof(sys_fd) == 0);
 	for (usize I = 0; I < Client->OutFilesSize / sizeof(sys_fd); I++)
-		Sys_Close(((sys_fd *) (Client->OutFiles + Client->OutFilesBase))[I]);
+		LinuxClose(((sys_fd *) (Client->OutFiles + Client->OutFilesBase))[I]);
 	Client->OutFilesSize = 0;
 	Platform_UnlockMutex(&Client->OutLock);
 
@@ -685,8 +685,8 @@ DestroyClient(client *Client)
 void
 FreeClient(client *Client)
 {
-	Sys_Close(Client->EventFd);
-	Sys_Close(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);
+	LinuxClose(Client->EventFd);
+	LinuxClose(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);
 
 	Platform_DestroyMutex(&Client->OutLock);
 	Platform_DestroyMutex(&Client->IdLock);
@@ -699,7 +699,7 @@ FreeClient(client *Client)
 	usize DataSize = Client->DataSize;
 
 	Heap_FreeA(Client);
-	Sys_MUnmap(Data, DataSize);
+	LinuxMUnmap(Data, DataSize);
 }
 
 void

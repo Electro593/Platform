@@ -43,7 +43,7 @@ Loader_ResolveModuleName(c08 *ModuleName)
 	}
 
 	char Cwd[4096];
-	Sys_GetCwd(Cwd, 4096);
+	LinuxGetCwd(Cwd, 4096);
 
 	string CwdStr = CString(Cwd);
 
@@ -184,7 +184,7 @@ Loader_LoadUtil()
 
 	elf_state UtilElf = {0};
 	// 	elf_error Error	  = Elf_Load(&UtilElf, Name, _G.EnvParams, _G.PageSize);
-	// 	if (Error) Sys_Exit(-1);
+	// 	if (Error) LinuxExit(-1);
 
 	// 	platform_module UtilPlatformModule = {0};
 	// 	Elf_GetProcAddress(&UtilElf, "Load", (vptr *) &UtilPlatformModule.Load);
@@ -236,7 +236,7 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 
 	elf_state UtilElf = Loader_LoadUtil();
 
-	vptr HeapBase = Sys_MMap(
+	vptr HeapBase = LinuxMMap(
 		NULL,
 		1024 * 1024,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -288,8 +288,8 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 			EnvParams,
 			_G.PageSize
 		);
-		Sys_Close(FileDescriptor);
-		if (Error) Sys_Exit(-2);
+		LinuxClose(FileDescriptor);
+		if (Error) LinuxExit(-2);
 	} else if (FileDescriptor != -1) {
 		Error = Elf_LoadWithDescriptor(
 			&ProgramElf,
@@ -297,7 +297,7 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 			EnvParams,
 			_G.PageSize
 		);
-		if (Error) Sys_Exit(-2);
+		if (Error) LinuxExit(-2);
 	} else {
 		Error = Elf_Load(
 			&ProgramElf,
@@ -305,7 +305,7 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 			_G.EnvParams,
 			_G.PageSize
 		);
-		if (Error) Sys_Exit(-2);
+		if (Error) LinuxExit(-2);
 	}
 
 	ProgramElf.FileName = _G.AbsoluteProgramName;

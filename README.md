@@ -16,7 +16,7 @@ I believe that the best way to learn is to go as low-level as practically possib
 
 The build system treats directories within root `src` and `Platform/src` folders as modules, automatically detecting them and compiling based on the `main.c` present in each. Each module must be a unity build, e.g., all source and header files must be included into `main.c`. Below is a list of the provided modules:
 
-* `platform`: This is the base module which (hot)loads and runs modules. It contains code for each supported platform, such as `linux` and `win32`, each of which interfacing with their respective kernel-provided functions. See [Platform's README](./docs/platform.md) for more details.
+* `platform`: This is the base module which (hot)loads and runs modules. It contains code for each supported platform, such as `linux` and `windows`, each of which interfacing with their respective kernel-provided functions. See [Platform's README](./docs/platform.md) for more details.
 * `template`: This is not a true module, but rather acts as a convenient way to jumpstart a new one. Simply copy the template and substitute `$module$` with the module's name, keeping casing consistent. Then you should be ready to go!
 * `util`: Contains a variety of utilities, libraries, and libc replacements that are generally useful for any project. See [Util's README](./docs/util.md) for more details on what it provides.
 Some modules are ignored, such as `Platform/src/template`, since it's used to quickstart a new module by copying it and substituting `$MODULE$` with the module's name (respecting casing).

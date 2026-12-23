@@ -27,19 +27,19 @@ HandleLegacyFormatsDone(wl_callback * nonnull This, unused wl_uint Data)
 
 	Tracker->LegacyCallback = nullptr;
 
-	Tracker->LegacyFormatTableFd = Sys_MemFdCreate("", SYS_MFD_CLOEXEC);
+	Tracker->LegacyFormatTableFd = LinuxMemFdCreate("", SYS_MFD_CLOEXEC);
 	if (Tracker->LegacyFormatTableFd < 0) return;
 
 	Tracker->LegacyFormatTableSize =
 		Tracker->LegacyFormatMap.EntryCount * Tracker->LegacyFormatMap.KeySize;
 
-	s32 Result = Sys_FTruncate(
+	s32 Result = LinuxFTruncate(
 		Tracker->LegacyFormatTableFd,
 		Tracker->LegacyFormatTableSize
 	);
 	if (Result < 0) return;
 
-	Tracker->LegacyFormatTable = Sys_MMap(
+	Tracker->LegacyFormatTable = LinuxMMap(
 		nullptr,
 		Tracker->LegacyFormatTableSize,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -59,7 +59,7 @@ HandleLegacyFormatsDone(wl_callback * nonnull This, unused wl_uint Data)
 	)
 		Tracker->LegacyFormatTable[I++] = It;
 
-	Sys_MProtect(
+	LinuxMProtect(
 		Tracker->LegacyFormatTable,
 		Tracker->LegacyFormatTableSize,
 		SYS_PROT_READ
@@ -79,7 +79,7 @@ HandleLegacyFeedbackDone(wl_callback * nonnull This, unused wl_uint Data)
 	AcquireZwpLinuxDmabufFeedbackV1State(Tracker);
 	zwp_linux_dmabuf_v1_feedback_state *State = &Tracker->State;
 
-	State->FormatTable = Sys_MMap(
+	State->FormatTable = LinuxMMap(
 		nullptr,
 		Dmabuf->LegacyFormatTableSize,
 		SYS_PROT_READ,
@@ -202,9 +202,9 @@ DestroyZwpLinuxDmabufV1Tracker(zwp_linux_dmabuf_v1_tracker * nonnull Tracker)
 
 	HashMap_Free(&Tracker->LegacyFormatMap);
 	if (Tracker->LegacyFormatTable)
-		Sys_MUnmap(Tracker->LegacyFormatTable, Tracker->LegacyFormatTableSize);
+		LinuxMUnmap(Tracker->LegacyFormatTable, Tracker->LegacyFormatTableSize);
 	if (Tracker->LegacyFormatTableFd >= 0)
-		Sys_Close(Tracker->LegacyFormatTableFd);
+		LinuxClose(Tracker->LegacyFormatTableFd);
 
 	Heap_FreeA(Tracker);
 }
@@ -242,7 +242,7 @@ HandleZwpLinuxDmabufFeedbackV1Done(zwp_linux_dmabuf_feedback_v1 * nonnull This)
 
 	if (Tracker->Pending.FormatTableSize) {
 		if (Tracker->State.FormatTable)
-			Sys_MUnmap(
+			LinuxMUnmap(
 				Tracker->State.FormatTable,
 				Tracker->State.FormatTableSize
 			);
@@ -267,19 +267,19 @@ HandleZwpLinuxDmabufFeedbackV1FormatTable(
 	zwp_linux_dmabuf_v1_feedback_tracker *Tracker = This->UserData;
 
 	if (Tracker->Pending.FormatTable)
-		Sys_MUnmap(
+		LinuxMUnmap(
 			Tracker->Pending.FormatTable,
 			Tracker->Pending.FormatTableSize
 		);
 
 	Tracker->Pending.FormatTableSize = Size;
 	Tracker->Pending.FormatTable =
-		Sys_MMap(nullptr, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
+		LinuxMMap(nullptr, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
 
 	if ((usize) Tracker->Pending.FormatTable >= (usize) -SYS_MAX_ERRNO)
 		Tracker->Pending.FormatTable = nullptr;
 
-	Sys_Close(Fd);
+	LinuxClose(Fd);
 }
 
 static void
@@ -442,7 +442,7 @@ DestroyZwpLinuxDmabufFeedbackV1Tracker(
 	}
 	ArrayList_Free(&Tracker->Pending.Tranches);
 	if (Tracker->Pending.FormatTable)
-		Sys_MUnmap(
+		LinuxMUnmap(
 			Tracker->Pending.FormatTable,
 			Tracker->Pending.FormatTableSize
 		);
@@ -453,7 +453,7 @@ DestroyZwpLinuxDmabufFeedbackV1Tracker(
 	}
 	ArrayList_Free(&Tracker->State.Tranches);
 	if (Tracker->State.FormatTable)
-		Sys_MUnmap(Tracker->State.FormatTable, Tracker->State.FormatTableSize);
+		LinuxMUnmap(Tracker->State.FormatTable, Tracker->State.FormatTableSize);
 
 	Platform_DestroyMutex(&Tracker->Lock);
 	Heap_FreeA(Tracker);

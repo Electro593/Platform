@@ -34,7 +34,7 @@
 #define SECTION_START(Name) __start_##Name
 #define SECTION_END(Name)	__stop_##Name
 
-#if defined(_WIN32)
+#if defined(_WINDOWS)
 	#define section(Name) [[gnu::__section__(#Name "$m")]]
 	#define DEFINE_SECTION(Name, Type)          \
 		[[gnu::__section__(#Name "$a")]]        \
@@ -279,6 +279,6 @@ AssertNonnullConst(const void * nullable Value)
 	return (const void * nonnull) Value;
 }
 
-#ifdef _WIN32
+#ifdef _WINDOWS
 __declspec(selectany) s32 _fltused;
 #endif

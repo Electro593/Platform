@@ -10,6 +10,7 @@
 #include "alloc.h"
 
 #include <platform/platform.h>
+#include <os.h>
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/array.h>
@@ -161,7 +162,7 @@ BumpAllocNew(bump_alloc *BumpAlloc, usize Size, usize Align)
 			Align
 		);
 
-		BlockData = (usize) Platform_AllocateMemory(Capacity);
+		BlockData = (usize) OsAlloc(Capacity);
 		if (!BlockData) return nullarr;
 
 		Block  = (bump_alloc_block *) (BlockData + Capacity) - 1;
@@ -278,7 +279,7 @@ BumpAllocator(
 				usize Base = (usize) Block->Data;
 				if (Base <= Start && End <= Base + Block->Size) break;
 				bump_alloc_block *Prev = Block->Prev;
-				Platform_FreeMemory(
+				OsFree(
 					Block->Data,
 					Block->Capacity + sizeof(*Block)
 				);
@@ -295,7 +296,7 @@ BumpAllocator(
 		case ALLOC_RESET: {
 			while (Block->Prev) {
 				bump_alloc_block *Prev = Block->Prev;
-				Platform_FreeMemory(
+				OsFree(
 					Block->Data,
 					Block->Capacity + sizeof(*Block)
 				);
@@ -311,13 +312,13 @@ BumpAllocator(
 		case ALLOC_DESTROY: {
 			while (Block->Prev) {
 				bump_alloc_block *Prev = Block->Prev;
-				Platform_FreeMemory(
+				OsFree(
 					Block->Data,
 					Block->Capacity + sizeof(*Block)
 				);
 				Block = Prev;
 			}
-			Platform_FreeMemory(
+			OsFree(
 				Block->Data,
 				Block->Capacity + sizeof(*Block) + sizeof(*BumpAlloc)
 			);
@@ -369,7 +370,7 @@ CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign)
 
 	allocator Allocator = {.Proc = BumpAllocator};
 
-	void *Data = Platform_AllocateMemory(InitialCapacity);
+	void *Data = OsAlloc(InitialCapacity);
 	if (!Data) return Allocator;
 
 	bump_alloc_block *Block =

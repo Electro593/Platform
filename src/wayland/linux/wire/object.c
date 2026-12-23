@@ -348,7 +348,7 @@ AllocateChunk(client *Client, u32 Id)
 	usize Size = (usize) 1 << SizeExp;
 	Size	   = ALIGN_UP(Size, 1 << Client->PageExp);
 
-	void *Data = Sys_MMap(
+	void *Data = LinuxMMap(
 		nullptr,
 		Size,
 		SYS_PROT_READ | SYS_PROT_WRITE,
@@ -647,10 +647,11 @@ FreeDisplayObject(struct client *Client)
 
 	void *Chunk = AtomicFetch(&Client->ObjectRefChunks[0], ATOMIC_FENCE_NONE);
 	if (Chunk)
-		Sys_MUnmap(Chunk, (usize) 1 << (ChunkShift + CHUNK_SIZE_MIN_EXP));
+		LinuxMUnmap(Chunk, (usize) 1 << (ChunkShift + CHUNK_SIZE_MIN_EXP));
 	for (usize I = ChunkShift + 1; I < CLIENT_CHUNK_COUNT; I++) {
 		Chunk = AtomicFetch(&Client->ObjectRefChunks[I], ATOMIC_FENCE_NONE);
-		if (Chunk) Sys_MUnmap(Chunk, (usize) 1 << (I - 1 + CHUNK_SIZE_MIN_EXP));
+		if (Chunk)
+			LinuxMUnmap(Chunk, (usize) 1 << (I - 1 + CHUNK_SIZE_MIN_EXP));
 	}
 
 	Chunk = AtomicFetch(
@@ -658,13 +659,14 @@ FreeDisplayObject(struct client *Client)
 		ATOMIC_FENCE_NONE
 	);
 	if (Chunk)
-		Sys_MUnmap(Chunk, (usize) 1 << (ChunkShift + CHUNK_SIZE_MIN_EXP));
+		LinuxMUnmap(Chunk, (usize) 1 << (ChunkShift + CHUNK_SIZE_MIN_EXP));
 	for (usize I = ChunkShift + 1; I < SERVER_CHUNK_COUNT; I++) {
 		Chunk = AtomicFetch(
 			&Client->ObjectRefChunks[CLIENT_CHUNK_COUNT + I],
 			ATOMIC_FENCE_NONE
 		);
-		if (Chunk) Sys_MUnmap(Chunk, (usize) 1 << (I - 1 + CHUNK_SIZE_MIN_EXP));
+		if (Chunk)
+			LinuxMUnmap(Chunk, (usize) 1 << (I - 1 + CHUNK_SIZE_MIN_EXP));
 	}
 
 	Heap_FreeA(Client->Display);

@@ -17,7 +17,7 @@
 #include <util/set.h>
 #include <util/string.h>
 #include <util/vector.h>
-#include <win32.h>
+#include <windows.h>
 
 platform_state _G;
 

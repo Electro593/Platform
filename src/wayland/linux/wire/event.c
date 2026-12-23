@@ -132,7 +132,7 @@ DestroyEvent(client *Client, event *Event, bool Dispatched, bool Handled)
 			case 'u': WI++; break;
 			case 'r': WI++; break;
 			case 'f':
-				if (!Handled) Sys_Close(Files[FI++]);
+				if (!Handled) LinuxClose(Files[FI++]);
 				break;
 			case 's':
 				usize StringLength = Words[WI++];
@@ -645,7 +645,7 @@ cleanup:
 	wl_file *Files		 = (wl_file *) (Event->Data + Event->WordCount);
 	usize	 FilesNeeded = Client->EventFileBytesNeeded / sizeof(wl_file);
 	for (usize I = 0; I < Event->FileCount - FilesNeeded; I++)
-		Sys_Close(Files[I]);
+		LinuxClose(Files[I]);
 
 	Heap_FreeA(Event);
 

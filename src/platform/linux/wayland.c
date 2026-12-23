@@ -146,7 +146,7 @@ ReinitBuffers(
 				Modifier >> 32,
 				Modifier & 0xFFFFFFFF
 			);
-			Sys_Close(Fd);
+			LinuxClose(Fd);
 		}
 
 		SurfaceState->Buffers[I] = AssertNonnull(CreateZwpLinuxDmabufV1Buffer(
@@ -212,7 +212,7 @@ HandleFrame(wl_callback * nonnull This, unused wl_uint Data)
 	surface_state *SurfaceState = This->UserData;
 
 	u64 Value = 1;
-	Sys_Write(SurfaceState->FrameEvent, &Value, sizeof(Value));
+	LinuxWrite(SurfaceState->FrameEvent, &Value, sizeof(Value));
 }
 
 static void
@@ -341,8 +341,8 @@ HandleKeyboardKeymap(
 	SeatState->KeymapFormat = Format;
 	SeatState->KeymapSize	= Size;
 	SeatState->KeymapData =
-		Sys_MMap(nullptr, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
-	Sys_Close(Fd);
+		LinuxMMap(nullptr, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
+	LinuxClose(Fd);
 
 	if ((usize) SeatState->KeymapData >= (usize) -SYS_MAX_ERRNO) {
 		SeatState->KeymapData = nullptr;
@@ -410,7 +410,7 @@ HandleSeatCapabilities(wl_seat * nonnull This, wl_seat_capability Capabilities)
 		SeatState->Keyboard->UserData	= SeatState;
 	} else if (!HasKeyboard && SeatState->Keyboard) {
 		if (SeatState->KeymapData) {
-			Sys_MUnmap(SeatState->KeymapData, SeatState->KeymapSize);
+			LinuxMUnmap(SeatState->KeymapData, SeatState->KeymapSize);
 			SeatState->KeymapFormat = 0;
 			SeatState->KeymapSize	= 0;
 			SeatState->KeymapData	= nullptr;
@@ -567,7 +567,7 @@ HandleDisplayError(
 		FPrintL(
 			"[ERROR] [%d] [Wayland] object error in %s-v%u@%u: code %d: "
 			"%s\n",
-			Sys_GetTid(),
+			LinuxGetTid(),
 			Object->Interface->Name,
 			Object->Version,
 			Object->Id,
@@ -578,7 +578,7 @@ HandleDisplayError(
 		FPrintL(
 			"[ERROR] [%d] [Wayland] error in destroyed object: code %d: "
 			"%s\n",
-			Sys_GetTid(),
+			LinuxGetTid(),
 			Code,
 			Message
 		);
@@ -596,7 +596,7 @@ HandleClientError(
 	if (Object)
 		FPrintL(
 			"[ERROR] [%d] [Wayland] client error in %s-v%u@%u: %s: %s\n",
-			Sys_GetTid(),
+			LinuxGetTid(),
 			Object->Interface->Name,
 			Object->Version,
 			Object->Id,
@@ -606,7 +606,7 @@ HandleClientError(
 	else
 		FPrintL(
 			"[ERROR] [%d] [Wayland] client error: %s: %s\n",
-			Sys_GetTid(),
+			LinuxGetTid(),
 			WlClientErrorName(Code),
 			Message
 		);
@@ -627,7 +627,7 @@ HandleClientDebug(
 	// FUTURE: Thread names
 	FPrintL(
 		"[DEBUG] [%d] [Wayland] %s: %s-v%u@%u.%s(%s)\n",
-		Sys_GetTid(),
+		LinuxGetTid(),
 		WlDebugKindName(Kind),
 		Interface->Name,
 		Version,
@@ -698,12 +698,12 @@ CreateWaylandDisplay(heap * nonnull Heap)
 			  & ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING))
 			continue;
 
-		sys_fd Fd = Sys_Fcntl(Tranche->Device->Fd, SYS_F_DUPFD_CLOEXEC, 0);
+		sys_fd Fd = LinuxFcntl(Tranche->Device->Fd, SYS_F_DUPFD_CLOEXEC, 0);
 		if (Fd < 0) continue;
 
 		gbm_device *GbmDevice = GbmCreateDevice(Fd);
 		if (!GbmDevice) {
-			Sys_Close(Fd);
+			LinuxClose(Fd);
 			continue;
 		}
 		State->GbmDevice = GbmDevice;
@@ -712,7 +712,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 		if (!State->Egl) {
 			GbmDeviceDestroy(State->GbmDevice);
 			State->GbmDevice = nullptr;
-			Sys_Close(Fd);
+			LinuxClose(Fd);
 			continue;
 		}
 
@@ -753,7 +753,7 @@ DestroyWaylandDisplay(wl_display * nullable Display)
 	if (State->GbmDevice) {
 		sys_fd Fd = GbmDeviceGetFd(State->GbmDevice);
 		GbmDeviceDestroy(State->GbmDevice);
-		Sys_Close(Fd);
+		LinuxClose(Fd);
 	}
 
 	HashMap_Free(&State->Globals);
@@ -771,7 +771,7 @@ CreateWaylandSurface(
 {
 	if (!Display->IsConnected(Display)) return nullptr;
 
-	sys_fd EventFd = Sys_EventFd2(1, SYS_EFD_CLOEXEC);
+	sys_fd EventFd = LinuxEventFd2(1, SYS_EFD_CLOEXEC);
 	if (EventFd < 0) return nullptr;
 
 	display_state *State = Display->UserData;
@@ -841,8 +841,8 @@ DestroyWaylandSurface(wl_surface * nullable Surface)
 	surface_state *SurfaceState = Surface->UserData;
 
 	u64 Value = 1;
-	Sys_Write(SurfaceState->FrameEvent, &Value, sizeof(Value));
-	Sys_Close(SurfaceState->FrameEvent);
+	LinuxWrite(SurfaceState->FrameEvent, &Value, sizeof(Value));
+	LinuxClose(SurfaceState->FrameEvent);
 
 	DestroyZwpLinuxDmabufFeedbackV1Tracker(SurfaceState->Feedback);
 
@@ -875,7 +875,7 @@ SwapWaylandBuffers(wl_surface * nonnull Surface)
 	surface_state *SurfaceState = Surface->UserData;
 
 	u64 Value = 0;
-	while (!Value) Sys_Read(SurfaceState->FrameEvent, &Value, sizeof(Value));
+	while (!Value) LinuxRead(SurfaceState->FrameEvent, &Value, sizeof(Value));
 
 	RenderFrame(State, SurfaceState);
 }

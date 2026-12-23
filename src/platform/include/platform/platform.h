@@ -45,7 +45,7 @@ struct platform_module {
 
 	datetime LastWriteTime;
 
-#ifdef _WIN32
+#ifdef _WINDOWS
 	win32_module
 #else
 	vptr
