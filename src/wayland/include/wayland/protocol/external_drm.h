@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "../../../wire/macro.h"
+#include "../../../linux/wire/macro.h"
 #include "core.h"
 
 typedef enum wl_drm_error {
