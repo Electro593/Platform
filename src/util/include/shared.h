@@ -9,16 +9,24 @@
 
 #pragma once
 
-#define atomic			_Atomic
-#define defer			_Defer
+#define atomic		_Atomic
+#define bitint(N)	_BitInt(N)
+#define defer		_Defer
+#define generic		_Generic
+#define nonnull		_Nonnull
+#define nullable	_Nullable
+#define pragma(...) _Pragma(__VA_ARGS__)
+
+#define constructor		[[gnu::__constructor__]]
 #define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
+#define destructor		[[gnu::__destructor__]]
 #define fallthrough		[[__fallthrough__]]
 #define nodiscard(...)	[[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]
 #define noreturn		[[__noreturn__]]
 #define reproducible	[[__reproducible__]]
 #define unsequenced		[[__unsequenced__]]
 #define unused			[[__maybe_unused__]]
-#define pragma(...)		_Pragma(__VA_ARGS__)
+#define used			[[gnu::__used__, gnu::__retain__]]
 
 #define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
 #define offsetof				OFFSET_OF
@@ -27,107 +35,41 @@
 #define SECTION_END(Name)	__stop_##Name
 
 #if defined(_WIN32)
-
-	#define PUSH_WARNINGS()				pragma("warning(push)")
-	#define POP_WARNINGS()				pragma("warning(pop)")
-	#define CLEAR_DEPRECATION_WARNING() pragma("warning(disable: 4996)")
-
-	#define section(Name) __declspec(allocate(#Name "$m"))
-	#define DECLARE_SECTION(Name, ...)                       \
-		pragma("section(\"" #Name "$a\", " #__VA_ARGS__ ")") \
-		pragma("section(\"" #Name "$m\", " #__VA_ARGS__ ")") \
-		pragma("section(\"" #Name "$z\", " #__VA_ARGS__ ")")
-	#define DEFINE_SECTION(Name, Type)                                          \
-		__declspec(allocate(#Name "$a"))                                        \
-		const Type									SECTION_START(Name)[] = {}; \
-		__declspec(allocate(#Name "$z")) const Type SECTION_END(Name)[]	  = {};
-
-	#pragma section(".CRT$XCU", read)
-	#pragma section(".CRT$XPU", read)
-	#define constructor __declspec(allocate(".CRT$XCU"))
-	#define destructor	__declspec(allocate(".CRT$XPU"))
-
-	#pragma intrinsic(memset)
-	#pragma intrinsic(memcpy)
-	#pragma intrinsic(memmove)
-	#pragma intrinsic(memcmp)
-void *memset(void *Dest, s32 Byte, usize Count);
-void *memcpy(void * restrict Dest, const void * restrict Src, usize Count);
-void *memmove(void *Dest, const void *Src, usize Count);
-s32 memcmp(const void *Lhs, const void *Rhs, usize Count);
-	#define MemSet	memset
-	#define MemCpy	memcpy
-	#define MemMove memmove
-	#define MemCmp	memcmp
+	#define section(Name) [[gnu::__section__(#Name "$m")]]
+	#define DEFINE_SECTION(Name, Type)          \
+		[[gnu::__section__(#Name "$a")]]        \
+		used const Type SECTION_START(Name)[0]; \
+		[[gnu::__section__(#Name "$z")]]        \
+		used const Type SECTION_END(Name)[0];
 
 	#define exported __declspec(dllexport)
-	#define nonnull
-	#define nullable
-	#define used
-
 #else
-
-	#define PUSH_WARNINGS() pragma("GCC diagnostic push")
-	#define POP_WARNINGS()	pragma("GCC diagnostic pop")
-	#define CLEAR_DEPRECATION_WARNING()                                \
-		pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
-
 	#define section(Name) [[gnu::__section__(#Name)]]
-	#define DECLARE_SECTION(Name, ...)
 	#define DEFINE_SECTION(Name, Type)           \
 		extern const Type SECTION_START(Name)[]; \
 		extern const Type SECTION_END(Name)[];
 
-	#define constructor [[gnu::constructor]]
-	#define destructor	[[gnu::destructor]]
-
 	#define exported [[gnu::visibility("default")]]
-	#define nonnull	 _Nonnull
-	#define nullable _Nullable
-	#define used	 [[gnu::used, gnu::retain]]
-
 #endif
 
-typedef signed char	  s08;
-typedef unsigned char u08;
-static_assert(sizeof(s08) == 1, "s08 must be 8-bit!");
-static_assert(sizeof(u08) == 1, "u08 must be 8-bit!");
+#define PUSH_WARNINGS() pragma("GCC diagnostic push")
+#define POP_WARNINGS()	pragma("GCC diagnostic pop")
+#define CLEAR_DEPRECATION_WARNING()                                \
+	pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
 
-typedef signed short   s16;
-typedef unsigned short u16;
-static_assert(sizeof(s16) == 2, "s16 must be 16-bit!");
-static_assert(sizeof(u16) == 2, "u16 must be 16-bit!");
-
-typedef signed int	 s32;
-typedef unsigned int u32;
-static_assert(sizeof(s32) == 4, "s32 must be 32-bit!");
-static_assert(sizeof(u32) == 4, "u32 must be 32-bit!");
-
-#if _WORD_SIZE == 64
-	#ifdef _WIN32
-typedef signed long long   s64;
-typedef unsigned long long u64;
-	#else
-typedef signed long	  s64;
-typedef unsigned long u64;
-	#endif
-static_assert(sizeof(s64) == 8, "s64 must be 64-bit!");
-static_assert(sizeof(u64) == 8, "u64 must be 64-bit!");
-#endif
-
-#if _WORD_SIZE == 64
-typedef s64 ssize;
-typedef u64 usize;
-
-typedef s32 shalf;
-typedef u32 uhalf;
-#else
-typedef s32 ssize;
-typedef u32 usize;
-
-typedef s16 shalf;
-typedef u16 uhalf;
-#endif
+#define SIZE_BITS __SIZE_WIDTH__
+typedef __INT8_TYPE__	 s08;
+typedef __UINT8_TYPE__	 u08;
+typedef __INT16_TYPE__	 s16;
+typedef __UINT16_TYPE__	 u16;
+typedef __INT32_TYPE__	 s32;
+typedef __UINT32_TYPE__	 u32;
+typedef __INT64_TYPE__	 s64;
+typedef __UINT64_TYPE__	 u64;
+typedef __PTRDIFF_TYPE__ ssize;
+typedef __SIZE_TYPE__	 usize;
+typedef bitint(SIZE_BITS / 2) shalf;
+typedef unsigned bitint(SIZE_BITS / 2) uhalf;
 
 typedef float  r32;
 typedef double r64;
@@ -146,7 +88,7 @@ typedef char c08;
 typedef u16	 c16;
 typedef u32	 c32;
 
-#define SIZE_ALIGN_EXP (_WORD_SIZE == 64 ? 3 : 2)
+#define SIZE_ALIGN_EXP (SIZE_BITS == 64 ? 3 : 2)
 
 #define FORCE_CAST(OldType, Constant, NewType) \
 	(((union {                                 \
@@ -294,7 +236,7 @@ typedef usize (*hash_func)(vptr Data, vptr Param);
 #include <util/intrin.h>
 
 #ifdef _DEBUG
-extern void Platform_Assert(
+exported extern void Platform_Assert(
 	const char *File,
 	u32			Line,
 	const char *Expression,
@@ -338,9 +280,5 @@ AssertNonnullConst(const void * nullable Value)
 }
 
 #ifdef _WIN32
-s32 _fltused;
-
-s32
-DllMainCRTStartup()
-{ return TRUE; }
+__declspec(selectany) s32 _fltused;
 #endif

@@ -396,9 +396,9 @@ void
 Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 {
 #ifdef _USE_LOADER
-	*ProcOut = Loader_GetSymbol(Module->ELF, Name);
+	*ProcOut = Loader_GetSymbol(Module->Backend, Name);
 #else
-	*ProcOut = dlsym(Module->ELF, Name);
+	*ProcOut = dlsym(Module->Backend, Name);
 #endif
 }
 
@@ -408,16 +408,16 @@ Platform_GetThreadId()
 
 b08
 Platform_IsModuleBackendOpened(platform_module *Module)
-{ return Module->ELF != NULL; }
+{ return Module->Backend != NULL; }
 
 void
 Platform_OpenModuleBackend(platform_module *Module)
 {
 #ifdef _USE_LOADER
-	Module->ELF = Loader_OpenShared(Module->FileName);
+	Module->Backend = Loader_OpenShared(Module->FileName);
 #else
-	Module->ELF = dlopen(Module->FileName, SYS_RTLD_LAZY | SYS_RTLD_GLOBAL);
-	if (!Module->ELF) Platform_WriteError(CString((c08 *) dlerror()), 1);
+	Module->Backend = dlopen(Module->FileName, SYS_RTLD_LAZY | SYS_RTLD_GLOBAL);
+	if (!Module->Backend) Platform_WriteError(CString((c08 *) dlerror()), 1);
 #endif
 }
 
@@ -425,11 +425,11 @@ void
 Platform_CloseModuleBackend(platform_module *Module)
 {
 #ifdef _USE_LOADER
-	Loader_CloseShared(Module->ELF);
+	Loader_CloseShared(Module->Backend);
 #else
-	dlclose(Module->ELF);
+	dlclose(Module->Backend);
 #endif
-	Module->ELF = NULL;
+	Module->Backend = NULL;
 }
 
 noreturn void

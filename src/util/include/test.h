@@ -39,8 +39,6 @@ typedef struct test_def {
 	};
 } test_def;
 
-DECLARE_SECTION(test, read)
-
 #define BEFORE_EACH nullptr
 #define AFTER_EACH	nullptr
 

@@ -27,7 +27,7 @@
 #define GL_BACK				   0x0405
 #define GL_FRONT_AND_BACK	   0x0408
 
-typedef enum opengl_error {
+typedef enum opengl_error : u32 {
 	OPENGL_ERROR_INVALID_ENUM	   = 0x0500,
 	OPENGL_ERROR_INVALID_VALUE	   = 0x0501,
 	OPENGL_ERROR_INVALID_OPERATION = 0x0502,
@@ -135,13 +135,13 @@ typedef enum opengl_debug_severity {
 // TODO: GL types
 
 typedef void(func_OpenGL_DebugProc)(
-	u32			Source,
-	u32			Type,
-	u32			ID,
-	u32			Severity,
-	s32			Length,
-	const char *Message,
-	void	   *UserParam
+	opengl_debug_source	  Source,
+	opengl_debug_type	  Type,
+	opengl_error		  ID,
+	opengl_debug_severity Severity,
+	s32					  Length,
+	const char			 *Message,
+	void				 *UserParam
 );
 
 // clang-format off

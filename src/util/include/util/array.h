@@ -46,7 +46,7 @@ typedef struct array {
  * @param Size The number of bytes after Offset to span, clamped to Array's end.
  * @return The new array slice.
  */
-exported nodiscard() array SliceArray(array Array, usize Offset, usize Size);
+nodiscard() exported array SliceArray(array Array, usize Offset, usize Size);
 
 /**
  * @brief Copy one array's data into another.

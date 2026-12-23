@@ -46,10 +46,11 @@ struct platform_module {
 	datetime LastWriteTime;
 
 #ifdef _WIN32
-	win32_module DLL;
+	win32_module
 #else
-	vptr ELF;
+	vptr
 #endif
+		Backend;
 };
 
 typedef enum platform_updates {
@@ -57,7 +58,7 @@ typedef enum platform_updates {
 	CURSOR_DISABLED = 0x02,
 } platform_updates;
 
-typedef enum execution_state {
+typedef enum execution_state : u32 {
 	EXECUTION_UNINITIALIZED,
 	EXECUTION_INITIALIZING,
 	EXECUTION_RUNNING,

@@ -639,7 +639,7 @@ Platform_UnlockMutex(mutex_handle *Mutex)
 void
 Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 {
-	vptr Proc = (vptr) Win32_GetProcAddress(Module->DLL, Name);
+	vptr Proc = (vptr) Win32_GetProcAddress(Module->Backend, Name);
 	if (!Proc) *ProcOut = (vptr) Platform_Stub;
 	else *ProcOut = Proc;
 }
@@ -654,17 +654,17 @@ Platform_GetThreadId()
 
 b08
 Platform_IsModuleBackendOpened(platform_module *Module)
-{ return !!Module->DLL; }
+{ return !!Module->Backend; }
 
 void
 Platform_OpenModuleBackend(platform_module *Module)
-{ Module->DLL = Win32_LoadLibraryA(Module->FileName); }
+{ Module->Backend = Win32_LoadLibraryA(Module->FileName); }
 
 void
 Platform_CloseModuleBackend(platform_module *Module)
 {
-	Win32_FreeLibrary(Module->DLL);
-	Module->DLL = NULL;
+	Win32_FreeLibrary(Module->Backend);
+	Module->Backend = NULL;
 }
 
 void

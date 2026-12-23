@@ -662,5 +662,3 @@
 	POP_WARNINGS()
 
 #define WL_DEFINE_SECTION() DEFINE_SECTION(wlifaces, wl_interface)
-
-DECLARE_SECTION(wlifaces, read)

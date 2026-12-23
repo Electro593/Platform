@@ -26,7 +26,7 @@
 #define U32_MIN ((u32) 0)
 #define U32_MAX ((u32) 0xFFFFFFFF)
 
-#if _WORD_SIZE == 64
+#if SIZE_BITS == 64
 	#define S64_MIN ((s64) 0x8000000000000000ll)
 	#define U64_MIN ((u64) 0x0000000000000000ull)
 	#define S64_MAX ((s64) 0x7FFFFFFFFFFFFFFFll)
@@ -121,41 +121,41 @@ typedef struct random {
 	u32 LFSR31;
 } random;
 
-exported r32	R32_Floor(r32 N);
-exported r32	R32_Ceil(r32 N);
-exported r32	R32_Abs(r32 N);
-exported r32	R32_Sign(r32 N);
-exported r32	R32_Round(r32 N);
-exported s32	R32_Exponent(r32 N);
-exported r32	R32_Max(r32 A, r32 B);
-exported r32	R32_Min(r32 A, r32 B);
-exported r32	R32_Median(r32 A, r32 B, r32 C);
-exported r32	R32_Lerp(r32 S, r32 E, r32 t);
-exported r32	R32_Remainder(r32 Dividend, r32 Divisor);
-exported b08	R32_Within(r32 Num, r32 Start, r32 End, r32 Epsilon);
-exported r32	R32_Clamp(r32 N, r32 S, r32 E);
-exported r32	R32_sqrt(r32 N);
-exported r32	R32_cbrt(r32 N);
-exported r32	R32_sin(r32 R);
-exported r32	R32_cos(r32 R);
-exported r32	R32_tan(r32 R);
-exported r32	R32_arccos(r32 N);
-exported u32	R32_SolveLinear(r32 C1, r32 C0, r32 *Roots);
-exported u32	R32_SolveQuadratic(r32 C2, r32 C1, r32 C0, r32 *Roots);
-exported u32	R32_SolveCubic(r32 C3, r32 C2, r32 C1, r32 C0, r32 *Roots);
-exported s32	S32_Sign(s32 N);
-exported s32	S32_Abs(s32 N);
-exported s32	S32_Clamp(s32 N, s32 S, s32 E);
-exported u08	U08_Max(u08 A, u08 B);
-exported u08	U08_Min(u08 A, u08 B);
-exported u08	U08_Median(u08 A, u08 B, u08 C);
-exported u08	U08_Lerp(u08 A, u08 B, r32 T);
-exported u32	U32_Abs(u32 N);
-exported u32	U32_Min(u32 A, u32 B);
-exported u32	U32_Max(u32 A, u32 B);
-exported u32	U32_RoundUpPow2(u32 N);
+exported r32 R32_Floor(r32 N);
+exported r32 R32_Ceil(r32 N);
+exported r32 R32_Abs(r32 N);
+exported r32 R32_Sign(r32 N);
+exported r32 R32_Round(r32 N);
+exported s32 R32_Exponent(r32 N);
+exported r32 R32_Max(r32 A, r32 B);
+exported r32 R32_Min(r32 A, r32 B);
+exported r32 R32_Median(r32 A, r32 B, r32 C);
+exported r32 R32_Lerp(r32 S, r32 E, r32 t);
+exported r32 R32_Remainder(r32 Dividend, r32 Divisor);
+exported b08 R32_Within(r32 Num, r32 Start, r32 End, r32 Epsilon);
+exported r32 R32_Clamp(r32 N, r32 S, r32 E);
+exported r32 R32_sqrt(r32 N);
+exported r32 R32_cbrt(r32 N);
+exported r32 R32_sin(r32 R);
+exported r32 R32_cos(r32 R);
+exported r32 R32_tan(r32 R);
+exported r32 R32_arccos(r32 N);
+exported u32 R32_SolveLinear(r32 C1, r32 C0, r32 *Roots);
+exported u32 R32_SolveQuadratic(r32 C2, r32 C1, r32 C0, r32 *Roots);
+exported u32 R32_SolveCubic(r32 C3, r32 C2, r32 C1, r32 C0, r32 *Roots);
+exported s32 S32_Sign(s32 N);
+exported s32 S32_Abs(s32 N);
+exported s32 S32_Clamp(s32 N, s32 S, s32 E);
+exported u08 U08_Max(u08 A, u08 B);
+exported u08 U08_Min(u08 A, u08 B);
+exported u08 U08_Median(u08 A, u08 B, u08 C);
+exported u08 U08_Lerp(u08 A, u08 B, r32 T);
+exported u32 U32_Abs(u32 N);
+exported u32 U32_Min(u32 A, u32 B);
+exported u32 U32_Max(u32 A, u32 B);
+exported u32 U32_RoundUpPow2(u32 N);
 exported random Rand_Init(u32 Seed);
-exported u32	Rand_Next(random *Random);
-exported s32	S32_RandRange(random *Random, s32 Min, s32 Max);
-exported r32	R32_Random(random *Random);
-exported r32	R32_RandRange(random *Random, r32 Min, r32 Max);
+exported u32 Rand_Next(random *Random);
+exported s32 S32_RandRange(random *Random, s32 Min, s32 Max);
+exported r32 R32_Random(random *Random);
+exported r32 R32_RandRange(random *Random, r32 Min, r32 Max);

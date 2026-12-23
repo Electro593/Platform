@@ -87,8 +87,8 @@ Intrin_BitScanReverse64(u32 *Index, u64 Value)
 	return Value != 0;
 }
 
-	#define Intrin_BitScanForward MAC_CAT2(Intrin_BitScanForward, _WORD_SIZE)
-	#define Intrin_BitScanReverse MAC_CAT2(Intrin_BitScanReverse, _WORD_SIZE)
+	#define Intrin_BitScanForward MAC_CAT2(Intrin_BitScanForward, SIZE_BITS)
+	#define Intrin_BitScanReverse MAC_CAT2(Intrin_BitScanReverse, SIZE_BITS)
 
 static inline r32
 Intrin_Sqrt_R32(r32 Value)

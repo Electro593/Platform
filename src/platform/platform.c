@@ -163,7 +163,7 @@ Platform_ReloadModule(platform_module *Module)
 	if (HasLastWrite) Module->LastWriteTime = LastWriteTime;
 
 	Platform_OpenModuleBackend(Module);
-	if (!Module->ELF) return false;
+	if (!Module->Backend) return false;
 
 	Platform_GetProcAddress(Module, "Load", (vptr *) &Module->Load);
 	if (!Module->Load) Module->Load = (vptr) Platform_Stub;
