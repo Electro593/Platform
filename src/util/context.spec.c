@@ -11,35 +11,37 @@
 #include <test.h>
 #include <util/context.h>
 
-constructor void InitContext(context * nullable Template);
+static thread_local context G_Context;
 
-TEST(InitContext, InitializeThreadContext)
+static void
+ResetContext()
 {
-	context *Ctx = GetContext();
-	Assert(!Ctx->Parent);
-	Assert(Ctx->TempAllocator.Data);
+	const context *C = GetContext();
+	while (C->Parent) C = C->Parent;
+	PopContext(C);
+	PushContext(&G_Context);
 }
+
+#undef BEFORE_EACH
+#define BEFORE_EACH ResetContext
 
 TEST(GetContext, IsIdempotent)
 {
-	InitContext(nullptr);
-	context *Ctx = GetContext();
-	Assert(GetContext() == Ctx);
+	Assert(GetContext() == GetContext());
+	Assert(GetContext() == GetContext());
 }
 
 TEST(GetContext, ReturnsTheCurrentContext)
 {
-	InitContext(nullptr);
-	context Ctx;
-	PushContext(&Ctx);
-	Assert(GetContext() == &Ctx);
+	context C0;
+	PushContext(&C0);
+	Assert(GetContext() == &C0);
 }
 
 TEST(PushContext, CopiesExceptParent)
 {
-	InitContext(nullptr);
-	context *C0, C1;
-	C0 = GetContext();
+	context		   C1;
+	const context *C0 = GetContext();
 	PushContext(&C1);
 	context P = *C0;
 	P.Parent  = C1.Parent;
@@ -48,9 +50,8 @@ TEST(PushContext, CopiesExceptParent)
 
 TEST(PushContext, HandlesNesting)
 {
-	InitContext(nullptr);
-	context *C0, C1, C2, C3;
-	C0 = GetContext();
+	context		   C1, C2, C3;
+	const context *C0 = GetContext();
 	PushContext(&C1);
 	PushContext(&C2);
 	PushContext(&C3);
@@ -61,9 +62,8 @@ TEST(PushContext, HandlesNesting)
 
 TEST(PopContext, PopsToParent)
 {
-	InitContext(nullptr);
-	context *C0, C1;
-	C0 = GetContext();
+	context		   C1;
+	const context *C0 = GetContext();
 	PushContext(&C1);
 	PopContext(&C1);
 	Assert(GetContext() == C0);
@@ -71,9 +71,8 @@ TEST(PopContext, PopsToParent)
 
 TEST(PopContext, HandlesNesting)
 {
-	InitContext(nullptr);
-	context *C0, C1, C2, C3;
-	C0 = GetContext();
+	context		   C1, C2, C3;
+	const context *C0 = GetContext();
 	PushContext(&C1);
 	PushContext(&C2);
 	PopContext(&C2);
@@ -87,9 +86,8 @@ TEST(PopContext, HandlesNesting)
 
 TEST(PopContext, PopsMultiple)
 {
-	InitContext(nullptr);
-	context *C0, C1, C2, C3, C4;
-	C0 = GetContext();
+	context		   C1, C2, C3, C4;
+	const context *C0 = GetContext();
 	PushContext(&C1);
 	PushContext(&C2);
 	PushContext(&C3);
@@ -103,9 +101,7 @@ TEST(PopContext, PopsMultiple)
 
 TEST(CTX, PushesAndPops)
 {
-	InitContext(nullptr);
-	context *C0;
-	C0 = GetContext();
+	const context *C0 = GetContext();
 	CTX (Ctx) {
 		Assert(GetContext() == &Ctx);
 		Assert(Ctx.Parent == C0);
@@ -115,9 +111,7 @@ TEST(CTX, PushesAndPops)
 
 TEST(CTX, AllowsConfiguration)
 {
-	InitContext(nullptr);
-	context *C0;
-	C0 = GetContext();
+	const context *C0 = GetContext();
 	CTX (
 		Ctx,
 		Ctx.Allocator		   = Ctx.TempAllocator,
@@ -132,9 +126,7 @@ TEST(CTX, AllowsConfiguration)
 
 TEST(CTX, AllowsBreakAndNesting)
 {
-	InitContext(nullptr);
-	context *C0;
-	C0 = GetContext();
+	const context *C0 = GetContext();
 	CTX (C1) {
 		CTX (C2) {
 			Assert(C2.Parent == &C1);
@@ -149,9 +141,7 @@ TEST(CTX, AllowsBreakAndNesting)
 
 TEST(TEMP, SetsAllocatorToTemp)
 {
-	InitContext(nullptr);
-	context *C0;
-	C0 = GetContext();
+	const context *C0 = GetContext();
 	TEMP Assert(GetContext()->Allocator.Proc == C0->TempAllocator.Proc);
 	TEMP { Assert(GetContext()->Allocator.Data == C0->TempAllocator.Data); }
 	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);
@@ -159,9 +149,7 @@ TEST(TEMP, SetsAllocatorToTemp)
 
 TEST(NOTEMP, SetsTempToAllocator)
 {
-	InitContext(nullptr);
-	context *C0;
-	C0 = GetContext();
+	const context *C0 = GetContext();
 	NOTEMP Assert(C0->Allocator.Proc == GetContext()->TempAllocator.Proc);
 	NOTEMP { Assert(C0->Allocator.Data == GetContext()->TempAllocator.Data); }
 	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);

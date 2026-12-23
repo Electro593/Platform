@@ -11,9 +11,6 @@
 
 #include <shared.h>
 
-exported void Intrin_DebugBreak();
-exported void Intrin_Nop();
-
 #ifdef X64
 
 static inline u64
@@ -179,45 +176,21 @@ typedef enum atomic_fence {
 #define _ATOMIC_FENCE_PARAM2(Default, ...)                         \
 	MAC_HEAD(MAC_REST(__VA_OPT__(__VA_ARGS__, ) Default, Default))
 
-#if defined(__clang__)
-	#define _ATOMIC_COMPILER_FENCE			__c11_atomic_signal_fence
-	#define _ATOMIC_FENCE					__c11_atomic_thread_fence
-	#define _ATOMIC_FETCH					__c11_atomic_load
-	#define _ATOMIC_STORE					__c11_atomic_store
-	#define _ATOMIC_EXCHANGE				__c11_atomic_exchange
-	#define _ATOMIC_COMPARE_EXCHANGE		__c11_atomic_compare_exchange_weak
-	#define _ATOMIC_COMPARE_EXCHANGE_STRONG __c11_atomic_compare_exchange_strong
-	#define _ATOMIC_FETCH_AND				__c11_atomic_fetch_and
-	#define _ATOMIC_AND_FETCH(V, A, F)                \
-		(__c11_atomic_fetch_and((V), (A), (F)) & (A))
-	#define _ATOMIC_FETCH_OR __c11_atomic_fetch_or
-	#define _ATOMIC_OR_FETCH(V, A, F)                \
-		(__c11_atomic_fetch_or((V), (A), (F)) | (A))
-	#define _ATOMIC_FETCH_ADD __c11_atomic_fetch_add
-	#define _ATOMIC_ADD_FETCH(V, A, F)                \
-		(__c11_atomic_fetch_add((V), (A), (F)) + (A))
-	#define _ATOMIC_FETCH_SUB __c11_atomic_fetch_sub
-	#define _ATOMIC_SUB_FETCH(V, S, F)                \
-		(__c11_atomic_fetch_sub((V), (S), (F)) - (S))
-#elif defined(__GNUC__)
-	#define _ATOMIC_COMPILER_FENCE __atomic_signal_fence
-	#define _ATOMIC_FENCE		   __atomic_thread_fence
-	#define _ATOMIC_FETCH		   __atomic_load_n
-	#define _ATOMIC_STORE		   __atomic_store_n
-	#define _ATOMIC_EXCHANGE	   __atomic_exchange_n
-	#define _ATOMIC_COMPARE_EXCHANGE(V, O, N, S, F)      \
-		__atomic_compare_exchange_n(V, O, N, TRUE, S, F)
-	#define _ATOMIC_COMPARE_EXCHANGE_STRONG(V, O, N, S, F) \
-		__atomic_compare_exchange_n(V, O, N, FALSE, S, F)
-	#define _ATOMIC_FETCH_AND __atomic_fetch_and
-	#define _ATOMIC_AND_FETCH __atomic_and_fetch
-	#define _ATOMIC_FETCH_OR  __atomic_fetch_or
-	#define _ATOMIC_OR_FETCH  __atomic_or_fetch
-	#define _ATOMIC_FETCH_ADD __atomic_fetch_add
-	#define _ATOMIC_ADD_FETCH __atomic_add_fetch
-	#define _ATOMIC_FETCH_SUB __atomic_fetch_sub
-	#define _ATOMIC_SUB_FETCH __atomic_sub_fetch
-#endif
+#define _ATOMIC_COMPILER_FENCE			__c11_atomic_signal_fence
+#define _ATOMIC_FENCE					__c11_atomic_thread_fence
+#define _ATOMIC_FETCH					__c11_atomic_load
+#define _ATOMIC_STORE					__c11_atomic_store
+#define _ATOMIC_EXCHANGE				__c11_atomic_exchange
+#define _ATOMIC_COMPARE_EXCHANGE		__c11_atomic_compare_exchange_weak
+#define _ATOMIC_COMPARE_EXCHANGE_STRONG __c11_atomic_compare_exchange_strong
+#define _ATOMIC_FETCH_AND				__c11_atomic_fetch_and
+#define _ATOMIC_AND_FETCH(V, A, F) (__c11_atomic_fetch_and((V), (A), (F)) & (A))
+#define _ATOMIC_FETCH_OR		   __c11_atomic_fetch_or
+#define _ATOMIC_OR_FETCH(V, A, F)  (__c11_atomic_fetch_or((V), (A), (F)) | (A))
+#define _ATOMIC_FETCH_ADD		   __c11_atomic_fetch_add
+#define _ATOMIC_ADD_FETCH(V, A, F) (__c11_atomic_fetch_add((V), (A), (F)) + (A))
+#define _ATOMIC_FETCH_SUB		   __c11_atomic_fetch_sub
+#define _ATOMIC_SUB_FETCH(V, S, F) (__c11_atomic_fetch_sub((V), (S), (F)) - (S))
 
 #define AtomicCompilerFence(...) \
 	_ATOMIC_COMPILER_FENCE(_ATOMIC_FENCE_PARAM(ATOMIC_FENCE_FULL, __VA_ARGS__))
@@ -305,8 +278,48 @@ typedef enum atomic_fence {
 		_ATOMIC_FENCE_PARAM(ATOMIC_FENCE_FULL, __VA_ARGS__) \
 	)
 
-#if defined(__clang__) || defined(__GNUC__)
-	#define IntrinBitScanReverse(Value)                   \
-		(sizeof(Value) == 8 ? 63 - __builtin_clzll(Value) \
-							: 31 - __builtin_clz(Value))
+#define IntrinBreakpoint __builtin_debugtrap
+
+#define IntrinBitScanReverse(Value)                   \
+	(sizeof(Value) == 8 ? 63 - __builtin_clzll(Value) \
+						: 31 - __builtin_clz(Value))
+
+#if defined(_DEBUG)
+static inline void * nonnull
+MemSet(void * nonnull Dest, s32 Byte, usize Size)
+{ return __builtin_memset(Dest, Byte, Size); }
+
+static inline void * nonnull
+MemCpy(void * nonnull Dest, const void * nonnull Src, usize Size)
+{ return __builtin_memcpy(Dest, Src, Size); }
+
+static inline void * nonnull
+MemMove(void * nonnull Dest, const void * nonnull Src, usize Size)
+{ return __builtin_memmove(Dest, Src, Size); }
+
+static inline s32
+MemCmp(const void * nonnull A, const void * nonnull B, usize Size)
+{ return __builtin_memcmp(A, B, Size); }
+#else
+	#define MemSet	__builtin_memset
+	#define MemCpy	__builtin_memcpy
+	#define MemMove __builtin_memmove
+	#define MemCmp	__builtin_memcmp
 #endif
+
+nodiscard() static inline void * nullable
+GuardedCopy(void * nullable Dest, const void * nullable Src, usize Size)
+{
+	if (!Dest) return nullptr;
+	if (Src) return __builtin_memmove(Dest, Src, Size);
+	return __builtin_memset(Dest, 0, Size);
+}
+
+#define MemClear(Dest, Size) MemSet((Dest), 0, Size)
+#define MemClearT(Dest)		 MemSet((Dest), 0, sizeof(*(Dest)))
+#define MemSetT(Dest, Byte)	 MemSet((Dest), (Byte), sizeof(*(Dest)))
+#define MemCpyT(Dest, Src)                                      \
+	MemCpy((Dest), (Src), MIN(sizeof(*(Dest)), sizeof(*(Src))))
+#define MemMoveT(Dest, Src)                                      \
+	MemMove((Dest), (Src), MIN(sizeof(*(Dest)), sizeof(*(Src))))
+#define MemCmpT(A, B) MemCmp((A), (B), MIN(sizeof(*(A)), sizeof(*(B))))

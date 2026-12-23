@@ -740,7 +740,7 @@ DestroyWaylandDisplay(wl_display * nullable Display)
 
 	Display->Disconnect(Display);
 
-	if (State->EventThread) Platform_JoinThread(State->EventThread);
+	if (State->EventThread.PThread) Platform_JoinThread(State->EventThread);
 	if (State->Egl) DeinitEgl(State->Egl);
 
 	if (State->Fixes)

@@ -133,8 +133,6 @@ Platform_Assert(
 	}
 	_StrToBuf(&Buf, "\n");
 	Platform_WriteError(_BufToStr(&Buf), FALSE);
-
-	STOP;
 }
 
 void

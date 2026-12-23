@@ -67,7 +67,10 @@ struct file_handle {
 	u32 FileDescriptor;
 };
 
-typedef sys_pthread thread_handle;
+typedef struct thread_handle {
+	sys_pthread PThread;
+	void *ThreadData;
+} thread_handle;
 
 	#define NULL_FILE_HANDLE                              \
 		(file_handle) { .FileDescriptor = SYS_FILE_NONE }

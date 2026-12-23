@@ -11,6 +11,29 @@
 #include <test.h>
 #include <util/array.h>
 
+TEST(nullarr, IsNullArray)
+{
+	array Array = nullarr;
+	Assert(!Array.Size);
+	Assert(!Array.Data);
+}
+
+TEST(EArray, IsEmptyArray)
+{
+	int	  Data;
+	array Array = EArray(&Data);
+	Assert(!Array.Size);
+	Assert(Array.Data == &Data);
+}
+
+TEST(ArrayT, CreatesTypedArray)
+{
+	int	  Data;
+	array Array = ArrayT(&Data);
+	Assert(Array.Size == sizeof(Data));
+	Assert(Array.Data == &Data);
+}
+
 TEST(SliceArray, ReturnsPortionOfArray)
 {
 	array Array	 = {91, (void *) 0x1234};
@@ -42,13 +65,15 @@ TEST(SliceArray, ClampsOffset)
 	Assert(!Sliced.Size);
 }
 
-TEST(CopyArray, CopiesSrcIntoDest)
+TEST(CopyArray, CopiesSrcIntoDestAndReturnsDest)
 {
 	u08 Bytes[8] = {};
 	MemSet(Bytes + 4, 0xC3, 4);
-	array A = {4, Bytes};
-	array B = {4, Bytes + 4};
-	CopyArray(A, B);
+	array A		 = {4, Bytes};
+	array B		 = {4, Bytes + 4};
+	array Result = CopyArray(A, B);
+	Assert(Result.Size == A.Size);
+	Assert(Result.Data == A.Data);
 	for (usize I = 0; I < 8; I++) Assert(Bytes[I] == 0xC3);
 }
 

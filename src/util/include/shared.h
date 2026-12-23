@@ -7,8 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#ifndef _SHARED_H
-#define _SHARED_H
+#pragma once
 
 #define atomic			_Atomic
 #define defer			_Defer
@@ -22,6 +21,7 @@
 #define pragma(...)		_Pragma(__VA_ARGS__)
 
 #define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
+#define offsetof				OFFSET_OF
 
 #define SECTION_START(Name) __start_##Name
 #define SECTION_END(Name)	__stop_##Name
@@ -41,15 +41,9 @@
 #define destructor	[[gnu::destructor]]
 
 #define exported [[gnu::visibility("default")]]
-#if defined(__clang__)
-	#define nonnull	 _Nonnull
-	#define nullable _Nullable
-	#define used	 [[gnu::used, gnu::retain]]
-#else
-	#define nonnull
-	#define nullable
-	#define used [[gnu::used, gnu::externally_visible]]
-#endif
+#define nonnull	 _Nonnull
+#define nullable _Nullable
+#define used	 [[gnu::used, gnu::retain]]
 
 typedef signed char	  s08;
 typedef unsigned char u08;
@@ -105,22 +99,6 @@ typedef u16	 c16;
 typedef u32	 c32;
 
 #define SIZE_ALIGN_EXP (_WORD_SIZE == 64 ? 3 : 2)
-
-static inline void * nonnull
-MemSet(void * nonnull Dest, s32 Byte, usize Size)
-{ return __builtin_memset(Dest, Byte, Size); }
-
-static inline void * nonnull
-MemCpy(void * nonnull Dest, const void * nonnull Src, usize Size)
-{ return __builtin_memcpy(Dest, Src, Size); }
-
-static inline void * nonnull
-MemMove(void * nonnull Dest, const void * nonnull Src, usize Size)
-{ return __builtin_memmove(Dest, Src, Size); }
-
-static inline s32
-MemCmp(const void * nonnull A, const void * nonnull B, usize Size)
-{ return __builtin_memcmp(A, B, Size); }
 
 #define FORCE_CAST(OldType, Constant, NewType) \
 	(((union {                                 \
@@ -265,9 +243,9 @@ MakeMemberType(type_id TypeID, u32 Offset, u16 Size)
 typedef s08 (*cmp_func)(vptr A, vptr B, vptr Param);
 typedef usize (*hash_func)(vptr Data, vptr Param);
 
+#include <util/intrin.h>
+
 #ifdef _DEBUG
-extern void Intrin_DebugBreak();
-extern void Intrin_Nop();
 extern void Platform_Assert(
 	const char *File,
 	u32			Line,
@@ -285,15 +263,13 @@ extern void Platform_Assert(
 					STOP,              \
 					false))
 
-	#define STOP							  Intrin_DebugBreak()
-	#define NOP								  Intrin_Nop()
+	#define STOP							  IntrinBreakpoint()
 	#define Debug_FillAllocated(Buffer, Size) Mem_Set(Buffer, 0xDA, Size)
 	#define Debug_FillDeleted(Buffer, Size)	  Mem_Set(Buffer, 0xDD, Size)
 	#define Debug_FillFreed(Buffer, Size)	  Mem_Set(Buffer, 0xDF, Size)
 #else
 	#define Assert(...)						  (void) 0
 	#define STOP							  Platform_Exit(-1)
-	#define NOP								  (void) 0
 	#define Debug_FillAllocated(Buffer, Size) (void) 0
 	#define Debug_FillRemoved(Buffer, Size)	  (void) 0
 	#define Debug_FillFreed(Buffer, Size)	  (void) 0
@@ -314,14 +290,9 @@ AssertNonnullConst(const void * nullable Value)
 }
 
 #ifdef _WIN32
-// Win32 depends on some weird symbols, so we add them here
 s32 _fltused;
-#endif
 
-#ifdef __MINGW32__
 s32
 DllMainCRTStartup()
 { return TRUE; }
-#endif
-
 #endif

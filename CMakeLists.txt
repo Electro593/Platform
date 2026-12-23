@@ -174,7 +174,10 @@ foreach(DIR IN LISTS MODULE_DIRS)
 
 	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
 	target_link_libraries(${NAME} PRIVATE module)
-	target_compile_definitions(${NAME} PRIVATE _${UPPER_NAME}_MODULE)
+	target_compile_definitions(${NAME} PRIVATE
+		"MODULE=\"${NAME}\""
+		_${UPPER_NAME}_MODULE
+	)
 
 	if(SAVE_TEMPS AND UNIX)
 		if(OBJDUMP)

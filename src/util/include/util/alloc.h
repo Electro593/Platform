@@ -24,38 +24,30 @@
 typedef struct alloc_frame alloc_frame;
 
 /** Allocator operation flags. */
-typedef enum alloc_op : u16 {
+typedef enum alloc_op : u08 {
 	/**
 	 * @brief Query the allocator's capabilities.
 	 *
 	 * Size and Align are unused. Data must be alloc_caps*. Returns nullarr.
 	 */
-	ALLOC_CAPS = 0x0000,
+	ALLOC_CAPS = 0x00,
 
 	/**
 	 * @brief Allocate a new block of memory.
 	 *
 	 * Data is unused.
 	 */
-	ALLOC_NEW = 0x0001,
+	ALLOC_NEW = 0x01,
 
 	/** Resize an existing block of memory. */
-	ALLOC_RESIZE = 0x0002,
+	ALLOC_RESIZE = 0x02,
 
 	/**
 	 * @brief Free an existing block of memory.
 	 *
 	 * Size and Align are unused. Returns nullarr.
 	 */
-	ALLOC_FREE = 0x0004,
-
-	/**
-	 * @brief Check whether the allocator owns a given block of memory.
-	 *
-	 * Size and Align are unused. Returns a non-null array on success, or
-	 * nullarr on failure.
-	 */
-	ALLOC_OWNS = 0x0008,
+	ALLOC_FREE = 0x04,
 
 	/**
 	 * @brief Push and pop frames on the allocator's stack.
@@ -67,23 +59,35 @@ typedef enum alloc_op : u16 {
 	 *
 	 * Data.Data is an alloc frame on pop, and nullarr is returned.
 	 */
-	ALLOC_FRAME = 0x0010,
+	ALLOC_FRAME = 0x08,
 
 	/** Free all memory allocated by this allocator. */
-	ALLOC_RESET = 0x0020,
+	ALLOC_RESET = 0x10,
 
 	/** Destroy this allocator. */
-	ALLOC_DESTROY = 0x0040,
+	ALLOC_DESTROY = 0x20,
+
+	/**
+	 * @brief Check whether the allocator owns a given block of memory.
+	 *
+	 * Size and Align are unused. Returns a non-null array on success, or
+	 * nullarr on failure.
+	 */
+	ALLOC_OWNS = 0x40,
+
+	/** Query run-time stats about the allocator. */
+	ALLOC_STATS = 0x80,
 
 	/** The allocator supports all features. */
 	ALLOC_ALL = ALLOC_CAPS
 		| ALLOC_NEW
 		| ALLOC_RESIZE
 		| ALLOC_FREE
-		| ALLOC_OWNS
 		| ALLOC_FRAME
 		| ALLOC_RESET
 		| ALLOC_DESTROY
+		| ALLOC_OWNS
+		| ALLOC_STATS
 } alloc_op;
 
 /** Baseline capabilities of an allocator, queried by AllocCaps(). */
@@ -94,6 +98,9 @@ typedef struct alloc_caps {
 	 */
 	bool Multithreaded;
 
+	/** Whether the allocator can request more capacity as needed. */
+	bool Resizeable;
+
 	/**
 	 * @brief A bitmask of the allocator's supported operations. Unsupported
 	 * operations will act as no-ops.
@@ -103,6 +110,28 @@ typedef struct alloc_caps {
 	/** The default power-of-two alignment when left unspecified. */
 	usize DefaultAlign;
 } alloc_caps;
+
+/**
+ * @brief Run-time stats about the allocator.
+ *
+ * Values will be USIZE_MAX if not applicable.
+ */
+typedef struct alloc_stats {
+	/** The number of bytes currently allocated by objects. */
+	usize Used;
+
+	/** The number of bytes reserved from the OS. */
+	usize Reserved;
+
+	/** The number of bytes available before more capacity is needed. */
+	usize Free;
+
+	/** The current number of allocated objects. */
+	usize CurrentAllocations;
+
+	/** The total objects allocated over the allocator's lifetime. */
+	usize TotalAllocations;
+} alloc_stats;
 
 /**
  * @brief An allocator's dispatch procedure.
@@ -135,7 +164,7 @@ typedef array (*alloc_Proc)(
  */
 typedef struct allocator {
 	/** The allocator's data. */
-	void * nonnull Data;
+	void * nullable Data;
 
 	/** The allocator's dispatch procedure. */
 	nonnull alloc_Proc Proc;
@@ -238,18 +267,6 @@ AllocResize(allocator Allocator, array Data, usize Size, usize Align);
 exported void AllocFree(allocator Allocator, array Data);
 
 /**
- * @brief Queries whether an allocator owns a block of memory.
- *
- * @param Allocator The allocator to query.
- * @param Data The data to check ownership on.
- * @retval true Allocator owns Data.
- * @retval false Allocator does not own Data.
- * @retval false Allocator does not support #ALLOC_OWNS.
- */
-exported reproducible nodiscard() bool
-AllocOwns(allocator Allocator, array Data);
-
-/**
  * @brief Pushes a new frame onto the allocator's stack.
  *
  * If supported, all allocations made after the frame will be freed by a
@@ -300,6 +317,26 @@ exported void AllocReset(allocator Allocator);
 exported void AllocDestroy(allocator Allocator);
 
 /**
+ * @brief Queries whether an allocator owns a block of memory.
+ *
+ * @param Allocator The allocator to query.
+ * @param Data The data to check ownership on.
+ * @retval true Allocator owns Data.
+ * @retval false Allocator does not own Data.
+ * @retval false Allocator does not support #ALLOC_OWNS.
+ */
+exported reproducible nodiscard() bool
+AllocOwns(allocator Allocator, array Data);
+
+/**
+ * @brief Queries run-time statistics about the allocator.
+ *
+ * @param Allocator The allocator to query.
+ * @returns The allocator's statistics.
+ */
+exported reproducible nodiscard() alloc_stats AllocStats(allocator Allocator);
+
+/**
  * @brief Allocates a new block of memory from context.Allocator.
  *
  * See AllocNew() for details.
@@ -321,6 +358,34 @@ exported nodiscard() array Alloc(usize Size);
  * @return The allocated data, or nullarr on error.
  */
 exported nodiscard() array AllocAligned(usize Size, usize Align);
+
+/**
+ * @brief Allocate a new object.
+ *
+ * @param Name The name of the object to allocate.
+ */
+#define AllocT(Name) AllocAligned(sizeof(*Name), alignof(typeof(*Name))).Data
+
+/**
+ * @brief Allocate and initialize a new object.
+ *
+ * @param Type The type of object to allocate.
+ * @param ... The contents of a compound initializer.
+ */
+#define New(Type, ...)                                  \
+	(Type *) GuardedCopy(                               \
+		AllocAligned(sizeof(Type), alignof(Type)).Data, \
+		&(Type) {__VA_ARGS__},                          \
+		sizeof(Type)                                    \
+	)
+
+/**
+ * @brief Allocate and initialize a new object.
+ *
+ * @param Name The name of the object to allocate.
+ * @param ... The contents of a compound initializer.
+ */
+#define NewT(Name, ...) New(typeof(*Name), __VA_ARGS__)
 
 /**
  * @brief Reallocates an existing block of memory with a new size.
@@ -355,6 +420,13 @@ exported bool ReallocAligned(array * nonnull Data, usize Size, usize Align);
  * @param Data A pointer to the data to free.
  */
 exported void Free(array * nonnull Data);
+
+/**
+ * @brief Free an allocated object.
+ *
+ * @param Name The name of the object to free.
+ */
+#define FreeT(Name) Free(&(array) {sizeof(*Name), Name})
 
 /**
  * @brief Allocates a new block of memory from context.TempAllocator.
@@ -393,10 +465,10 @@ exported void PopTemp(alloc_frame * nullable * nonnull Frame);
  * @param Name The name of the pushed frame.
  */
 #define NAMED_TEMP_FRAME(Name) NAMED_TEMP_FRAME_(Name)
-#define NAMED_TEMP_FRAME_(Name)                                        \
-	for (                                                              \
-		[[gnu::cleanup(PopTemp)]] alloc_frame Name = PushTemp(); Name; \
-		Name									   = nullptr           \
+#define NAMED_TEMP_FRAME_(Name)                                         \
+	for (                                                               \
+		[[gnu::cleanup(PopTemp)]] alloc_frame *Name = PushTemp(); Name; \
+		Name										= nullptr           \
 	)
 
 /** Creates a new anonymous temp frame. See #NAMED_TEMP_FRAME for details. */

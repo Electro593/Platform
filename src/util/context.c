@@ -8,24 +8,13 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include <shared.h>
-#include <util/alloc.h>
 #include <util/context.h>
 
-static thread_local context			  G_ContextBase;
-static thread_local context * nonnull G_Context;
+static thread_local context * nullable G_Context;
 
-constructor void
-InitContext()
-{
-	G_ContextBase.Parent	 = nullptr;
-	G_Context				 = &G_ContextBase;
-	G_Context->TempAllocator = CreateBumpAllocator(64 * 1024 * 1024, 0);
-	G_Context->Allocator	 = CreateBlockAllocator(64 * 1024 * 1024, 0);
-}
-
-context * nonnull
+const context * nonnull
 GetContext()
-{ return G_Context; }
+{ return AssertNonnull(G_Context); }
 
 void
 PushContext(context * restrict nonnull Context)
@@ -38,21 +27,22 @@ PushContext(context * restrict nonnull Context)
 	}
 #endif
 
-	*Context		= *G_Context;
+	if (G_Context) *Context = *G_Context;
 	Context->Parent = G_Context;
 	G_Context		= Context;
 }
 
 void
-PopContext(context * restrict nonnull Context)
+PopContext(const context * restrict nonnull Context)
 {
 #if defined(_DEBUG)
 	context *Parent = G_Context;
 	while (Parent != Context) {
+		Assert(Parent->Parent != Parent);
 		Assert(Parent);
 		Parent = Parent->Parent;
 	}
 #endif
 
-	G_Context = AssertNonnull(Context->Parent);
+	G_Context = Context->Parent;
 }

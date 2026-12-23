@@ -16,6 +16,8 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/alloc.h>
+#include <util/context.h>
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/module.h>
@@ -25,8 +27,6 @@
 #include <util/vector.h>
 
 platform_state _G;
-
-extern s32 ThreadEntry(void);
 
 #define CHECK(Status) ((ssize) (Status) >= 0 || (ssize) (Status) < -4096)
 
@@ -126,19 +126,57 @@ Platform_GetFileLength(file_handle FileHandle)
 	return Stat.Size;
 }
 
+typedef struct thread_data {
+	const context *Context;
+	s32 (*Callback)(void *UserData);
+	void *UserData;
+} thread_data;
+
+static void *
+ThreadEntry(void *Data)
+{
+	thread_data *ThreadData = (thread_data *) Data;
+
+	s32 Result;
+	CTX (Ctx, Ctx = *ThreadData->Context) {
+		bool NewTemp = !AllocCaps(Ctx.TempAllocator).Multithreaded;
+		if (NewTemp)
+			Ctx.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
+		if (!AllocCaps(Ctx.Allocator).Multithreaded)
+			Ctx.Allocator = Ctx.TempAllocator;
+
+		Result = ThreadData->Callback(ThreadData->UserData);
+
+		if (NewTemp) AllocDestroy(Ctx.TempAllocator);
+	}
+
+	return (void *) (usize) Result;
+}
+
 bool
 Platform_CreateThread(
 	thread_handle *ThreadHandle,
 	s32 (*Callback)(void *UserData),
 	void *UserData
 )
-{ return !pthread_create(ThreadHandle, nullptr, (void *) Callback, UserData); }
+{
+	ThreadHandle->ThreadData =
+		New(thread_data, GetContext(), Callback, UserData);
+
+	return !pthread_create(
+		&ThreadHandle->PThread,
+		nullptr,
+		ThreadEntry,
+		ThreadHandle->ThreadData
+	);
+}
 
 s32
 Platform_JoinThread(thread_handle ThreadHandle)
 {
 	void *Retval;
-	s32	  Result = pthread_join(ThreadHandle, &Retval);
+	s32	  Result = pthread_join(ThreadHandle.PThread, &Retval);
+	FreeT(ThreadHandle.ThreadData);
 	return Result ? Result : (s32) (ssize) Retval;
 }
 
@@ -485,6 +523,11 @@ typedef struct elf_aux {
 void
 Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 {
+	context Ctx = {};
+	PushContext(&Ctx);
+	Ctx.Allocator	  = CreateBlockAllocator(64 * 1024 * 1024, 0);
+	Ctx.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
+
 	usize HeapSize	 = 8 * 1024 * 1024;
 	vptr  Mem		 = Platform_AllocateMemory(HeapSize);
 	_G.Heap			 = Heap_Init(Mem, HeapSize);
@@ -573,6 +616,13 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	HashMap_Free(&_G.EnvTable);
 
 	Stack_Pop();
+
+	Assert(GetContext() == &Ctx);
+	Assert(!AllocStats(Ctx.Allocator).Used);
+	Assert(!AllocStats(Ctx.TempAllocator).Used);
+	AllocDestroy(Ctx.Allocator);
+	AllocDestroy(Ctx.TempAllocator);
+	PopContext(&Ctx);
 
 	Platform_Exit(0);
 }

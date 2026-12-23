@@ -14,18 +14,29 @@
 DEFINE_SECTION(test, test_def)
 
 static void
-RunTest(test_def Defn)
+RunTest(test_def Test)
 {
-	usize I		 = 0;
-	usize Offset = 0;
-	do {
-		I++;
-		if (Defn.Data) FPrintL("%s #%d...\n", Defn.Description, I);
-		else FPrintL("%s...\n", Defn.Description);
+	string Name =
+		FStringL("%s %s %s", Test.ModuleName, Test.TestName, Test.Description);
 
-		Defn.Test(Defn.Data ? (u08 *) Defn.Data + Offset : nullptr);
-		Offset += Defn.Stride;
-	} while (Offset < Defn.Size);
+	if (Test.Before) Test.Before();
+
+	switch (Test.Type) {
+		case TEST_UNIT: {
+			FPrintL("%s...\n", Name);
+			Test.Unit.Test();
+		} break;
+
+		case TEST_DATA: {
+			auto Data = Test.Data;
+			for (usize I = 0, O = 0; O < Data.Size; I++, O += Data.Stride) {
+				FPrintL("%s #%zu...\n", Name, I + 1);
+				Data.Test((u08 *) Data.Data + O);
+			};
+		} break;
+	}
+
+	if (Test.After) Test.After();
 }
 
 exported void

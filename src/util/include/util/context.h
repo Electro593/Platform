@@ -45,7 +45,7 @@ typedef struct context {
  *
  * @return A pointer to the current context.
  */
-exported reproducible nodiscard() context * nonnull GetContext();
+exported reproducible nodiscard() const context * nonnull GetContext();
 
 /**
  * @brief Pushes a new thread context entry.
@@ -62,7 +62,7 @@ exported void PushContext(context * restrict nonnull Context);
  *
  * @param[in] Context A pointer to the context entry to pop.
  */
-exported void PopContext(context * restrict nonnull Context);
+exported void PopContext(const context * restrict nonnull Context);
 
 /**
  * @brief Manages a new thread context entry for the following block.

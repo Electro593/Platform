@@ -19,12 +19,11 @@ SliceArray(array Array, usize Offset, usize Size)
 	return (array){Size, (void *) ((usize) Array.Data + Offset)};
 }
 
-void
+array
 CopyArray(array Dest, array Src)
 {
-	MemMove(
-		AssertNonnull(Dest.Data),
-		AssertNonnullConst(Src.Data),
-		MIN(Dest.Size, Src.Size)
-	);
+	usize Size = MIN(Dest.Size, Src.Size);
+	if (Size)
+		MemMove(AssertNonnull(Dest.Data), AssertNonnullConst(Src.Data), Size);
+	return Dest;
 }
