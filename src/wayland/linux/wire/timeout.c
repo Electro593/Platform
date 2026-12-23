@@ -19,8 +19,8 @@ StartTimeout(s32 Milli)
 	timeout Result = {Milli, (u64) Milli * 1000000ull, 0};
 
 	if (Milli > 0) {
-		sys_timespec Start;
-		LinuxGetClockTime(SYS_CLOCK_MONOTONIC, &Start);
+		linux_timespec Start;
+		LinuxGetClockTime(LINUX_CLOCK_MONOTONIC, &Start);
 		Result.StartNano = Start.Nano + Start.Seconds * 1000000000ull;
 	}
 
@@ -33,8 +33,8 @@ TimeoutRemainingNano(timeout Timeout, u64 *Remaining)
 	Assert(Remaining);
 	if (!Timeout.Milli) return false;
 
-	sys_timespec Current;
-	LinuxGetClockTime(SYS_CLOCK_MONOTONIC, &Current);
+	linux_timespec Current;
+	LinuxGetClockTime(LINUX_CLOCK_MONOTONIC, &Current);
 	u64 CurrentNano = Current.Nano + Current.Seconds * 1000000000ull;
 	u64 ElapsedNano = CurrentNano - Timeout.StartNano;
 	if (ElapsedNano >= Timeout.Nano) return false;
@@ -54,7 +54,7 @@ TimeoutRemainingMilli(timeout Timeout, s32 *Remaining)
 }
 
 bool
-TimeoutRemainingTimespec(timeout Timeout, sys_timespec *Remaining)
+TimeoutRemainingTimespec(timeout Timeout, linux_timespec *Remaining)
 {
 	Assert(Remaining);
 	u64 RemainingNano;

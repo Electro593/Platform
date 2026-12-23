@@ -48,8 +48,8 @@ ReinitGbm(
 	s32			   Height
 )
 {
-	sys_drm_format			Format	 = 0;
-	sys_drm_format_modifier Modifier = DRM_FORMAT_MOD_INVALID;
+	linux_drm_format		  Format   = 0;
+	linux_drm_format_modifier Modifier = DRM_FORMAT_MOD_INVALID;
 	if (SurfaceState->GbmWindow) {
 		Format	 = SurfaceState->GbmWindow->Format;
 		Modifier = SurfaceState->GbmWindow->Modifier;
@@ -132,11 +132,11 @@ ReinitBuffers(
 		zwp_linux_buffer_params_v1 *BufferParams =
 			CreateZwpLinuxDmabufV1BufferParams(AssertNonnull(State->Dmabuf));
 
-		gbm_bo				   *Bo = SurfaceState->GbmWindow->BufferObjects[I];
-		usize					PlaneCount = GbmBoGetPlaneCount(Bo);
-		sys_drm_format_modifier Modifier   = GbmBoGetModifier(Bo);
+		gbm_bo *Bo		   = SurfaceState->GbmWindow->BufferObjects[I];
+		usize	PlaneCount = GbmBoGetPlaneCount(Bo);
+		linux_drm_format_modifier Modifier = GbmBoGetModifier(Bo);
 		for (usize PI = 0; PI < PlaneCount; PI++) {
-			sys_fd Fd = GbmBoGetFdForPlane(Bo, PI);
+			linux_fd Fd = GbmBoGetFdForPlane(Bo, PI);
 			BufferParams->Do->Add(
 				BufferParams,
 				Fd,
@@ -341,10 +341,10 @@ HandleKeyboardKeymap(
 	SeatState->KeymapFormat = Format;
 	SeatState->KeymapSize	= Size;
 	SeatState->KeymapData =
-		LinuxMMap(nullptr, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
+		LinuxMMap(nullptr, Size, LINUX_PROT_READ, LINUX_MAP_PRIVATE, Fd, 0);
 	LinuxClose(Fd);
 
-	if ((usize) SeatState->KeymapData >= (usize) -SYS_MAX_ERRNO) {
+	if ((usize) SeatState->KeymapData >= (usize) -LINUX_MAX_ERRNO) {
 		SeatState->KeymapData = nullptr;
 		SeatState->KeymapSize = 0;
 		return;
@@ -698,7 +698,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 			  & ZWP_LINUX_DMABUF_FEEDBACK_V1_TRANCHE_FLAGS_SAMPLING))
 			continue;
 
-		sys_fd Fd = LinuxFcntl(Tranche->Device->Fd, SYS_F_DUPFD_CLOEXEC, 0);
+		linux_fd Fd = LinuxFcntl(Tranche->Device->Fd, LINUX_F_DUPFD_CLOEXEC, 0);
 		if (Fd < 0) continue;
 
 		gbm_device *GbmDevice = GbmCreateDevice(Fd);
@@ -751,7 +751,7 @@ DestroyWaylandDisplay(wl_display * nullable Display)
 		DestroyGlobal(AssertNonnull(Display), It);
 
 	if (State->GbmDevice) {
-		sys_fd Fd = GbmDeviceGetFd(State->GbmDevice);
+		linux_fd Fd = GbmDeviceGetFd(State->GbmDevice);
 		GbmDeviceDestroy(State->GbmDevice);
 		LinuxClose(Fd);
 	}
@@ -771,7 +771,7 @@ CreateWaylandSurface(
 {
 	if (!Display->IsConnected(Display)) return nullptr;
 
-	sys_fd EventFd = LinuxEventFd2(1, SYS_EFD_CLOEXEC);
+	linux_fd EventFd = LinuxEventFd2(1, LINUX_EFD_CLOEXEC);
 	if (EventFd < 0) return nullptr;
 
 	display_state *State = Display->UserData;

@@ -32,8 +32,8 @@ typedef struct client {
 	usize PageExp;
 	usize BufferSize;
 
-	atomic sys_fd Socket;
-	sys_fd		  EventFd;
+	atomic linux_fd Socket;
+	linux_fd		EventFd;
 
 	atomic wl_client_error			ClientError;
 	atomic wl_client_error_callback HandleError;
@@ -95,7 +95,7 @@ bool TryLockIn(client *Client, u32 *Serial);
 bool WaitOnIn(client *Client, u32 Serial, timeout Timeout);
 void UnlockIn(client *Client);
 
-client *CreateClient(heap *Heap, sys_fd SocketFd, string SocketName);
+client *CreateClient(heap *Heap, linux_fd SocketFd, string SocketName);
 void DestroyClient(client *Client);
 void FreeClient(client *Client);
 

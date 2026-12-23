@@ -34,10 +34,10 @@ typedef enum gbm_bo_transfer_flags : u32 {
 typedef struct gbm_window {
 	gbm_device * nonnull Device;
 
-	u32						Width;
-	u32						Height;
-	sys_drm_format			Format;
-	sys_drm_format_modifier Modifier;
+	u32						  Width;
+	u32						  Height;
+	linux_drm_format		  Format;
+	linux_drm_format_modifier Modifier;
 
 	gbm_bo * nonnull BufferObjects[2];
 } gbm_window;
@@ -74,9 +74,9 @@ void UnloadGbm(void);
 /**
  * @brief Get the last error when a Gbm function fails.
  *
- * @return sys_errno The errno reason for the failure.
+ * @return linux_errno The errno reason for the failure.
  */
-sys_errno GetGbmError(void);
+linux_errno GetGbmError(void);
 
 /**
  * @brief Initializes a new set of gbm buffers with the specified parameters.
@@ -93,12 +93,12 @@ sys_errno GetGbmError(void);
  * @return The created gbm window on success, or nullptr on error.
  */
 gbm_window * nullable InitGbmWindow(
-	heap * nonnull			Heap,
-	gbm_device * nonnull	Device,
-	u32						Width,
-	u32						Height,
-	sys_drm_format			Format,
-	sys_drm_format_modifier Modifier
+	heap * nonnull			  Heap,
+	gbm_device * nonnull	  Device,
+	u32						  Width,
+	u32						  Height,
+	linux_drm_format		  Format,
+	linux_drm_format_modifier Modifier
 );
 
 /**
@@ -110,14 +110,14 @@ void DeinitGbmWindow(gbm_window * nullable Gbm);
 
 // clang-format off
 #define GBM_IMPORTS(X) \
-	X(BoCreate,               bo_create,                 gbm_bo * nullable,      gbm_device * nonnull GbmDevice, u32 Width, u32 Height, sys_drm_format Format, gbm_bo_flags Flags) \
-	X(BoCreateWithModifiers,  bo_create_with_modifiers,  gbm_bo * nullable,      gbm_device * nonnull GbmDevice, u32 Width, u32 Height, sys_drm_format Format, sys_drm_format_modifier * nullable Modifiers, u32 ModifierCount) \
-	X(BoCreateWithModifiers2, bo_create_with_modifiers2, gbm_bo * nullable,      gbm_device * nonnull GbmDevice, u32 Width, u32 Height, sys_drm_format Format, sys_drm_format_modifier * nullable Modifiers, u32 ModifierCount, gbm_bo_flags Flags) \
+	X(BoCreate,               bo_create,                 gbm_bo * nullable,      gbm_device * nonnull GbmDevice, u32 Width, u32 Height, linux_drm_format Format, gbm_bo_flags Flags) \
+	X(BoCreateWithModifiers,  bo_create_with_modifiers,  gbm_bo * nullable,      gbm_device * nonnull GbmDevice, u32 Width, u32 Height, linux_drm_format Format, linux_drm_format_modifier * nullable Modifiers, u32 ModifierCount) \
+	X(BoCreateWithModifiers2, bo_create_with_modifiers2, gbm_bo * nullable,      gbm_device * nonnull GbmDevice, u32 Width, u32 Height, linux_drm_format Format, linux_drm_format_modifier * nullable Modifiers, u32 ModifierCount, gbm_bo_flags Flags) \
 	X(BoDestroy,              bo_destroy,                void,                   gbm_bo * nonnull BufferObject) \
 	X(BoGetBpp,               bo_get_bpp,                u32,                    gbm_bo * nonnull BufferObject) \
-	X(BoGetFd,                bo_get_fd,                 sys_fd,                 gbm_bo * nonnull BufferObject) \
-	X(BoGetFdForPlane,        bo_get_fd_for_plane,       sys_fd,                 gbm_bo * nonnull BufferObject, s32 Plane) \
-	X(BoGetFormat,            bo_get_format,             sys_drm_format,         gbm_bo * nonnull BufferObject) \
+	X(BoGetFd,                bo_get_fd,                 linux_fd,                 gbm_bo * nonnull BufferObject) \
+	X(BoGetFdForPlane,        bo_get_fd_for_plane,       linux_fd,                 gbm_bo * nonnull BufferObject, s32 Plane) \
+	X(BoGetFormat,            bo_get_format,             linux_drm_format,         gbm_bo * nonnull BufferObject) \
 	X(BoGetHeight,            bo_get_height,             u32,                    gbm_bo * nonnull BufferObject) \
 	X(BoGetModifier,          bo_get_modifier,           u64,                    gbm_bo * nonnull BufferObject) \
 	X(BoGetOffset,            bo_get_offset,             u32,                    gbm_bo * nonnull BufferObject, s32 Plane) \
@@ -126,10 +126,10 @@ void DeinitGbmWindow(gbm_window * nullable Gbm);
 	X(BoGetStrideForPlane,    bo_get_stride_for_plane,   u32,                    gbm_bo * nonnull BufferObject, s32 Plane) \
 	X(BoGetWidth,             bo_get_width,              u32,                    gbm_bo * nonnull BufferObject) \
 	X(BoMap,                  bo_map,                    void * nullable,        gbm_bo * nonnull BufferObject, u32 X, u32 Y, u32 Width, u32 Height, gbm_bo_transfer_flags Flags, u32 * nonnull Stride, void * nullable * nonnull MapData) \
-	X(CreateDevice,           create_device,             gbm_device * nullable,  sys_fd DrmFd) \
+	X(CreateDevice,           create_device,             gbm_device * nullable,  linux_fd DrmFd) \
 	X(DeviceDestroy,          device_destroy,            void,                   gbm_device * nonnull Device) \
-	X(DeviceGetFd,            device_get_fd,             sys_fd,                 gbm_device * nonnull Device) \
-	X(SurfaceCreate,          surface_create,            gbm_surface * nullable, gbm_device * nonnull Device, u32 Width, u32 Height, sys_drm_format Format, u32 Flags) \
+	X(DeviceGetFd,            device_get_fd,             linux_fd,                 gbm_device * nonnull Device) \
+	X(SurfaceCreate,          surface_create,            gbm_surface * nullable, gbm_device * nonnull Device, u32 Width, u32 Height, linux_drm_format Format, u32 Flags) \
 	X(SurfaceDestroy,         surface_destroy,           void,                   gbm_surface * nonnull Surface)
 // clang-format on
 

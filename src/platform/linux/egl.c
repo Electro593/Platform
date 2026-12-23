@@ -28,7 +28,7 @@ LoadEgl(void)
 {
 	if (G_LibEgl) return true;
 
-	G_LibEgl = dlopen("libEGL.so.1", SYS_RTLD_LAZY | SYS_RTLD_LOCAL);
+	G_LibEgl = dlopen("libEGL.so.1", LINUX_RTLD_LAZY | LINUX_RTLD_LOCAL);
 	if (!G_LibEgl) return false;
 
 #define X(N, R, ...) Egl##N = dlsym(G_LibEgl, "egl" #N);
@@ -345,8 +345,8 @@ InitEglWindow(egl * nonnull Egl, gbm_window * nonnull Gbm)
 		for (usize I = 0; I < 2; I++) {
 			gbm_bo *Bo = Gbm->BufferObjects[I];
 
-			sys_drm_format_modifier Modifier   = GbmBoGetModifier(Bo);
-			s32						PlaneCount = GbmBoGetPlaneCount(Bo);
+			linux_drm_format_modifier Modifier	 = GbmBoGetModifier(Bo);
+			s32						  PlaneCount = GbmBoGetPlaneCount(Bo);
 			if (PlaneCount <= 0 || PlaneCount > 4) {
 				FPrintL(
 					"Invalid number of buffer planes: %d (must be 1-4)\n",

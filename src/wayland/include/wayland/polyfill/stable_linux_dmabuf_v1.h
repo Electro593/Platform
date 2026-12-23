@@ -18,9 +18,9 @@
 #include <wayland/wire.h>
 
 typedef struct zwp_linux_dmabuf_v1_format_table_entry {
-	sys_drm_format			Format;
-	u32						_Padding;
-	sys_drm_format_modifier Modifier;
+	linux_drm_format		  Format;
+	u32						  _Padding;
+	linux_drm_format_modifier Modifier;
 } zwp_linux_dmabuf_v1_format_table_entry;
 
 typedef struct zwp_linux_dmabuf_v1_tranche {
@@ -82,6 +82,6 @@ exported wl_buffer * nullable CreateZwpLinuxDmabufV1Buffer(
 	zwp_linux_buffer_params_v1 * nonnull This,
 	wl_int								 Width,
 	wl_int								 Height,
-	sys_drm_format						 Format,
+	linux_drm_format					 Format,
 	zwp_linux_buffer_params_v1_flags	 Flags
 );

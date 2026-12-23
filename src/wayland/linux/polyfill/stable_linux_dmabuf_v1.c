@@ -27,7 +27,7 @@ HandleLegacyFormatsDone(wl_callback * nonnull This, unused wl_uint Data)
 
 	Tracker->LegacyCallback = nullptr;
 
-	Tracker->LegacyFormatTableFd = LinuxMemFdCreate("", SYS_MFD_CLOEXEC);
+	Tracker->LegacyFormatTableFd = LinuxMemFdCreate("", LINUX_MFD_CLOEXEC);
 	if (Tracker->LegacyFormatTableFd < 0) return;
 
 	Tracker->LegacyFormatTableSize =
@@ -42,12 +42,12 @@ HandleLegacyFormatsDone(wl_callback * nonnull This, unused wl_uint Data)
 	Tracker->LegacyFormatTable = LinuxMMap(
 		nullptr,
 		Tracker->LegacyFormatTableSize,
-		SYS_PROT_READ | SYS_PROT_WRITE,
-		SYS_MAP_SHARED,
+		LINUX_PROT_READ | LINUX_PROT_WRITE,
+		LINUX_MAP_SHARED,
 		Tracker->LegacyFormatTableFd,
 		0
 	);
-	if ((usize) Tracker->LegacyFormatTable >= (usize) -SYS_MAX_ERRNO) {
+	if ((usize) Tracker->LegacyFormatTable >= (usize) -LINUX_MAX_ERRNO) {
 		Tracker->LegacyFormatTable = nullptr;
 		return;
 	}
@@ -62,7 +62,7 @@ HandleLegacyFormatsDone(wl_callback * nonnull This, unused wl_uint Data)
 	LinuxMProtect(
 		Tracker->LegacyFormatTable,
 		Tracker->LegacyFormatTableSize,
-		SYS_PROT_READ
+		LINUX_PROT_READ
 	);
 
 	HashMap_Free(&Tracker->LegacyFormatMap);
@@ -82,12 +82,12 @@ HandleLegacyFeedbackDone(wl_callback * nonnull This, unused wl_uint Data)
 	State->FormatTable = LinuxMMap(
 		nullptr,
 		Dmabuf->LegacyFormatTableSize,
-		SYS_PROT_READ,
-		SYS_MAP_SHARED,
+		LINUX_PROT_READ,
+		LINUX_MAP_SHARED,
 		Dmabuf->LegacyFormatTableFd,
 		0
 	);
-	if ((usize) State->FormatTable >= (usize) -SYS_MAX_ERRNO)
+	if ((usize) State->FormatTable >= (usize) -LINUX_MAX_ERRNO)
 		State->FormatTable = nullptr;
 
 	State->FormatTableSize = Dmabuf->LegacyFormatTableSize;
@@ -103,7 +103,7 @@ HandleLegacyFeedbackDone(wl_callback * nonnull This, unused wl_uint Data)
 	drm_node		  *Node;
 	drm_node_iterator *Iter = IterateDrmNodes(Dmabuf->Heap, nullptr);
 	while ((Node = NextDrmNode(Iter))) {
-		if (DrmNodeType(Node) != SYS_DRM_TYPE_RENDER) {
+		if (DrmNodeType(Node) != LINUX_DRM_TYPE_RENDER) {
 			FreeDrmNode(Node);
 			continue;
 		}
@@ -131,7 +131,7 @@ HandleLegacyFeedbackDone(wl_callback * nonnull This, unused wl_uint Data)
 static void
 HandleZwpLinuxDmabufV1Format(
 	zwp_linux_dmabuf_v1 * nonnull This,
-	sys_drm_format				  Format
+	linux_drm_format			  Format
 )
 {
 	zwp_linux_dmabuf_v1_tracker		   *Tracker = This->UserData;
@@ -145,7 +145,7 @@ HandleZwpLinuxDmabufV1Format(
 static void
 HandleZwpLinuxDmabufV1Modifier(
 	zwp_linux_dmabuf_v1 * nonnull This,
-	sys_drm_format				  Format,
+	linux_drm_format			  Format,
 	wl_uint						  ModifierHigh,
 	wl_uint						  ModifierLow
 )
@@ -274,9 +274,9 @@ HandleZwpLinuxDmabufFeedbackV1FormatTable(
 
 	Tracker->Pending.FormatTableSize = Size;
 	Tracker->Pending.FormatTable =
-		LinuxMMap(nullptr, Size, SYS_PROT_READ, SYS_MAP_PRIVATE, Fd, 0);
+		LinuxMMap(nullptr, Size, LINUX_PROT_READ, LINUX_MAP_PRIVATE, Fd, 0);
 
-	if ((usize) Tracker->Pending.FormatTable >= (usize) -SYS_MAX_ERRNO)
+	if ((usize) Tracker->Pending.FormatTable >= (usize) -LINUX_MAX_ERRNO)
 		Tracker->Pending.FormatTable = nullptr;
 
 	LinuxClose(Fd);
@@ -291,8 +291,8 @@ HandleZwpLinuxDmabufFeedbackV1MainDevice(
 	zwp_linux_dmabuf_v1_feedback_tracker *Tracker = This->UserData;
 	zwp_linux_dmabuf_v1_tracker			 *Dmabuf  = Tracker->Dmabuf->UserData;
 
-	sys_dev Dev = 0;
-	Mem_Cpy(&Dev, Device.Data, MIN(Device.Size, sizeof(sys_dev)));
+	linux_dev Dev = 0;
+	Mem_Cpy(&Dev, Device.Data, MIN(Device.Size, sizeof(linux_dev)));
 
 	FreeDrmNode(Tracker->MainDevice);
 	Tracker->MainDevice = OpenDrmRenderNodeFromDevice(Dmabuf->Heap, Dev);
@@ -326,8 +326,8 @@ HandleZwpLinuxDmabufFeedbackV1TrancheTargetDevice(
 	zwp_linux_dmabuf_v1_feedback_tracker *Tracker = This->UserData;
 	zwp_linux_dmabuf_v1_tracker			 *Dmabuf  = Tracker->Dmabuf->UserData;
 
-	sys_dev Dev = 0;
-	Mem_Cpy(&Dev, Device.Data, MIN(Device.Size, sizeof(sys_dev)));
+	linux_dev Dev = 0;
+	Mem_Cpy(&Dev, Device.Data, MIN(Device.Size, sizeof(linux_dev)));
 
 	FreeDrmNode(Tracker->PendingTranche.Device);
 	Tracker->PendingTranche.Device =
@@ -502,7 +502,7 @@ CreateZwpLinuxDmabufV1Buffer(
 	zwp_linux_buffer_params_v1 * nonnull This,
 	wl_int								 Width,
 	wl_int								 Height,
-	sys_drm_format						 Format,
+	linux_drm_format					 Format,
 	zwp_linux_buffer_params_v1_flags	 Flags
 )
 {

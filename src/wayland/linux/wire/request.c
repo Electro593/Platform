@@ -83,7 +83,7 @@ WriteWords(request *Request, usize DataSize, const void *Data)
 
 	while (Size) {
 		if (Client->OutWordsSize == Client->BufferSize
-			&& FlushInternal(Client, Request->Timeout) == -SYS_ECONNRESET)
+			&& FlushInternal(Client, Request->Timeout) == -LINUX_ECONNRESET)
 			return;
 
 		usize Capacity = Client->BufferSize - Client->OutWordsSize;
@@ -128,7 +128,7 @@ WriteFile(request *Request, wl_file File, bool AllowOverflow)
 	Request->FileCount++;
 	if (Request->FileCountToSkip >= Request->FileCount) return;
 
-	sys_fd Result = LinuxFcntl(File, SYS_F_DUPFD_CLOEXEC, 0);
+	linux_fd Result = LinuxFcntl(File, LINUX_F_DUPFD_CLOEXEC, 0);
 	if (Result < 0) {
 		RequestArgError(
 			Request,
@@ -142,7 +142,7 @@ WriteFile(request *Request, wl_file File, bool AllowOverflow)
 	if (!IsConnected(Client)) goto error;
 
 	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)
-		&& FlushInternal(Client, Request->Timeout) == -SYS_ECONNRESET)
+		&& FlushInternal(Client, Request->Timeout) == -LINUX_ECONNRESET)
 		goto error;
 
 	if (Client->BufferSize - Client->OutFilesSize < sizeof(wl_file)) {

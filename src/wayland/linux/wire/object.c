@@ -351,12 +351,12 @@ AllocateChunk(client *Client, u32 Id)
 	void *Data = LinuxMMap(
 		nullptr,
 		Size,
-		SYS_PROT_READ | SYS_PROT_WRITE,
-		SYS_MAP_PRIVATE | SYS_MAP_ANONYMOUS | SYS_MAP_NORESERVE,
+		LINUX_PROT_READ | LINUX_PROT_WRITE,
+		LINUX_MAP_PRIVATE | LINUX_MAP_ANONYMOUS | LINUX_MAP_NORESERVE,
 		-1,
 		0
 	);
-	if ((usize) Data >= (usize) -SYS_MAX_ERRNO) {
+	if ((usize) Data >= (usize) -LINUX_MAX_ERRNO) {
 		ClientError(
 			Client,
 			WL_CLIENT_ERROR_NO_MEMORY,

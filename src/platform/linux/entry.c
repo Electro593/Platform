@@ -104,8 +104,8 @@ Platform_AllocateMemory(u64 Size)
 	vptr Address = LinuxMMap(
 		NULL,
 		Size,
-		SYS_PROT_READ | SYS_PROT_WRITE,
-		SYS_MAP_PRIVATE | SYS_MAP_ANONYMOUS,
+		LINUX_PROT_READ | LINUX_PROT_WRITE,
+		LINUX_MAP_PRIVATE | LINUX_MAP_ANONYMOUS,
 		-1,
 		0
 	);
@@ -120,8 +120,8 @@ Platform_FreeMemory(vptr Base, u64 Size)
 u64
 Platform_GetFileLength(file_handle FileHandle)
 {
-	sys_stat Stat;
-	s32		 Result = LinuxFileStat(FileHandle.FileDescriptor, &Stat);
+	linux_stat Stat;
+	s32		   Result = LinuxFileStat(FileHandle.FileDescriptor, &Stat);
 	VALIDATE(Result, "Failed to stat the file");
 	return Stat.Size;
 }
@@ -218,8 +218,9 @@ Platform_LockMutex(mutex_handle *Mutex)
 		// potentially re-locked) between then and now, futex will return EAGAIN
 		// immediately and we'll try again. Otherwise, we'll sleep until WAKE is
 		// signalled, at which point we'll try again.
-		s32 Result = LinuxFutex(Value, SYS_FUTEX_WAIT, 2, NULL, NULL, 0);
-		if (Result < 0) Assert(Result == -SYS_EAGAIN || Result == -SYS_EINTR);
+		s32 Result = LinuxFutex(Value, LINUX_FUTEX_WAIT, 2, NULL, NULL, 0);
+		if (Result < 0)
+			Assert(Result == -LINUX_EAGAIN || Result == -LINUX_EINTR);
 	}
 }
 
@@ -234,35 +235,35 @@ Platform_UnlockMutex(mutex_handle *Mutex)
 	Assert(OldValue != 0);
 
 	// If it was contended, wake up a sleeping thread that was waiting on it.
-	if (OldValue == 2) LinuxFutex(Value, SYS_FUTEX_WAKE, 1, NULL, NULL, 0);
+	if (OldValue == 2) LinuxFutex(Value, LINUX_FUTEX_WAKE, 1, NULL, NULL, 0);
 }
 
 b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 {
-	sys_open_flags Flags = 0;
-	sys_open_mode  Mode	 = 0;
+	linux_open_flags Flags = 0;
+	linux_open_mode	 Mode  = 0;
 
 	// TODO Append is incorrect, need to handle offsets better with win32
 
 	if ((OpenMode & FILE_READ) && (OpenMode & FILE_WRITE))
-		Flags |= SYS_OPEN_READWRITE;
-	else if (OpenMode & FILE_READ) Flags |= SYS_OPEN_READONLY;
-	else if (OpenMode & FILE_WRITE) Flags |= SYS_OPEN_WRITEONLY;
+		Flags |= LINUX_OPEN_READWRITE;
+	else if (OpenMode & FILE_READ) Flags |= LINUX_OPEN_READONLY;
+	else if (OpenMode & FILE_WRITE) Flags |= LINUX_OPEN_WRITEONLY;
 	else return FALSE;
 
 	if (OpenMode & FILE_CREATE) {
-		Flags |= SYS_OPEN_CREATE;
-		Mode  |= SYS_CREATE_USER_READ
-			   | SYS_CREATE_USER_WRITE
-			   | SYS_CREATE_GROUP_READ
-			   | SYS_CREATE_GROUP_WRITE
-			   | SYS_CREATE_OTHERS_READ
-			   | SYS_CREATE_OTHERS_WRITE;
+		Flags |= LINUX_OPEN_CREATE;
+		Mode  |= LINUX_CREATE_USER_READ
+			   | LINUX_CREATE_USER_WRITE
+			   | LINUX_CREATE_GROUP_READ
+			   | LINUX_CREATE_GROUP_WRITE
+			   | LINUX_CREATE_OTHERS_READ
+			   | LINUX_CREATE_OTHERS_WRITE;
 	}
 
-	if ((OpenMode & FILE_APPEND) == FILE_APPEND) Flags |= SYS_OPEN_APPEND;
-	if ((OpenMode & FILE_CLEAR) == FILE_CLEAR) Flags |= SYS_OPEN_TRUNCATE;
+	if ((OpenMode & FILE_APPEND) == FILE_APPEND) Flags |= LINUX_OPEN_APPEND;
+	if ((OpenMode & FILE_CLEAR) == FILE_CLEAR) Flags |= LINUX_OPEN_TRUNCATE;
 
 	s32 FD		= LinuxOpen(FileName, Flags, Mode);
 	b08 Success = CHECK(FD);
@@ -277,7 +278,7 @@ Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 {
 	if (Offset != (usize) -1)
 		VALIDATE(
-			LinuxSeek(FileHandle.FileDescriptor, Offset, SYS_SEEK_BEGINNING),
+			LinuxSeek(FileHandle.FileDescriptor, Offset, LINUX_SEEK_BEGINNING),
 			"Failed to seek file"
 		);
 	s64 BytesRead = LinuxRead(FileHandle.FileDescriptor, Dest, Length);
@@ -290,7 +291,7 @@ Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 {
 	if (Offset != (usize) -1)
 		VALIDATE(
-			LinuxSeek(FileHandle.FileDescriptor, Offset, SYS_SEEK_BEGINNING),
+			LinuxSeek(FileHandle.FileDescriptor, Offset, LINUX_SEEK_BEGINNING),
 			"Failed to seek file"
 		);
 	s64 BytesWritten = LinuxWrite(FileHandle.FileDescriptor, Src, Length);
@@ -302,7 +303,7 @@ void
 Platform_WriteConsole(string Message)
 {
 	VALIDATE(
-		LinuxWrite(SYS_STDOUT_FILENO, Message.Text, Message.Length),
+		LinuxWrite(LINUX_STDOUT_FILENO, Message.Text, Message.Length),
 		"Failed to write to stdout"
 	);
 }
@@ -311,7 +312,7 @@ void
 Platform_WriteError(string Message, u32 Exit)
 {
 	// Can't validate here since Assert calls this
-	LinuxWrite(SYS_STDERR_FILENO, Message.Text, Message.Length);
+	LinuxWrite(LINUX_STDERR_FILENO, Message.Text, Message.Length);
 	if (Exit) Platform_Exit(Exit);
 }
 
@@ -327,20 +328,20 @@ Platform_GetFileTime(
 	datetime *LastWriteTime
 )
 {
-	sys_statx Stat;
+	linux_statx Stat;
 
 	file_handle FileHandle;
 	if (!Platform_OpenFile(&FileHandle, FileName, FILE_READ)) return FALSE;
 
-	sys_statx_mask_flags MaskFlags = 0;
-	if (CreationTime) MaskFlags |= SYS_STATX_MASK_BTIME;
-	if (LastAccessTime) MaskFlags |= SYS_STATX_MASK_ATIME;
-	if (LastWriteTime) MaskFlags |= SYS_STATX_MASK_MTIME;
+	linux_statx_mask_flags MaskFlags = 0;
+	if (CreationTime) MaskFlags |= LINUX_STATX_MASK_BTIME;
+	if (LastAccessTime) MaskFlags |= LINUX_STATX_MASK_ATIME;
+	if (LastWriteTime) MaskFlags |= LINUX_STATX_MASK_MTIME;
 
 	s32 Result = LinuxStatX(
 		FileHandle.FileDescriptor,
 		"",
-		SYS_STATX_FLAG_EMPTY_PATH,
+		LINUX_STATX_FLAG_EMPTY_PATH,
 		MaskFlags,
 		&Stat
 	);
@@ -363,7 +364,7 @@ timestamp
 Platform_GetTimestamp(void)
 {
 	timestamp Timestamp;
-	LinuxGetClockTime(SYS_CLOCK_MONOTONIC, &Timestamp.Value);
+	LinuxGetClockTime(LINUX_CLOCK_MONOTONIC, &Timestamp.Value);
 	return Timestamp;
 }
 
@@ -416,7 +417,8 @@ Platform_OpenModuleBackend(platform_module *Module)
 #ifdef _USE_LOADER
 	Module->Backend = Loader_OpenShared(Module->FileName);
 #else
-	Module->Backend = dlopen(Module->FileName, SYS_RTLD_LAZY | SYS_RTLD_GLOBAL);
+	Module->Backend =
+		dlopen(Module->FileName, LINUX_RTLD_LAZY | LINUX_RTLD_GLOBAL);
 	if (!Module->Backend) Platform_WriteError(CString((c08 *) dlerror()), 1);
 #endif
 }
@@ -492,7 +494,7 @@ Platform_RunTests()
 {
 	void (*Test)();
 
-	void *Util = dlopen("util.so", SYS_RTLD_LAZY);
+	void *Util = dlopen("util.so", LINUX_RTLD_LAZY);
 	Test	   = dlsym(Util, "Test");
 	if (Test) Test();
 	dlclose(Util);

@@ -584,11 +584,11 @@ Elf_LoadDynamicLoadSegment(
 	usize Padding  = Header->VirtualAddress & PageMask;
 	vptr  ProgBase = Base + (Header->VirtualAddress - State->VAddrOffset);
 
-	s32 Prot = ((Header->Flags & ELF_SEGMENT_FLAG_READ) ? SYS_PROT_READ : 0)
-			 | ((Header->Flags & ELF_SEGMENT_FLAG_WRITE) ? SYS_PROT_WRITE : 0)
-			 | ((Header->Flags & ELF_SEGMENT_FLAG_EXEC) ? SYS_PROT_EXEC : 0);
+	s32 Prot = ((Header->Flags & ELF_SEGMENT_FLAG_READ) ? LINUX_PROT_READ : 0)
+			 | ((Header->Flags & ELF_SEGMENT_FLAG_WRITE) ? LINUX_PROT_WRITE : 0)
+			 | ((Header->Flags & ELF_SEGMENT_FLAG_EXEC) ? LINUX_PROT_EXEC : 0);
 
-	s32 Flags = SYS_MAP_PRIVATE | SYS_MAP_FIXED;
+	s32 Flags = LINUX_MAP_PRIVATE | LINUX_MAP_FIXED;
 
 	// Try to map the file portion into memory
 	if (Header->FileSize > 0) {
@@ -622,7 +622,7 @@ Elf_LoadDynamicLoadSegment(
 				NoBitsBase,
 				NoBitsExtra,
 				Prot,
-				Flags | SYS_MAP_ANONYMOUS,
+				Flags | LINUX_MAP_ANONYMOUS,
 				-1,
 				0
 			);
@@ -673,8 +673,8 @@ Elf_LoadSegments(elf_state *State)
 		vptr Base = LinuxMMap(
 			NULL,
 			State->ImageSize,
-			SYS_PROT_NONE,
-			SYS_MAP_PRIVATE | SYS_MAP_ANONYMOUS | SYS_MAP_NORESERVE,
+			LINUX_PROT_NONE,
+			LINUX_MAP_PRIVATE | LINUX_MAP_ANONYMOUS | LINUX_MAP_NORESERVE,
 			-1,
 			0
 		);
@@ -707,10 +707,12 @@ Elf_FixPermsAfterReloc(elf_state *State)
 			u32	 *Data = (vptr) State->ImageAddress + Header->VirtualAddress;
 			s32	  Prot =
 				0
-				| ((Header->Flags & ELF_SEGMENT_FLAG_READ) ? SYS_PROT_READ : 0)
-				| ((Header->Flags & ELF_SEGMENT_FLAG_WRITE) ? SYS_PROT_WRITE
+				| ((Header->Flags & ELF_SEGMENT_FLAG_READ) ? LINUX_PROT_READ
+														   : 0)
+				| ((Header->Flags & ELF_SEGMENT_FLAG_WRITE) ? LINUX_PROT_WRITE
 															: 0)
-				| ((Header->Flags & ELF_SEGMENT_FLAG_EXEC) ? SYS_PROT_EXEC : 0);
+				| ((Header->Flags & ELF_SEGMENT_FLAG_EXEC) ? LINUX_PROT_EXEC
+														   : 0);
 			LinuxMProtect(
 				(vptr) ((usize) Data & ~PageMask),
 				(Header->MemSize + PageMask) & ~PageMask,
@@ -811,16 +813,16 @@ Elf_LoadWithDescriptor(
 
 	State->FileDescriptor = FileDescriptor;
 
-	sys_stat Stat;
-	s32		 StatResult = LinuxFileStat(State->FileDescriptor, &Stat);
+	linux_stat Stat;
+	s32		   StatResult = LinuxFileStat(State->FileDescriptor, &Stat);
 	if (StatResult < 0 && StatResult >= -4096) return ELF_ERROR_UNKNOWN;
 	State->FileSize = Stat.Size;
 
 	State->File = LinuxMMap(
 		NULL,
 		State->FileSize,
-		SYS_PROT_READ,
-		SYS_MAP_PRIVATE,
+		LINUX_PROT_READ,
+		LINUX_MAP_PRIVATE,
 		State->FileDescriptor,
 		0
 	);
@@ -855,7 +857,7 @@ Elf_Load(elf_state *State, string FileName, c08 **EnvParams, usize PageSize)
 	State->FileName = FileName;
 	State->PageSize = PageSize;
 
-	u32 FD = LinuxOpen(FileName.Text, SYS_OPEN_READONLY, 0);
+	u32 FD = LinuxOpen(FileName.Text, LINUX_OPEN_READONLY, 0);
 	if (FD >= 0xFFFFF000) return ELF_ERROR_UNKNOWN;
 
 	return Elf_LoadWithDescriptor(State, FD, EnvParams, PageSize);

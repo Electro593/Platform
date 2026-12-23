@@ -14,28 +14,28 @@
 #include <util/memory.h>
 
 typedef struct drm_node {
-	sys_fd	 Fd;
-	sys_stat Stat;
-	sys_stat GpuStat;
+	linux_fd   Fd;
+	linux_stat Stat;
+	linux_stat GpuStat;
 } drm_node;
 
 typedef struct drm_node_iterator {
 	heap * nonnull Heap;
-	sys_fd		   DirFd;
+	linux_fd	   DirFd;
 
 	usize Offset;
 	usize Size;
-	alignas(sys_dirent64) u08 DirEntries[512];
+	alignas(linux_dirent64) u08 DirEntries[512];
 } drm_node_iterator;
 
-s32 GetDrmMagicNumber(sys_fd Fd, u32 * nonnull MagicOut);
+s32 GetDrmMagicNumber(linux_fd Fd, u32 * nonnull MagicOut);
 
 exported bool DrmDevicesAreEqual(drm_node *A, drm_node *B);
 
-exported sys_drm_node_type DrmNodeType(drm_node * nonnull Device);
+exported linux_drm_node_type DrmNodeType(drm_node * nonnull Device);
 
 nodiscard() exported drm_node_iterator * nullable
-IterateDrmNodes(heap * nonnull Heap, const sys_dev * nullable Dev);
+IterateDrmNodes(heap * nonnull Heap, const linux_dev * nullable Dev);
 
 exported void FreeDrmNodeIterator(drm_node_iterator * nullable Iter);
 
@@ -45,4 +45,4 @@ NextDrmNode(drm_node_iterator * nullable Iter);
 exported void FreeDrmNode(drm_node * nullable Device);
 
 nodiscard() exported drm_node * nullable
-OpenDrmRenderNodeFromDevice(heap * nonnull Heap, sys_dev Dev);
+OpenDrmRenderNodeFromDevice(heap * nonnull Heap, linux_dev Dev);

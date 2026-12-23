@@ -26,7 +26,7 @@ struct zwp_linux_dmabuf_v1_tracker {
 	wl_callback										 *LegacyCallback;
 	hashmap											  LegacyFormatMap;
 	zwp_linux_dmabuf_v1_format_table_entry * nullable LegacyFormatTable;
-	sys_fd											  LegacyFormatTableFd;
+	linux_fd										  LegacyFormatTableFd;
 	usize											  LegacyFormatTableSize;
 };
 

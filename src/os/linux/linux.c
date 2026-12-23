@@ -16,8 +16,8 @@ OsAlloc(usize Size)
 	return LinuxMMap(
 		nullptr,
 		Size,
-		SYS_PROT_READ | SYS_PROT_WRITE,
-		SYS_MAP_PRIVATE | SYS_MAP_ANONYMOUS,
+		LINUX_PROT_READ | LINUX_PROT_WRITE,
+		LINUX_MAP_PRIVATE | LINUX_MAP_ANONYMOUS,
 		-1,
 		0
 	);

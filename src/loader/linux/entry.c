@@ -59,16 +59,16 @@ Loader_ResolveModuleName(c08 *ModuleName)
 	return Result;
 }
 
-sys_link_map *
+linux_link_map *
 Loader_AddDebugLink(elf_state Elf)
 {
-	_G.Debug.State = SYS_R_DEBUG_STATE_ADD;
+	_G.Debug.State = LINUX_R_DEBUG_STATE_ADD;
 	_G.Debug.Breakpoint();
 
-	sys_link_map *LinkEntry = Heap_AllocateA(_G.Heap, sizeof(sys_link_map));
-	LinkEntry->DeltaAddr	= (usize) Elf.ImageAddress;
-	LinkEntry->FileName		= Elf.FileName.Text;
-	LinkEntry->Dynamics		= (vptr) Elf.Dynamic.Dynamics;
+	linux_link_map *LinkEntry = Heap_AllocateA(_G.Heap, sizeof(linux_link_map));
+	LinkEntry->DeltaAddr	  = (usize) Elf.ImageAddress;
+	LinkEntry->FileName		  = Elf.FileName.Text;
+	LinkEntry->Dynamics		  = (vptr) Elf.Dynamic.Dynamics;
 
 	if (_G.Debug.LinkMap) {
 		LinkEntry->Next		   = NULL;
@@ -82,7 +82,7 @@ Loader_AddDebugLink(elf_state Elf)
 		_G.Debug.LinkMap = LinkEntry;
 	}
 
-	_G.Debug.State = SYS_R_DEBUG_STATE_CONSISTENT;
+	_G.Debug.State = LINUX_R_DEBUG_STATE_CONSISTENT;
 	_G.Debug.Breakpoint();
 
 	return LinkEntry;
@@ -91,7 +91,7 @@ Loader_AddDebugLink(elf_state Elf)
 void
 Loader_RegisterElfModule(elf_state Elf, b08 AddLink)
 {
-	sys_link_map *LinkEntry = AddLink ? Loader_AddDebugLink(Elf) : NULL;
+	linux_link_map *LinkEntry = AddLink ? Loader_AddDebugLink(Elf) : NULL;
 
 	loader_module *Module = Heap_AllocateA(_G.Heap, sizeof(loader_module));
 	Module->Elf			  = Elf;
@@ -100,7 +100,7 @@ Loader_RegisterElfModule(elf_state Elf, b08 AddLink)
 
 	HashMap_Add(&_G.Links, &Elf.FileName, &Module);
 
-	_G.Debug.State = SYS_R_DEBUG_STATE_CONSISTENT;
+	_G.Debug.State = LINUX_R_DEBUG_STATE_CONSISTENT;
 	_G.Debug.Breakpoint();
 }
 
@@ -148,7 +148,7 @@ Loader_CloseShared(vptr Module)
 
 	if (!Loader->RefCount) {
 		if (Loader->Link) {
-			_G.Debug.State = SYS_R_DEBUG_STATE_DELETE;
+			_G.Debug.State = LINUX_R_DEBUG_STATE_DELETE;
 			_G.Debug.Breakpoint();
 
 			if (Loader->Link->Prev)
@@ -160,7 +160,7 @@ Loader_CloseShared(vptr Module)
 			if (_G.DebugLastLink == Loader->Link)
 				_G.DebugLastLink = Loader->Link->Prev;
 
-			_G.Debug.State = SYS_R_DEBUG_STATE_CONSISTENT;
+			_G.Debug.State = LINUX_R_DEBUG_STATE_CONSISTENT;
 			_G.Debug.Breakpoint();
 
 			Heap_FreeA(Loader->Link);
@@ -239,9 +239,9 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 	vptr HeapBase = LinuxMMap(
 		NULL,
 		1024 * 1024,
-		SYS_PROT_READ | SYS_PROT_WRITE,
-		SYS_MAP_PRIVATE | SYS_MAP_ANONYMOUS,
-		SYS_FILE_NONE,
+		LINUX_PROT_READ | LINUX_PROT_WRITE,
+		LINUX_MAP_PRIVATE | LINUX_MAP_ANONYMOUS,
+		LINUX_FILE_NONE,
 		0
 	);
 	_G.Heap	 = Heap_Init(HeapBase, 1024 * 1024);
@@ -262,7 +262,7 @@ Loader_LoadProcess(usize ArgCount, c08 **Args, c08 **EnvParams)
 
 	_G.Debug.Version	= 1;
 	_G.Debug.LoaderBase = BaseAddress;
-	_G.Debug.State		= SYS_R_DEBUG_STATE_CONSISTENT;
+	_G.Debug.State		= LINUX_R_DEBUG_STATE_CONSISTENT;
 	_G.Debug.Breakpoint = Loader_DebugRendezvousCallback;
 	_G.Debug.LinkMap	= NULL;
 

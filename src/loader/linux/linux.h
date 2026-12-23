@@ -11,26 +11,26 @@
 
 #if defined(X64)
 
-typedef enum sys_r_debug_state {
-	SYS_R_DEBUG_STATE_CONSISTENT,
-	SYS_R_DEBUG_STATE_ADD,
-	SYS_R_DEBUG_STATE_DELETE
-} sys_r_debug_state;
+typedef enum linux_r_debug_state {
+	LINUX_R_DEBUG_STATE_CONSISTENT,
+	LINUX_R_DEBUG_STATE_ADD,
+	LINUX_R_DEBUG_STATE_DELETE
+} linux_r_debug_state;
 
-typedef struct sys_link_map {
-	usize				 DeltaAddr;
-	c08					*FileName;
-	vptr				 Dynamics;
-	struct sys_link_map *Next;
-	struct sys_link_map *Prev;
-} sys_link_map;
+typedef struct linux_link_map {
+	usize				   DeltaAddr;
+	c08					  *FileName;
+	vptr				   Dynamics;
+	struct linux_link_map *Next;
+	struct linux_link_map *Prev;
+} linux_link_map;
 
-typedef struct sys_r_debug {
-	s32			  Version;
-	sys_link_map *LinkMap;
+typedef struct linux_r_debug {
+	s32				Version;
+	linux_link_map *LinkMap;
 	void (*Breakpoint)(void);
-	sys_r_debug_state State;
-	vptr			  LoaderBase;
-} sys_r_debug;
+	linux_r_debug_state State;
+	vptr				LoaderBase;
+} linux_r_debug;
 
 #endif

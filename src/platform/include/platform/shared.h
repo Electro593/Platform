@@ -52,11 +52,11 @@ typedef struct thread_handle {
 	#include "linux.h"
 
 struct datetime {
-	sys_statx_timestamp Value;
+	linux_statx_timestamp Value;
 };
 
 struct timestamp {
-	sys_timespec Value;
+	linux_timespec Value;
 };
 
 struct mutex_handle {
@@ -68,12 +68,12 @@ struct file_handle {
 };
 
 typedef struct thread_handle {
-	sys_pthread PThread;
-	void *ThreadData;
+	linux_pthread PThread;
+	void		 *ThreadData;
 } thread_handle;
 
-	#define NULL_FILE_HANDLE                              \
-		(file_handle) { .FileDescriptor = SYS_FILE_NONE }
+	#define NULL_FILE_HANDLE                                \
+		(file_handle) { .FileDescriptor = LINUX_FILE_NONE }
 
 #else
 	#error Unsupported platform

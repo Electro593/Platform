@@ -17,19 +17,19 @@
 #endif
 
 #ifndef _USE_LOADER
-typedef usize					sys_pthread;
-typedef struct sys_pthread_attr sys_pthread_attr;
-extern void *dlopen(const char *Path, sys_rtld Flags);
+typedef usize					  linux_pthread;
+typedef struct linux_pthread_attr linux_pthread_attr;
+extern void *dlopen(const char *Path, linux_rtld Flags);
 extern void *dlsym(void *Handle, const char *Symbol);
 extern const char *dlerror(void);
 extern s32 dlclose(void *Handle);
 extern s32 pthread_create(
-	sys_pthread * restrict Thread,
-	const sys_pthread_attr * restrict Attr,
+	linux_pthread * restrict Thread,
+	const linux_pthread_attr * restrict Attr,
 	void *(*StartRoutine)(void *),
 	void * restrict Arg
 );
-extern s32 pthread_join(sys_pthread Thread, void **Retval);
+extern s32 pthread_join(linux_pthread Thread, void **Retval);
 #endif
 
 #define X(Id, N, R, ...) exported R Linux##N(__VA_ARGS__);

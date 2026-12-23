@@ -35,7 +35,7 @@ typedef struct surface_config {
 typedef struct surface_state {
 	bool Configured;
 
-	sys_fd FrameEvent;
+	linux_fd FrameEvent;
 
 	wl_surface * nullable	Surface;
 	wl_output * nullable	Output;

@@ -26,12 +26,12 @@ typedef struct loader_state {
 	heap   *Heap;
 	hashmap Links;
 
-	sys_r_debug	  Debug;
-	sys_link_map *DebugLastLink;
+	linux_r_debug	Debug;
+	linux_link_map *DebugLastLink;
 } loader_state;
 
 typedef struct loader_module {
-	elf_state	  Elf;
-	sys_link_map *Link;
-	usize		  RefCount;
+	elf_state		Elf;
+	linux_link_map *Link;
+	usize			RefCount;
 } loader_module;

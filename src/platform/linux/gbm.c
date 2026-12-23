@@ -15,7 +15,7 @@
 #include <util/string.h>
 
 static void * nullable G_LibGbm;
-static sys_errno * nonnull (* nullable ErrnoLocation)(void);
+static linux_errno * nonnull (* nullable ErrnoLocation)(void);
 
 #define X(N, M, R, ...) R (* nullable Gbm##N)(__VA_ARGS__);
 GBM_IMPORTS(X)
@@ -26,7 +26,7 @@ LoadGbm(void)
 {
 	if (G_LibGbm) return true;
 
-	G_LibGbm = dlopen("libgbm.so.1", SYS_RTLD_LAZY | SYS_RTLD_LOCAL);
+	G_LibGbm = dlopen("libgbm.so.1", LINUX_RTLD_LAZY | LINUX_RTLD_LOCAL);
 	if (!G_LibGbm) return false;
 
 	ErrnoLocation = dlsym(G_LibGbm, "__errno_location");
@@ -44,18 +44,18 @@ UnloadGbm(void)
 	if (G_LibGbm) dlclose(G_LibGbm);
 }
 
-sys_errno
+linux_errno
 GetGbmError(void)
 { return *ErrnoLocation(); }
 
 gbm_window * nullable
 InitGbmWindow(
-	heap * nonnull			Heap,
-	gbm_device * nonnull	Device,
-	u32						Width,
-	u32						Height,
-	sys_drm_format			Format,
-	sys_drm_format_modifier Modifier
+	heap * nonnull			  Heap,
+	gbm_device * nonnull	  Device,
+	u32						  Width,
+	u32						  Height,
+	linux_drm_format		  Format,
+	linux_drm_format_modifier Modifier
 )
 {
 	gbm_window Gbm = {

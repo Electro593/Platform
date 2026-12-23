@@ -23,7 +23,7 @@ WlDisplay(heap *Heap)
 }
 
 wl_display *
-WlDisplayFromFd(heap *Heap, sys_fd SocketFd)
+WlDisplayFromFd(heap *Heap, linux_fd SocketFd)
 {
 	client *Client = CreateClient(Heap, SocketFd, NString());
 	if (!Client) return nullptr;

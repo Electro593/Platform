@@ -14,12 +14,12 @@
 #include <util/string.h>
 
 static s32
-DrmIoCtl(sys_fd Fd, usize Op, void * nonnull Data)
+DrmIoCtl(linux_fd Fd, usize Op, void * nonnull Data)
 {
 	s32 Result;
 	do {
 		Result = LinuxIoCtl(Fd, Op, Data);
-	} while (Result == -SYS_EINTR || Result == -SYS_EAGAIN);
+	} while (Result == -LINUX_EINTR || Result == -LINUX_EAGAIN);
 	return Result;
 }
 
@@ -30,25 +30,25 @@ DrmDevicesAreEqual(drm_node *A, drm_node *B)
 	return A->GpuStat.Inode == B->GpuStat.Inode;
 }
 
-sys_drm_node_type
+linux_drm_node_type
 DrmNodeType(drm_node * nonnull Device)
-{ return SYS_DEV_MINOR(Device->Stat.SpecialDeviceId) >> 6; }
+{ return LINUX_DEV_MINOR(Device->Stat.SpecialDeviceId) >> 6; }
 
 drm_node_iterator * nullable
-IterateDrmNodes(heap * nonnull Heap, const sys_dev * nullable Dev)
+IterateDrmNodes(heap * nonnull Heap, const linux_dev * nullable Dev)
 {
 	Stack_Push();
 	string DirName = STR("/dev/dri\0");
 	if (Dev)
 		DirName = FNStringL(
 			"/sys/dev/char/%d:%d/device/drm\0",
-			SYS_DEV_MAJOR(*Dev),
-			SYS_DEV_MINOR(*Dev)
+			LINUX_DEV_MAJOR(*Dev),
+			LINUX_DEV_MINOR(*Dev)
 		);
 
-	sys_fd DirFd = LinuxOpen(
+	linux_fd DirFd = LinuxOpen(
 		DirName.Text,
-		SYS_OPEN_READONLY | SYS_OPEN_DIRECTORY | SYS_OPEN_CLOEXEC,
+		LINUX_OPEN_READONLY | LINUX_OPEN_DIRECTORY | LINUX_OPEN_CLOEXEC,
 		0
 	);
 	Stack_Pop();
@@ -74,7 +74,7 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 {
 	if (!Iter) return nullptr;
 	while (true) {
-		if (Iter->Offset + sizeof(sys_dirent64) > Iter->Size) {
+		if (Iter->Offset + sizeof(linux_dirent64) > Iter->Size) {
 			Iter->Size -= Iter->Offset;
 			Mem_Cpy(
 				Iter->DirEntries,
@@ -90,13 +90,13 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 			);
 			if (Result < 0) return nullptr;
 			Iter->Size += Result;
-			if (Iter->Size < sizeof(sys_dirent64)) return nullptr;
+			if (Iter->Size < sizeof(linux_dirent64)) return nullptr;
 		}
 
-		sys_dirent64 *Entry	 = (void *) (Iter->DirEntries + Iter->Offset);
-		Iter->Offset		+= Entry->EntrySize;
-		if (Entry->FileType != SYS_DT_DIRECTORY
-			&& Entry->FileType != SYS_DT_CHARACTER)
+		linux_dirent64 *Entry  = (void *) (Iter->DirEntries + Iter->Offset);
+		Iter->Offset		  += Entry->EntrySize;
+		if (Entry->FileType != LINUX_DT_DIRECTORY
+			&& Entry->FileType != LINUX_DT_CHARACTER)
 			continue;
 
 		string Name = CString(Entry->Name);
@@ -104,24 +104,24 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 			continue;
 
 		Stack_Push();
-		sys_fd Fd = LinuxOpen(
+		linux_fd Fd = LinuxOpen(
 			FStringL("/dev/dri/%s\0", Name).Text,
-			SYS_OPEN_READWRITE | SYS_OPEN_CLOEXEC,
+			LINUX_OPEN_READWRITE | LINUX_OPEN_CLOEXEC,
 			0
 		);
 		Stack_Pop();
 		if (Fd < 0) continue;
 
-		sys_stat Stat;
-		s32		 Result = LinuxFileStat(Fd, &Stat);
-		if (Result < 0 || !SYS_STAT_MODE_IS_CHARACTER(Stat.Mode)) {
+		linux_stat Stat;
+		s32		   Result = LinuxFileStat(Fd, &Stat);
+		if (Result < 0 || !LINUX_STAT_MODE_IS_CHARACTER(Stat.Mode)) {
 			LinuxClose(Fd);
 			continue;
 		}
 
-		sys_drm_version Version = {};
+		linux_drm_version Version = {};
 
-		Result = DrmIoCtl(Fd, SYS_DRM_IOCTL_VERSION, &Version);
+		Result = DrmIoCtl(Fd, LINUX_DRM_IOCTL_VERSION, &Version);
 		if (Result < 0) {
 			LinuxClose(Fd);
 			continue;
@@ -130,12 +130,12 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 		Stack_Push();
 		string GpuPath = FStringL(
 			"/sys/dev/char/%d:%d/device\0",
-			SYS_DEV_MAJOR(Stat.SpecialDeviceId),
-			SYS_DEV_MINOR(Stat.SpecialDeviceId)
+			LINUX_DEV_MAJOR(Stat.SpecialDeviceId),
+			LINUX_DEV_MINOR(Stat.SpecialDeviceId)
 		);
-		sys_fd GpuFd = LinuxOpen(
+		linux_fd GpuFd = LinuxOpen(
 			GpuPath.Text,
-			SYS_OPEN_READONLY | SYS_OPEN_DIRECTORY | SYS_OPEN_CLOEXEC,
+			LINUX_OPEN_READONLY | LINUX_OPEN_DIRECTORY | LINUX_OPEN_CLOEXEC,
 			0
 		);
 		Stack_Pop();
@@ -144,7 +144,7 @@ NextDrmNode(drm_node_iterator * nullable Iter)
 			continue;
 		}
 
-		sys_stat GpuStat;
+		linux_stat GpuStat;
 		Result = LinuxFileStat(GpuFd, &GpuStat);
 		LinuxClose(GpuFd);
 		if (Result < 0) {
@@ -167,13 +167,13 @@ FreeDrmNode(drm_node * nullable Device)
 }
 
 drm_node * nullable
-OpenDrmRenderNodeFromDevice(heap * nonnull Heap, sys_dev Dev)
+OpenDrmRenderNodeFromDevice(heap * nonnull Heap, linux_dev Dev)
 {
 	drm_node		  *Node;
 	drm_node_iterator *Iter = IterateDrmNodes(Heap, &Dev);
 	while ((Node = NextDrmNode(Iter))) {
-		sys_drm_node_type Type = DrmNodeType(Node);
-		if (Type == SYS_DRM_TYPE_RENDER) break;
+		linux_drm_node_type Type = DrmNodeType(Node);
+		if (Type == LINUX_DRM_TYPE_RENDER) break;
 		FreeDrmNode(Node);
 	}
 	FreeDrmNodeIterator(Iter);
