@@ -7,7 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/linux.h>
+#include <linux.h>
+#include <shared.h>
 
 #ifdef X64
 

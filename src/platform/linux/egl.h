@@ -2,8 +2,8 @@
 *                                                                             *
 *  Author: Aria Seiler                                                        *
 *                                                                             *
-*  This program is in the public domain. There is no implied warranty, so use *
-*  it at your own risk.                                                       *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
@@ -389,7 +389,7 @@ bool LoadEgl();
 void UnloadEgl();
 
 egl * nullable InitEgl(heap * nonnull Heap, gbm_device * nonnull GbmDevice);
-void		   DeinitEgl(egl		   *nullable Egl);
+void DeinitEgl(egl * nullable Egl);
 
 egl_window * nullable
 InitEglWindow(egl * nonnull Egl, gbm_window * nonnull Gbm);

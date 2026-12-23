@@ -2,8 +2,8 @@
 *                                                                             *
 *  Author: Aria Seiler                                                        *
 *                                                                             *
-*  This program is in the public domain. There is no implied warranty, so use *
-*  it at your own risk.                                                       *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
@@ -48,20 +48,20 @@ typedef struct display_object {
 
 WL_DEFINE_SECTION()
 
-const object  *ToObject(const wl_object *WlObject);
-object		  *ToObjectMut(wl_object *WlObject);
+const object *ToObject(const wl_object *WlObject);
+object *ToObjectMut(wl_object *WlObject);
 struct client *ObjectClient(const object *Object);
 
 wl_display *ClientDisplay(struct client *Client);
 
 struct queue *AcquireObjectQueue(const object *Object);
-void		  LinkObjectQueue(object *Object, struct queue *Queue);
+void LinkObjectQueue(object *Object, struct queue *Queue);
 
-u32	 AllocateObjectId(struct client *Client);
+u32 AllocateObjectId(struct client *Client);
 void FreeObjectId(struct client *Client, u32 Id);
 
 display_object *CreateDisplayObject(struct client *Client);
-void			FreeDisplayObject(struct client *Client);
+void FreeDisplayObject(struct client *Client);
 
 object *CreateChildObject(
 	const object	   *Parent,

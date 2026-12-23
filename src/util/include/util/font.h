@@ -2,8 +2,8 @@
 *                                                                             *
 *  Author: Aria Seiler                                                        *
 *                                                                             *
-*  This program is in the public domain. There is no implied warranty, so use *
-*  it at your own risk.                                                       *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
@@ -220,6 +220,6 @@ typedef struct font_glyph {
 	msdf_shape Shape;
 } font_glyph;
 
-exported font		Font_Init(u08 *FileData);
-exported u32		Font_GetGlyphIndex(font Font, u32 Codepoint);
+exported font Font_Init(u08 *FileData);
+exported u32 Font_GetGlyphIndex(font Font, u32 Codepoint);
 exported font_glyph Font_GetGlyph(font Font, u32 Codepoint, r32 Scale);

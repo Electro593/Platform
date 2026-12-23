@@ -2,16 +2,14 @@
 *                                                                             *
 *  Author: Aria Seiler                                                        *
 *                                                                             *
-*  This program is in the public domain. There is no implied warranty, so use *
-*  it at your own risk.                                                       *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #pragma once
 
-#ifndef _WIN32
-	#error
-#endif
+#include <shared.h>
 
 #define INVALID_HANDLE_VALUE ((vptr) (s64) - 1)
 

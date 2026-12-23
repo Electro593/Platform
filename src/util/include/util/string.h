@@ -2,8 +2,8 @@
 *                                                                             *
 *  Author: Aria Seiler                                                        *
 *                                                                             *
-*  This program is in the public domain. There is no implied warranty, so use *
-*  it at your own risk.                                                       *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
@@ -281,11 +281,11 @@ exported usize String_Cpy(string Dest, string Src);
 /// @return The number of filled bytes.
 exported usize String_Fill(string Dest, u32 Codepoint, usize Count);
 
-exported s08   String_Cmp(string A, string B);
-exported s08   String_CmpPtr(string *A, string *B, vptr _);
+exported s08 String_Cmp(string A, string B);
+exported s08 String_CmpPtr(string *A, string *B, vptr _);
 exported usize String_Hash(string S);
 exported usize String_HashPtr(string *S, vptr _);
-exported b08   String_TryParseS32(string S, s32 *NumOut);
+exported b08 String_TryParseS32(string S, s32 *NumOut);
 
 /// @brief Bumps the string by the provided amount of bytes, up to the end of
 /// the string. This includes increasing the text pointer based on the encoding
@@ -523,4 +523,4 @@ exported string FVString(string Format, va_list Args);
 /// parsing, this will be a copy of the format string, and an error will be
 /// logged.
 exported string FString(string Format, ...);
-exported void	FPrint(string Format, ...);
+exported void FPrint(string Format, ...);

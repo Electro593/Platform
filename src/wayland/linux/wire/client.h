@@ -2,8 +2,8 @@
 *                                                                             *
 *  Author: Aria Seiler                                                        *
 *                                                                             *
-*  This program is in the public domain. There is no implied warranty, so use *
-*  it at your own risk.                                                       *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
@@ -96,8 +96,8 @@ bool WaitOnIn(client *Client, u32 Serial, timeout Timeout);
 void UnlockIn(client *Client);
 
 client *CreateClient(heap *Heap, sys_fd SocketFd, string SocketName);
-void	DestroyClient(client *Client);
-void	FreeClient(client *Client);
+void DestroyClient(client *Client);
+void FreeClient(client *Client);
 
 void RegisterInterface(client *Client, const wl_interface *Interface);
 const wl_interface *FindInterface(client *Client, string Name);
@@ -106,5 +106,5 @@ const wl_interface *FindInterface(client *Client, string Name);
 event *PollInternal(client *Client, timeout Timeout);
 
 /// \pre Must be holding \ref client.OutLock.
-s32	 FlushInternal(client *Client, timeout Timeout);
+s32 FlushInternal(client *Client, timeout Timeout);
 bool Flush(client *Client, timeout Timeout);

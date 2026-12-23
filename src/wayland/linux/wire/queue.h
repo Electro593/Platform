@@ -2,8 +2,8 @@
 *                                                                             *
 *  Author: Aria Seiler                                                        *
 *                                                                             *
-*  This program is in the public domain. There is no implied warranty, so use *
-*  it at your own risk.                                                       *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
@@ -34,8 +34,8 @@ typedef struct queue {
 queue *ToQueue(wl_queue *WlQueue);
 
 queue *CreateQueue(struct client *Client);
-void   AcquireQueue(queue *Queue);
-void   ReleaseQueue(queue *Queue, bool Destroy);
+void AcquireQueue(queue *Queue);
+void ReleaseQueue(queue *Queue, bool Destroy);
 
 bool NextEvent(queue *Queue, timeout Timeout);
 

@@ -65,7 +65,6 @@ find_program(READELF NAMES llvm-readelf readelf HINTS "${COMPILER_DIR}")
 add_library(module INTERFACE)
 
 target_compile_definitions(module INTERFACE
-	_WORD_SIZE=64
 	$<$<PLATFORM_ID:Linux>:_LINUX>
 	$<$<PLATFORM_ID:Windows>:_WIN32>
 	$<$<STREQUAL:${ARCH},x64>:X64>
