@@ -11,13 +11,6 @@
 #include <shared.h>
 #include <util/intrin.h>
 
-extern void (* const nonnull __preinit_array_start[])();
-extern void (* const nonnull __preinit_array_end[])();
-extern void (* const nonnull __init_array_start[])();
-extern void (* const nonnull __init_array_end[])();
-extern void (* const nonnull __fini_array_start[])();
-extern void (* const nonnull __fini_array_end[])();
-
 os_state G_Os;
 
 void * nullable
@@ -57,6 +50,7 @@ LockMutex(mutex_handle * nonnull Mutex)
 	if (AtomicCompareExchange(Value, &OldValue, 1)) return;
 
 	while (1) {
+		OldValue = 0;
 		if (AtomicCompareExchange(Value, &OldValue, 2)) return;
 		OldValue = 1;
 		if (AtomicCompareExchange(Value, &OldValue, 2))
@@ -78,34 +72,14 @@ DestroyMutex(unused mutex_handle * nonnull Mutex)
 
 void
 OsInit()
-{
-	void (* const nonnull *Init)() = __init_array_start;
-	while (Init < __init_array_end) (*Init++)();
-}
+{ }
 
 void
 OsExit(s32 Code)
 {
-	void (* const nonnull *Fini)() = __fini_array_start;
-	while (Fini < __fini_array_end) (*Fini++)();
+	void (* const nonnull *Fini)() = G_Os.FiniArrayStart;
+	while (Fini < G_Os.FiniArrayEnd) (*Fini++)();
 
 	LinuxExitGroup(Code);
 	while (1);
-}
-
-section(.preinit_array) static void
-PreInit(s32 ArgCount, char **Args, char **Env)
-{
-	G_Os.ArgCount = ArgCount;
-	G_Os.Args	  = Args;
-	G_Os.Env	  = Env;
-	for (; G_Os.Env[G_Os.EnvCount]; G_Os.EnvCount++);
-	G_Os.Aux = (void *) (G_Os.Env + G_Os.EnvCount + 1);
-	for (;; G_Os.AuxCount++) {
-		elf_auxv Aux = G_Os.Aux[G_Os.AuxCount];
-		switch (Aux.Type) {
-			case ELF_AT_NULL  : break;
-			case ELF_AT_PAGESZ: G_Os.PageSize = Aux.Val;
-		}
-	}
 }

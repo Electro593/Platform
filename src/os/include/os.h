@@ -25,6 +25,10 @@ typedef struct os_state {
 	char	**Args;
 	char	**Env;
 	elf_auxv *Aux;
+
+	void (* const nonnull * nonnull FiniArrayStart)();
+	void (* const nonnull * nonnull FiniArrayEnd)();
+	usize FiniArrayCount;
 } os_state;
 
 typedef struct mutex_handle {

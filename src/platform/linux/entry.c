@@ -27,6 +27,11 @@
 
 platform_state _G;
 
+extern void (* const nonnull __init_array_start[])();
+extern void (* const nonnull __init_array_end[])();
+extern void (* const nonnull __fini_array_start[])();
+extern void (* const nonnull __fini_array_end[])();
+
 #define CHECK(Status) ((ssize) (Status) >= 0 || (ssize) (Status) < -4096)
 
 #if defined(_DEBUG)
@@ -422,6 +427,9 @@ Platform_RunTests()
 void
 Platform_CEntry()
 {
+	void (* const nonnull *Init)() = __init_array_start;
+	while (Init < __init_array_end) (*Init++)();
+
 	OsInit();
 
 	context Ctx = {};
@@ -513,4 +521,24 @@ Platform_CEntry()
 	PopContext(&Ctx);
 
 	OsExit(0);
+}
+
+section(.preinit_array) static void
+PreInit(s32 ArgCount, char **Args, char **Env)
+{
+	G_Os.ArgCount = ArgCount;
+	G_Os.Args	  = Args;
+	G_Os.Env	  = Env;
+	for (; G_Os.Env[G_Os.EnvCount]; G_Os.EnvCount++);
+	G_Os.Aux = (void *) (G_Os.Env + G_Os.EnvCount + 1);
+	for (;; G_Os.AuxCount++) {
+		elf_auxv Aux = G_Os.Aux[G_Os.AuxCount];
+		switch (Aux.Type) {
+			case ELF_AT_NULL  : break;
+			case ELF_AT_PAGESZ: G_Os.PageSize = Aux.Val;
+		}
+	}
+
+	G_Os.FiniArrayStart = __fini_array_start;
+	G_Os.FiniArrayEnd	= __fini_array_end;
 }
