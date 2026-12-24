@@ -205,8 +205,8 @@ String_Cmp(string A, string B)
 		BC = String_NextCodepoint(&B);
 		if (AC != BC) break;
 	}
-	if (A.Length == B.Length || AC == BC) return 0;
-	if (A.Length < B.Length) return -1;
+	if (!A.Length && !B.Length) return 0;
+	if (!A.Length) return -1;
 	return 1;
 }
 
