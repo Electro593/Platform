@@ -523,7 +523,7 @@ Platform_CEntry()
 	OsExit(0);
 }
 
-section(.preinit_array) static void
+static void
 PreInit(s32 ArgCount, char **Args, char **Env)
 {
 	G_Os.ArgCount = ArgCount;
@@ -534,11 +534,14 @@ PreInit(s32 ArgCount, char **Args, char **Env)
 	for (;; G_Os.AuxCount++) {
 		elf_auxv Aux = G_Os.Aux[G_Os.AuxCount];
 		switch (Aux.Type) {
-			case ELF_AT_NULL  : break;
+			case ELF_AT_NULL  : goto done;
 			case ELF_AT_PAGESZ: G_Os.PageSize = Aux.Val;
 		}
 	}
+done:
 
 	G_Os.FiniArrayStart = __fini_array_start;
 	G_Os.FiniArrayEnd	= __fini_array_end;
 }
+
+section(.preinit_array) static auto PreInitProc = PreInit;
