@@ -1150,8 +1150,6 @@ struct os_state {
 
 // clang-format off
 #define WINDOWS_IMPORTS_(X) \
-	X(Shell32,  CommandLineToArgvW,      nullable windows_lpwstr * nullable, nonnull windows_lpcwstr CmdLine, s32 * nonnull NumArgs) \
-	X(Kernel32, GetCommandLineW,         nonnull windows_lpcwstr) \
 	X(Kernel32, GetProcAddress,          nullable windows_farproc, nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \
 	X(Kernel32, LoadLibraryW,            nullable windows_hmodule, nonnull windows_lpcwstr LibFileName) \
 

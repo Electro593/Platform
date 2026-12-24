@@ -23,4 +23,4 @@ exported pure usize GetOsPageSize();
 exported void OsInit();
 exported noreturn void OsExit(s32 Code);
 
-extern os_state G_Os;
+exported extern os_state G_Os;
