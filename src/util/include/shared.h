@@ -17,12 +17,10 @@
 #define nullable	_Nullable
 #define pragma(...) _Pragma(__VA_ARGS__)
 
-#define alloc(...)		[[gnu::malloc, clang::ownership_returns(__VA_ARGS__)]]
 #define constructor		[[gnu::__constructor__]]
 #define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
 #define destructor		[[gnu::__destructor__]]
 #define fallthrough		[[__fallthrough__]]
-#define free(...)		[[clang::ownership_takes(__VA_ARGS__)]]
 #define nodiscard(...)	[[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]
 #define noreturn		[[__noreturn__]]
 #define pure			[[gnu::__pure__]]

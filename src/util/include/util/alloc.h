@@ -133,9 +133,6 @@ typedef struct alloc_stats {
 	usize TotalAllocations;
 } alloc_stats;
 
-// TODO: Alloc attributes
-// TODO: VTable instead (for alloc attributes)
-
 /**
  * @brief An allocator's dispatch procedure.
  *
@@ -172,37 +169,6 @@ typedef struct allocator {
 	/** The allocator's dispatch procedure. */
 	nonnull alloc_Proc Proc;
 } allocator;
-
-/**
- * @brief Create a new bump allocator.
- *
- * Bump allocators are very efficient, though restricted in that you can't free
- * granular allocations.
- *
- * @param InitialCapacity The base capacity of the allocator. Additional
- * capacity will be requested as needed.
- * @param DefaultAlign The default allocation alignment when not explicitly
- * specified. If 0, it will default to 2 times the operating system's data word
- * alignment.
- * @return The new allocator.
- */
-exported allocator
-CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign);
-
-/**
- * @brief Create a new block allocator.
- *
- * Similar to the standard malloc().
- *
- * @param InitialCapacity The base capacity of the allocator. Additional
- * capacity will be requested as needed.
- * @param DefaultAlign The default allocation alignment when not explicitly
- * specified. If 0, it will default to 2 times the operating system's data word
- * alignment.
- * @return The new allocator.
- */
-exported allocator
-CreateBlockAllocator(usize InitialCapacity, usize DefaultAlign);
 
 /**
  * @brief Queries an allocator's capabilities.
@@ -455,6 +421,9 @@ nodiscard() exported alloc_frame * nullable PushTemp();
  */
 exported void PopTemp(alloc_frame * nullable * nonnull Frame);
 
+/** Resets context.TempAllocator. */
+exported void ResetTemp();
+
 /**
  * @brief Manages a new temp frame for the following block.
  *
@@ -464,19 +433,49 @@ exported void PopTemp(alloc_frame * nullable * nonnull Frame);
  *
  * @see PushTemp(), PopTemp()
  *
- * @param Name The name of the pushed frame.
+ * @param ... The name of the pushed frame, or empty for a generated one.
  */
-#define NAMED_TEMP_FRAME(Name) NAMED_TEMP_FRAME_(Name)
-#define NAMED_TEMP_FRAME_(Name)                                         \
-	for (                                                               \
-		[[gnu::cleanup(PopTemp)]] alloc_frame *Name = PushTemp(); Name; \
-		Name										= nullptr           \
+
+#define TEMP_FRAME(...)                                            \
+	TEMP_FRAME_(__VA_OPT__(__VA_ARGS__, ) UNIQUE_NAME(TEMP_FRAME))
+#define TEMP_FRAME_(Name, ...) TEMP_FRAME__(Name)
+#define TEMP_FRAME__(Name)                                           \
+	for (                                                            \
+		[[gnu::cleanup(PopTemp)]] alloc_frame *Name	   = PushTemp(), \
+											  *Name##_ = Name;       \
+		Name##_;                                                     \
+		Name##_ = nullptr                                            \
 	)
 
-/** Creates a new anonymous temp frame. See #NAMED_TEMP_FRAME for details. */
-#define TEMP_FRAME NAMED_TEMP_FRAME(UNIQUE_NAME(TEMP_FRAME))
+/**
+ * @brief Create a new bump allocator.
+ *
+ * Bump allocators are very efficient, though restricted in that you can't free
+ * granular allocations.
+ *
+ * @param InitialCapacity The base capacity of the allocator. Additional
+ * capacity will be requested as needed.
+ * @param DefaultAlign The default allocation alignment when not explicitly
+ * specified. If 0, it will default to 2 times the operating system's data word
+ * alignment.
+ * @return The new allocator.
+ */
+exported allocator
+CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign);
 
-/** Resets context.TempAllocator. */
-exported void ResetTemp();
+/**
+ * @brief Create a new block allocator.
+ *
+ * Similar to the standard malloc().
+ *
+ * @param InitialCapacity The base capacity of the allocator. Additional
+ * capacity will be requested as needed.
+ * @param DefaultAlign The default allocation alignment when not explicitly
+ * specified. If 0, it will default to 2 times the operating system's data word
+ * alignment.
+ * @return The new allocator.
+ */
+exported allocator
+CreateBlockAllocator(usize InitialCapacity, usize DefaultAlign);
 
 /** @} */

@@ -9,6 +9,7 @@
 
 #include <shared.h>
 #include <util/array.h>
+#include <util/intrin.h>
 
 array
 SliceArray(array Array, usize Offset, usize Size)

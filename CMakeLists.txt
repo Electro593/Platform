@@ -30,12 +30,10 @@ set(DOXYGEN_FULL_PATH_NAMES YES)
 set(DOXYGEN_STRIP_FROM_PATH "${CMAKE_SOURCE_DIR}")
 set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_SOURCE_DIR}/README.md")
 set(DOXYGEN_PREDEFINED
-	"alloc(...)="
 	"constructor="
 	"deprecated(...)=[[deprecated(__VA_ARGS__)]]"
 	"destructor="
 	"exported="
-	"free(...)="
 	"nodiscard(...)=[[nodiscard(__VA_ARGS__)]]"
 	"noreturn=[[noreturn]]"
 	"section(...)="

@@ -220,7 +220,7 @@ BumpAllocResize(bump_alloc *BumpAlloc, array Data, usize Size, usize Align)
 }
 
 static array
-BumpAllocator(
+BumpAllocProc(
 	void * nullable AllocData,
 	alloc_op		Op,
 	array			Data,
@@ -342,7 +342,7 @@ BumpAllocator(
 #endif
 		} break;
 
-		default: break;
+		default: Assert(false);
 	}
 
 	return nullarr;
@@ -358,7 +358,7 @@ CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign)
 	InitialCapacity =
 		AlignCapacity(MAX(InitialCapacity, MetaSize), DefaultAlign);
 
-	allocator Allocator = {.Proc = BumpAllocator};
+	allocator Allocator = {.Proc = BumpAllocProc};
 
 	void *Data = OsAlloc(InitialCapacity);
 	if (!Data) return Allocator;

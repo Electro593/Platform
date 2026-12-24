@@ -41,7 +41,6 @@ AllowShortIfStatementsOnASingleLine: AllIfsAndElse
 AllowShortLoopsOnASingleLine: true
 AlwaysBreakBeforeMultilineStrings: true
 AttributeMacros:
-  - alloc
   - atomic
   - constructor
   - deprecated
@@ -49,7 +48,6 @@ AttributeMacros:
   - exported
   - external
   - fallthrough
-  - free
   - nodiscard
   - nonnull
   - noreturn
@@ -113,6 +111,7 @@ ForEachMacros:
   - HASHMAP_FOREACH_KEY
   - HASHMAP_FOREACH_VALUE
   - STRING_FOREACH
+  - TEMP_FRAME
 IfMacros:
   - MAC_IF
   - MAC_IF_EMPTY

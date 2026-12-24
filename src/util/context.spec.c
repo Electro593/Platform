@@ -15,7 +15,7 @@
 #include <util/context.h>
 #include <util/intrin.h>
 
-static thread_local context G_ContextBase;
+static context G_ContextBase;
 
 constructor static void
 Init()

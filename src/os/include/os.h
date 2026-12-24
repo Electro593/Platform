@@ -51,10 +51,8 @@ typedef struct mutex_handle {
 
 #endif
 
-[[gnu::malloc, clang::ownership_returns(os, 1)]]
 exported void * nullable OsAlloc(usize Size);
-[[clang::ownership_takes(os, 1)]] exported void
-OsFree(void * nonnull Data, usize Size);
+exported void OsFree(void * nonnull Data, usize Size);
 
 pure exported usize GetPageSize();
 
