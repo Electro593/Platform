@@ -7,6 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "scalar.h"
+
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/scalar.h>
@@ -266,12 +268,12 @@ R32_arccos(r32 N)
 		N = -N;
 	}
 
-	N	   *= sizeof(ArccosLookupTable) / sizeof(ArccosLookupTable[0]) - 1;
-	I		= (u32) N;
-	F		= N - (r32) I;
-	R1		= ArccosLookupTable[I];
-	R2		= ArccosLookupTable[I + 1];
-	Result	= R32_Lerp(R1, R2, F);
+	N *= (usize) (sizeof(ArccosLookupTable) / sizeof(ArccosLookupTable[0])) - 1;
+	I  = (u32) N;
+	F  = N - (r32) I;
+	R1	   = ArccosLookupTable[I];
+	R2	   = ArccosLookupTable[I + 1];
+	Result = R32_Lerp(R1, R2, F);
 
 	return (S) ? R32_PI - Result : Result;
 }
@@ -458,3 +460,13 @@ R32_RandRange(random *Random, r32 Min, r32 Max)
 	Assert(Min < Max);
 	return R32_Random(Random) * (Max - Min) + Min;
 }
+
+#define SCALAR_DEFINE_ALIGN_UP_POW2(P, T)            \
+	T P##AlignUpPow2(T Value)                        \
+	{                                                \
+		if (Value <= 1) return 1;                    \
+		Value = IntrinBitScanReverse(Value - 1) + 1; \
+		return (T) 1 << Value;                       \
+	}
+
+SCALAR_OPS(SCALAR_DEFINE)

@@ -448,6 +448,16 @@ exported void ResetTemp();
 	)
 
 /**
+ * @brief Align an alloc size such that it can be allocated via OsAlloc and
+ * aligned to Align with a minimum of Capacity bytes after.
+ *
+ * @param Size The minimum bytes after alignment.
+ * @param Align The minimum alignment needed.
+ * @return The number of bytes to allocate from the OS.
+ */
+exported usize AlignOsAllocSize(usize Size, usize Align);
+
+/**
  * @brief Create a new bump allocator.
  *
  * Bump allocators are very efficient, though restricted in that you can't free

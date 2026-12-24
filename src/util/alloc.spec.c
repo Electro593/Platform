@@ -9,6 +9,7 @@
 
 #include "context.h"
 
+#include <os.h>
 #include <shared.h>
 #include <test.h>
 #include <util/alloc.h>
@@ -380,4 +381,25 @@ TEST(TEMP_FRAME, PushesAndPopsTemp)
 		Assert(G_TestAlloc.PopCount--);
 	}
 	Assert(G_TestAlloc.PopCount--);
+}
+
+TEST(AlignOsAllocSize, NoChangeOnSmallAligned)
+{
+	usize PageSize = GetPageSize();
+	usize Result   = AlignOsAllocSize(4 * PageSize, PageSize);
+	Assert(Result == 4 * PageSize);
+}
+
+TEST(AlignOsAllocSize, RaisesSmallerAlignToPageSize)
+{
+	usize PageSize = GetPageSize();
+	usize Result   = AlignOsAllocSize(4 * PageSize + 1, PageSize);
+	Assert(Result == 5 * PageSize);
+}
+
+TEST(AlignOsAllocSize, AddsPagesWhenLargerAlign)
+{
+	usize PageSize = GetPageSize();
+	usize Result   = AlignOsAllocSize(4 * PageSize, PageSize * 4);
+	Assert(Result == 7 * PageSize);
 }
