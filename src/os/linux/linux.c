@@ -93,7 +93,7 @@ OsExit(s32 Code)
 	while (1);
 }
 
-section(preinit_array) static void
+section(.preinit_array) static void
 PreInit(s32 ArgCount, char **Args, char **Env)
 {
 	G_Os.ArgCount = ArgCount;

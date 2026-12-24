@@ -419,8 +419,8 @@ Platform_RunTests()
 	OsExit(0);
 }
 
-exported void
-Platform_Entry()
+void
+Platform_CEntry()
 {
 	OsInit();
 

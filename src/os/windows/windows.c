@@ -62,7 +62,7 @@ DestroyMutex(mutex_handle * nonnull Mutex)
 	if (Mutex->Handle) WindowsCloseHandle(Mutex->Handle);
 }
 
-extern usize __readgsqword(usize Offset);
+extern usize __readgsqword(unsigned long Offset);
 
 void
 OsInit()
