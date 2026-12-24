@@ -10,8 +10,10 @@
 #pragma once
 
 #include <shared.h>
+#include <util/alloc.h>
+#include <util/array.h>
 
-#if defined(_DEBUG)
+#ifdef _DEBUG
 typedef struct bump_alloc_frame {
 	usize CurrentAllocations;
 } bump_alloc_frame;
@@ -33,7 +35,7 @@ typedef struct bump_alloc_block {
 	/** The block's reserved size, minus this struct. */
 	usize Capacity;
 
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	usize CurrentAllocations;
 #endif
 } bump_alloc_block;
@@ -46,7 +48,15 @@ typedef struct bump_alloc {
 	/** Default alignment when not otherwise specified. */
 	usize DefaultAlign;
 
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	usize TotalAllocations;
 #endif
 } bump_alloc;
+
+array BumpAllocProc(
+	void * nullable AllocData,
+	alloc_op		Op,
+	array			Data,
+	usize			Size,
+	usize			Align
+);

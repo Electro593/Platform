@@ -55,21 +55,21 @@ typedef struct test_def {
 	};                                                                  \
 	static void Test_##Function##_##Name()
 
-#define DTEST(Function, Name, Type, ...)                                \
-	static void Test_##Function##_##Name(const Type * nonnull Data);    \
-	static const Type TestData_##Function##_##Name[] = {__VA_ARGS__};   \
-	section(test) static const test_def TestDef_##Function##_##Name = { \
-		.ModuleName	 = STR(MODULE),                                     \
-		.TestName	 = STR(#Function),                                  \
-		.Description = STR(#Name),                                      \
-		.Before		 = BEFORE_EACH,                                     \
-		.After		 = AFTER_EACH,                                      \
-		.Type		 = TEST_DATA,                                       \
-		.Data		 = {                                                \
-			.Test	= (void *) Test_##Function##_##Name,                \
-			.Data	= &TestData_##Function##_##Name,                    \
-			.Stride = sizeof(Type),                                     \
-			.Size	= sizeof(TestData_##Function##_##Name)              \
-		}                                                               \
-	};                                                                  \
-	static void Test_##Function##_##Name(const Type * nonnull Data)
+#define DTEST(Function, Name, DataType, ...)                              \
+	static void Test_##Function##_##Name(const DataType * nonnull Data);  \
+	static const DataType TestData_##Function##_##Name[] = {__VA_ARGS__}; \
+	section(test) static const test_def TestDef_##Function##_##Name = {   \
+		.ModuleName	 = STR(MODULE),                                       \
+		.TestName	 = STR(#Function),                                    \
+		.Description = STR(#Name),                                        \
+		.Before		 = BEFORE_EACH,                                       \
+		.After		 = AFTER_EACH,                                        \
+		.Type		 = TEST_DATA,                                         \
+		.Data		 = {                                                  \
+			.Test	= (void *) Test_##Function##_##Name,                  \
+			.Data	= &TestData_##Function##_##Name,                      \
+			.Stride = sizeof(DataType),                                   \
+			.Size	= sizeof(TestData_##Function##_##Name)                \
+		}                                                                 \
+	};                                                                    \
+	static void Test_##Function##_##Name(const DataType * nonnull Data)

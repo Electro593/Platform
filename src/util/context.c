@@ -21,7 +21,7 @@ GetContext()
 void
 PushContext(context * restrict nonnull Context)
 {
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	context *Parent = G_Context;
 	while (Parent) {
 		Assert(Parent != Context);
@@ -37,7 +37,7 @@ PushContext(context * restrict nonnull Context)
 void
 PopContext(const context * restrict nonnull Context)
 {
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	context *Parent = G_Context;
 	while (Parent != Context) {
 		Assert(Parent);

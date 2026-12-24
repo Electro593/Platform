@@ -251,7 +251,7 @@ Platform_CreateWindow(string Name, unused u32 Width, unused u32 Height)
 	);
 	Assert(MaxPixelFormat || !(Error = WindowsGetLastError()));
 
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	u32 DebugBit = WGL_CONTEXT_DEBUG_BIT_ARB;
 #else
 	u32 DebugBit = 0;

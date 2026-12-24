@@ -276,7 +276,7 @@ typedef enum atomic_fence {
 	(sizeof(Value) == 8 ? 63 - __builtin_clzll(Value) \
 						: 31 - __builtin_clz(Value))
 
-#if defined(_DEBUG)
+#ifdef _DEBUG
 static inline void * nonnull
 MemSet(void * nonnull Dest, s32 Byte, usize Size)
 { return __builtin_memset(Dest, Byte, Size); }

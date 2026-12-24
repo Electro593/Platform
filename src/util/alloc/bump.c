@@ -45,7 +45,7 @@ BumpAllocNew(bump_alloc *BumpAlloc, usize Size, usize Align)
 	}
 
 	Block->Size = (usize) Result.Data + Result.Size - BlockData;
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	Block->CurrentAllocations++;
 	BumpAlloc->TotalAllocations++;
 #endif
@@ -89,7 +89,7 @@ BumpAllocResize(bump_alloc *BumpAlloc, array Data, usize Size, usize Align)
 	return New;
 }
 
-static array
+array
 BumpAllocProc(
 	void * nullable AllocData,
 	alloc_op		Op,
@@ -108,9 +108,14 @@ BumpAllocProc(
 
 	switch (Op) {
 		case ALLOC_CAPS:
+#ifdef _DEBUG
+			alloc_op Ops = ALLOC_ALL;
+#else
+			alloc_op Ops = ALLOC_ALL & ~ALLOC_STATS;
+#endif
 			MemCpy(
 				AssertNonnull(Data.Data),
-				&(alloc_caps){false, true, ALLOC_ALL, BumpAlloc->DefaultAlign},
+				&(alloc_caps){false, true, Ops, BumpAlloc->DefaultAlign},
 				Data.Size
 			);
 			break;
@@ -121,7 +126,7 @@ BumpAllocProc(
 
 		case ALLOC_FRAME : {
 			if (!Data.Data) {
-#if defined(_DEBUG)
+#ifdef _DEBUG
 				bump_alloc_frame Frame	= {Block->CurrentAllocations};
 				array			 Result = BumpAllocNew(
 					BumpAlloc,
@@ -136,7 +141,7 @@ BumpAllocProc(
 			}
 
 			usize Start = (usize) Data.Data;
-#if defined(_DEBUG)
+#ifdef _DEBUG
 			bump_alloc_frame *Frame = (void *) Data.Data;
 			Assert(Data.Size == sizeof(*Frame));
 			usize End = Start + sizeof(*Frame);
@@ -153,7 +158,7 @@ BumpAllocProc(
 			}
 			usize Base = (usize) Block->Data;
 			Assert(Base <= Start && End <= Base + Block->Size);
-#if defined(_DEBUG)
+#ifdef _DEBUG
 			Block->CurrentAllocations = Frame->CurrentAllocations;
 #endif
 			Block->Size = Start - Base;
@@ -165,7 +170,7 @@ BumpAllocProc(
 				OsFree(Block->Data, Block->Capacity + sizeof(*Block));
 				Block = Prev;
 			}
-#if defined(_DEBUG)
+#ifdef _DEBUG
 			Block->CurrentAllocations = 0;
 #endif
 			Block->Size		= 0;
@@ -196,10 +201,11 @@ BumpAllocProc(
 		} break;
 
 		case ALLOC_STATS: {
-#if defined(_DEBUG)
+#ifdef _DEBUG
 			alloc_stats Stats	   = {};
 			Stats.TotalAllocations = BumpAlloc->TotalAllocations;
 			Stats.Free			   = Block->Capacity - Block->Size;
+			Stats.Reserved		   = sizeof(*BumpAlloc);
 			while (Block) {
 				Stats.Used				 += Block->Size;
 				Stats.Reserved			 += Block->Capacity + sizeof(*Block);

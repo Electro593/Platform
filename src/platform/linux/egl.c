@@ -241,7 +241,7 @@ InitEgl(heap * nonnull Heap, gbm_device * nonnull GbmDevice)
 			6,
 			EGL_CONTEXT_OPENGL_PROFILE_MASK,
 			EGL_PROFILE_OPENGL_CORE,
-#if defined(_DEBUG)
+#ifdef _DEBUG
 			EGL_CONTEXT_OPENGL_DEBUG,
 			true,
 #endif

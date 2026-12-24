@@ -18,7 +18,7 @@ typedef struct block_alloc {
 	usize DefaultAlign;
 
 	/** Allocator stats. */
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	alloc_stats Stats;
 #endif
 } block_alloc;

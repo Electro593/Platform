@@ -33,7 +33,7 @@ extern void (* const nonnull __fini_array_end[])();
 
 #define CHECK(Status) ((ssize) (Status) >= 0 || (ssize) (Status) < -4096)
 
-#if defined(_DEBUG)
+#ifdef _DEBUG
 	#define VALIDATE(Result, ErrorMessage)       \
 		do {                                     \
 			ssize Status = (ssize) Result;       \
