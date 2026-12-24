@@ -9,7 +9,7 @@
 
 #include "core.h"
 
-#include <platform/platform.h>
+#include <os.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/string.h>
@@ -140,7 +140,6 @@ TrackWlOutput(
 		.State	  = {.Scale = 1},
 		.Pending  = {.Scale = 1}
 	};
-	Platform_CreateMutex(&Tracker->Lock);
 
 	Tracker->Wl->UserData		 = Tracker;
 	Tracker->Wl->On->Geometry	 = HandleWlOutputGeometry;
@@ -165,17 +164,16 @@ DestroyWlOutputTracker(wl_output_tracker * nullable Tracker)
 	Heap_FreeA(Tracker->Pending.Description.Text);
 	Heap_FreeA(Tracker->Pending.Make.Text);
 	Heap_FreeA(Tracker->Pending.Model.Text);
-	Platform_DestroyMutex(&Tracker->Lock);
 	Heap_FreeA(Tracker);
 }
 
 const wl_output_state * nonnull
 AcquireWlOutputState(wl_output_tracker * nonnull Tracker)
 {
-	Platform_LockMutex(&Tracker->Lock);
+	LockMutex(&Tracker->Lock);
 	return &Tracker->State;
 }
 
 void
 ReleaseWlOutputState(wl_output_tracker * nonnull Tracker)
-{ Platform_UnlockMutex(&Tracker->Lock); }
+{ UnlockMutex(&Tracker->Lock); }

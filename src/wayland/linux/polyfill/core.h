@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <platform/shared.h>
+#include <os.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <wayland/polyfill/core.h>

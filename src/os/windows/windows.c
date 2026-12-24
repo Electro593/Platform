@@ -7,14 +7,18 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#ifndef _WINDOWS
+	#undef _LINUX
+	#define _WINDOWS
+#endif
+
 #include <os.h>
 #include <shared.h>
-#include <windows.h>
 
 os_state G_Os;
 
-#define X(M, N, R, ...) R (* nullable Windows##N)(__VA_ARGS__);
-WINDOWS_IMPORTS_(X)
+#define X(N, R, ...) R (* nullable Windows##N)(__VA_ARGS__);
+WINDOWS_KERNEL32_IMPORTS(X)
 #undef X
 
 #define X(M, R, N, ...) R (* nullable Windows##N)(__VA_ARGS__);
@@ -37,8 +41,28 @@ OsFree(void * nonnull Base, unused usize Size)
 { WindowsVirtualFree(Base, 0, WINDOWS_MEM_RELEASE); }
 
 pure usize
-GetOsPageSize()
+GetPageSize()
 { return 4096; }
+
+bool
+CreateMutex(mutex_handle * nonnull MutexOut)
+{ return MutexOut->Handle = WindowsCreateMutexW(nullptr, false, nullptr); }
+
+void
+LockMutex(mutex_handle * nonnull Mutex)
+{ WindowsWaitForSingleObject(Mutex->Handle, 0); }
+
+void
+UnlockMutex(mutex_handle * nonnull Mutex)
+{ WindowsReleaseMutex(Mutex->Handle); }
+
+void
+DestroyMutex(mutex_handle * nonnull Mutex)
+{
+	if (Mutex->Handle) WindowsCloseHandle(Mutex->Handle);
+}
+
+extern usize __readgsqword(usize Offset);
 
 void
 OsInit()
@@ -99,6 +123,11 @@ OsInit()
 	windows_module Gdi32   = WindowsLoadLibraryW(L"gdi32.dll");
 	windows_module User32  = WindowsLoadLibraryW(L"user32.dll");
 	windows_module Shell32 = WindowsLoadLibraryW(L"shell32.dll");
+
+	windows_module Module = Kernel32;
+#define X(N, R, ...) Windows##N = (void *) WindowsGetProcAddress(Module, #N);
+	WINDOWS_KERNEL32_IMPORTS(X)
+#undef X
 
 #define X(M, R, N, ...) Windows##N = (void *) WindowsGetProcAddress(M, #N);
 	WINDOWS_IMPORTS(X)

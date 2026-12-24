@@ -9,8 +9,7 @@
 
 #include "timeout.h"
 
-#include <linux.h>
-#include <platform/platform.h>
+#include <os.h>
 #include <shared.h>
 
 timeout

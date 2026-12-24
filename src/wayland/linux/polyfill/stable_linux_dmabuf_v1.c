@@ -9,9 +9,8 @@
 
 #include "stable_linux_dmabuf_v1.h"
 
-#include <linux.h>
+#include <os.h>
 #include <platform/linux/drm.h>
-#include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>
@@ -384,7 +383,6 @@ TrackZwpLinuxDmabufFeedbackV1(
 		.OnUpdate = OnUpdate,
 		.UserData = UserData
 	};
-	Platform_CreateMutex(&Tracker->Lock);
 
 	wl_queue *Queue = Display->CreateQueue(Display);
 
@@ -455,7 +453,6 @@ DestroyZwpLinuxDmabufFeedbackV1Tracker(
 	if (Tracker->State.FormatTable)
 		LinuxMUnmap(Tracker->State.FormatTable, Tracker->State.FormatTableSize);
 
-	Platform_DestroyMutex(&Tracker->Lock);
 	Heap_FreeA(Tracker);
 }
 
@@ -464,7 +461,7 @@ AcquireZwpLinuxDmabufFeedbackV1State(
 	zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker
 )
 {
-	Platform_LockMutex(&Tracker->Lock);
+	LockMutex(&Tracker->Lock);
 	return &Tracker->State;
 }
 
@@ -472,7 +469,7 @@ void
 ReleaseZwpLinuxDmabufFeedbackV1State(
 	zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker
 )
-{ Platform_UnlockMutex(&Tracker->Lock); }
+{ UnlockMutex(&Tracker->Lock); }
 
 zwp_linux_buffer_params_v1 * nullable
 CreateZwpLinuxDmabufV1BufferParams(

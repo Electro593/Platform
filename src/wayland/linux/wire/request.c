@@ -14,8 +14,7 @@
 #include "object.h"
 #include "timeout.h"
 
-#include <linux.h>
-#include <platform/platform.h>
+#include <os.h>
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/memory.h>
@@ -407,7 +406,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 	Assert(Opcode < Object->Wl.Interface->RequestCount);
 
 	client *Client = ObjectClient(Object);
-	Platform_LockMutex(&Client->OutLock);
+	LockMutex(&Client->OutLock);
 
 	request Request = {
 		.Client	  = Client,
@@ -554,7 +553,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 	}
 	VA_End(Args);
 
-	Platform_UnlockMutex(&Client->OutLock);
+	UnlockMutex(&Client->OutLock);
 
 	VA_Copy(Args, List);
 	DebugRequest(Client, WL_DEBUG_REQUEST_QUEUED, &Request, Args);

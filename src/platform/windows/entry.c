@@ -7,12 +7,16 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#ifndef _WINDOWS
+	#undef _LINUX
+	#define _WINDOWS
+#endif
+
 #include <os.h>
 #include <platform/opengl.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
-#include <util/intrin.h>
 #include <util/memory.h>
 #include <util/module.h>
 #include <util/scalar.h>
@@ -20,7 +24,6 @@
 #include <util/string.h>
 #include <util/tls.h>
 #include <util/vector.h>
-#include <windows.h>
 
 platform_state _G;
 
@@ -521,34 +524,6 @@ Platform_JoinThread(unused thread_handle ThreadHandle)
 	return 0;
 }
 
-void
-Platform_CreateMutex(mutex_handle *Mutex)
-{
-	Assert(Mutex);
-	Mutex->Handle = WindowsCreateMutexA(NULL, FALSE, NULL);
-}
-
-void
-Platform_DestroyMutex(mutex_handle *Mutex)
-{
-	Assert(Mutex);
-	WindowsCloseHandle(Mutex->Handle);
-}
-
-void
-Platform_LockMutex(mutex_handle *Mutex)
-{
-	Assert(Mutex);
-	WindowsWaitForSingleObject(Mutex->Handle, 0);
-}
-
-void
-Platform_UnlockMutex(mutex_handle *Mutex)
-{
-	Assert(Mutex);
-	WindowsReleaseMutex(Mutex->Handle);
-}
-
 static void
 Platform_Stub()
 { }
@@ -575,7 +550,13 @@ Platform_IsModuleBackendOpened(platform_module *Module)
 
 void
 Platform_OpenModuleBackend(platform_module *Module)
-{ Module->Backend = WindowsLoadLibraryA(Module->FileName); }
+{
+	Stack_Push();
+	Module->Backend = WindowsLoadLibraryW(
+		AssertNonnullConst(FString(STR16("%s\0"), STR(Module->FileName)).TextW)
+	);
+	Stack_Pop();
+}
 
 void
 Platform_CloseModuleBackend(platform_module *Module)
@@ -875,7 +856,6 @@ Platform_Entry()
 
 	_G.ExecutionState = EXECUTION_INITIALIZING;
 
-	Platform_LoadWin32();
 	WindowsQueryPerformanceFrequency(&CounterFrequency);
 
 	Platform_SetupArgTable();

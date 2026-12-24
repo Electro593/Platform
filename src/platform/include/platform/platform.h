@@ -317,10 +317,6 @@ exported bool Platform_CreateThread(
 	void * restrict UserParam
 );
 exported s32 Platform_JoinThread(thread_handle ThreadHandle);
-exported void Platform_CreateMutex(mutex_handle *Mutex);
-exported void Platform_DestroyMutex(mutex_handle *Mutex);
-exported void Platform_LockMutex(mutex_handle *Mutex);
-exported void Platform_UnlockMutex(mutex_handle *Mutex);
 exported s08 Platform_CmpFileTime(datetime A, datetime B);
 exported b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode);

@@ -12,8 +12,8 @@
 #include "entry.h"
 #include "linux.h"
 
-#include <linux.h>
 #include <loader.h>
+#include <os.h>
 #include <shared.h>
 #include <util/string.h>
 

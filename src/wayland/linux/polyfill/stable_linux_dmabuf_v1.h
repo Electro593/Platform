@@ -9,9 +9,8 @@
 
 #pragma once
 
-#include <linux.h>
+#include <os.h>
 #include <platform/linux/drm.h>
-#include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>

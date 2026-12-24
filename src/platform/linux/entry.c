@@ -11,7 +11,6 @@
 #include "gbm.h"
 #include "wayland.h"
 
-#include <linux.h>
 #include <os.h>
 #include <platform/opengl.h>
 #include <platform/platform.h>
@@ -19,7 +18,6 @@
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/context.h>
-#include <util/intrin.h>
 #include <util/memory.h>
 #include <util/module.h>
 #include <util/set.h>
@@ -160,64 +158,6 @@ Platform_JoinThread(thread_handle ThreadHandle)
 	s32	  Result = pthread_join(ThreadHandle.PThread, &Retval);
 	FreeT(ThreadHandle.ThreadData);
 	return Result ? Result : (s32) (ssize) Retval;
-}
-
-void
-Platform_CreateMutex(mutex_handle *Mutex)
-{
-	Assert(Mutex);
-	Mutex->Value = 0;
-}
-
-void
-Platform_DestroyMutex(mutex_handle *Mutex)
-{
-	Assert(Mutex);
-	Assert(!Mutex->Value);
-}
-
-void
-Platform_LockMutex(mutex_handle *Mutex)
-{
-	Assert(Mutex);
-	atomic u32 *Value = &Mutex->Value;
-
-	// If it's unlocked, lock it and return.
-	s32 OldValue = Intrin_CompareExchange32(Value, 0, 1);
-	if (OldValue == 0) return;
-
-	while (1) {
-		// Try again, but mark it contested if we succeed.
-		OldValue = Intrin_CompareExchange32(Value, 0, 2);
-		if (OldValue == 0) break;
-
-		// Attempt to set it to contested. If it was unlocked between then and
-		// now, go back and attempt to re-lock it.
-		OldValue = Intrin_CompareExchange32(Value, 1, 2);
-		if (OldValue == 0) continue;
-
-		// The lock is contested, so we'll sleep on it. If it was unlocked (and
-		// potentially re-locked) between then and now, futex will return EAGAIN
-		// immediately and we'll try again. Otherwise, we'll sleep until WAKE is
-		// signalled, at which point we'll try again.
-		s32 Result = LinuxFutex(Value, LINUX_FUTEX_WAIT, 2, NULL, NULL, 0);
-		if (Result < 0)
-			Assert(Result == -LINUX_EAGAIN || Result == -LINUX_EINTR);
-	}
-}
-
-void
-Platform_UnlockMutex(mutex_handle *Mutex)
-{
-	Assert(Mutex);
-	atomic u32 *Value = &Mutex->Value;
-
-	// Unlock the mutex.
-	s32 OldValue = Intrin_Exchange32(Value, 0);
-	Assert(OldValue != 0);
-
-	// If it was contended, wake up a sleeping thread that was waiting on it.
-	if (OldValue == 2) LinuxFutex(Value, LINUX_FUTEX_WAKE, 1, NULL, NULL, 0);
 }
 
 b08

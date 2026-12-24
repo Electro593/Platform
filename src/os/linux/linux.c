@@ -7,10 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <linux.h>
 #include <os.h>
-#include <os/linux/elf.h>
 #include <shared.h>
+#include <util/intrin.h>
 
 extern void (* const nonnull __preinit_array_start[])();
 extern void (* const nonnull __preinit_array_end[])();
@@ -39,8 +38,43 @@ OsFree(void * nonnull Base, usize Size)
 { LinuxMUnmap(Base, Size); }
 
 pure usize
-GetOsPageSize()
+GetPageSize()
 { return G_Os.PageSize; }
+
+bool
+CreateMutex(mutex_handle * nonnull MutexOut)
+{
+	*MutexOut = (mutex_handle){};
+	return true;
+}
+
+void
+LockMutex(mutex_handle * nonnull Mutex)
+{
+	atomic u32 *Value = &Mutex->Value;
+
+	u32 OldValue = 0;
+	if (AtomicCompareExchange(Value, &OldValue, 1)) return;
+
+	while (1) {
+		if (AtomicCompareExchange(Value, &OldValue, 2)) return;
+		OldValue = 1;
+		if (AtomicCompareExchange(Value, &OldValue, 2))
+			LinuxFutex(Value, LINUX_FUTEX_WAIT, 2, nullptr, nullptr, 0);
+	}
+}
+
+void
+UnlockMutex(mutex_handle * nonnull Mutex)
+{
+	atomic u32 *Value = &Mutex->Value;
+	if (AtomicExchange(Value, 0) == 2)
+		LinuxFutex(Value, LINUX_FUTEX_WAKE, 1, NULL, NULL, 0);
+}
+
+void
+DestroyMutex(unused mutex_handle * nonnull Mutex)
+{ }
 
 void
 OsInit()

@@ -9,12 +9,11 @@
 
 #pragma once
 
-#include <os/linux/elf.h>
 #include <shared.h>
 
 #if defined(X64)
-	#include "../linux/linux.x64.h"	   // IWYU pragma: export
-	#include "../linux/syscall.x64.h"  // IWYU pragma: export
+	#include "linux.x64.h"	  // IWYU pragma: export
+	#include "syscall.x64.h"  // IWYU pragma: export
 #endif
 
 #ifndef _USE_LOADER
@@ -32,17 +31,6 @@ extern s32 pthread_create(
 );
 extern s32 pthread_join(linux_pthread Thread, void **Retval);
 #endif
-
-struct os_state {
-	s32 ArgCount;
-	s32 EnvCount;
-	s32 AuxCount;
-	s32 PageSize;
-
-	char	**Args;
-	char	**Env;
-	elf_auxv *Aux;
-};
 
 #define X(Id, N, R, ...) exported R Linux##N(__VA_ARGS__);
 LINUX_SYSCALLS(X)

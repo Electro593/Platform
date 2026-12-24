@@ -15,7 +15,6 @@
 #include "queue.h"
 #include "timeout.h"
 
-#include <linux.h>
 #include <os.h>
 #include <platform/platform.h>
 #include <shared.h>
@@ -560,7 +559,7 @@ CreateClient(heap *Heap, linux_fd SocketFd, string SocketName)
 	linux_fd Socket = ConnectToSocket(SocketFd, SocketName);
 	if (Socket < 0) return nullptr;
 
-	usize PageSize = GetOsPageSize();
+	usize PageSize = GetPageSize();
 	usize HeapSize = Heap ? 0 : 16 * 1024 * 1024;
 	usize DataSize = HeapSize + 9 * PageSize;
 	void *Data	   = LinuxMMap(
@@ -618,11 +617,6 @@ CreateClient(heap *Heap, linux_fd SocketFd, string SocketName)
 		)
 	};
 
-	Platform_CreateMutex(&Client->RegistrationLock);
-	Platform_CreateMutex(&Client->QueueLock);
-	Platform_CreateMutex(&Client->IdLock);
-	Platform_CreateMutex(&Client->OutLock);
-
 	if (Client->EventFd < 0
 		|| !Client->RegisteredInterfaces
 		|| !Client->InWords
@@ -678,13 +672,13 @@ DestroyClient(client *Client)
 	}
 	UnlockIn(Client);
 
-	Platform_LockMutex(&Client->OutLock);
+	LockMutex(&Client->OutLock);
 	Assert(Client->OutFilesBase % sizeof(linux_fd) == 0);
 	Assert(Client->OutFilesSize % sizeof(linux_fd) == 0);
 	for (usize I = 0; I < Client->OutFilesSize / sizeof(linux_fd); I++)
 		LinuxClose(((linux_fd *) (Client->OutFiles + Client->OutFilesBase))[I]);
 	Client->OutFilesSize = 0;
-	Platform_UnlockMutex(&Client->OutLock);
+	UnlockMutex(&Client->OutLock);
 
 	ReleaseQueue(Client->DefaultQueue, true);
 }
@@ -694,11 +688,6 @@ FreeClient(client *Client)
 {
 	LinuxClose(Client->EventFd);
 	LinuxClose(AtomicFetch(&Client->Socket, ATOMIC_FENCE_NONE) & S32_MAX);
-
-	Platform_DestroyMutex(&Client->OutLock);
-	Platform_DestroyMutex(&Client->IdLock);
-	Platform_DestroyMutex(&Client->QueueLock);
-	Platform_DestroyMutex(&Client->RegistrationLock);
 
 	FreeDisplayObject(Client);
 
@@ -713,10 +702,10 @@ void
 RegisterInterface(client *Client, const wl_interface *Interface)
 {
 	Assert(Interface);
-	Platform_LockMutex(&Client->RegistrationLock);
+	LockMutex(&Client->RegistrationLock);
 
 	if (FindInterface(Client, Interface->Name)) {
-		Platform_UnlockMutex(&Client->RegistrationLock);
+		UnlockMutex(&Client->RegistrationLock);
 		return;
 	}
 
@@ -731,14 +720,14 @@ RegisterInterface(client *Client, const wl_interface *Interface)
 			"cannot register more than %zu custom interfaces",
 			MaxInterfaces
 		);
-		Platform_UnlockMutex(&Client->RegistrationLock);
+		UnlockMutex(&Client->RegistrationLock);
 		return;
 	}
 
 	Client->RegisteredInterfaces[Count] = Interface;
 	AtomicFetchAdd(&Client->RegisteredInterfaceCount, 1, ATOMIC_FENCE_STORE);
 
-	Platform_UnlockMutex(&Client->RegistrationLock);
+	UnlockMutex(&Client->RegistrationLock);
 }
 
 const wl_interface *
@@ -881,9 +870,9 @@ bool
 Flush(client *Client, timeout Timeout)
 {
 	Assert(Client);
-	Platform_LockMutex(&Client->OutLock);
+	LockMutex(&Client->OutLock);
 	s32 Result = 0;
 	if (Client->OutWordsSize) Result = FlushInternal(Client, Timeout);
-	Platform_UnlockMutex(&Client->OutLock);
+	UnlockMutex(&Client->OutLock);
 	return Result == 0;
 }

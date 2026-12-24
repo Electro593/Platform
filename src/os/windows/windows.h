@@ -237,12 +237,6 @@ typedef struct windows_overlapped {
 	windows_handle Event;
 } windows_overlapped;
 
-typedef struct windows_security_attributes {
-	u32	 Length;
-	vptr SecurityDescriptor;
-	b08	 InheritHandle;
-} windows_security_attributes;
-
 typedef struct windows_pixel_format_descriptor {
 	u16 Size;
 	u16 Version;
@@ -1135,34 +1129,39 @@ typedef struct windows_find_data_a {
 
 WINDOWS_DECLARE_HANDLE(windows_hinstance);
 
-typedef s32 windows_bool;
-typedef u32 windows_dword;
-typedef s32 (*windows_farproc)();
-typedef windows_hinstance windows_hmodule;
-typedef const char		 *windows_lpcstr;
-typedef const wchar		 *windows_lpcwstr;
-typedef wchar			 *windows_lpwch;
-typedef wchar			 *windows_lpwstr;
+typedef s32			 windows_bool;
+typedef u32			 windows_dword;
+typedef void		*windows_pvoid, *windows_lpvoid;
+typedef const char	*windows_lpcstr;
+typedef const wchar *windows_lpcwstr;
+typedef wchar		*windows_lpwch, *windows_lpwstr;
 
-struct os_state {
-	windows_teb *Teb;
-};
+typedef s32 (*windows_farproc)();
+
+typedef windows_hinstance windows_hmodule;
+typedef windows_pvoid	  windows_handle;
+
+typedef struct {
+	windows_dword  Length;
+	windows_lpvoid SecurityDescriptor;
+	windows_bool   InheritHandle;
+} windows_security_attributes, *windows_lpsecurity_attributes;
 
 // clang-format off
-#define WINDOWS_IMPORTS_(X) \
-	X(Kernel32, GetProcAddress,          nullable windows_farproc, nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \
-	X(Kernel32, LoadLibraryW,            nullable windows_hmodule, nonnull windows_lpcwstr LibFileName) \
+#define WINDOWS_KERNEL32_IMPORTS(X) \
+	X(CloseHandle,    windows_bool, windows_handle Object) \
+	X(CreateMutexW,   nullable windows_handle, nullable windows_lpsecurity_attributes MutexAttributes, windows_bool InitialOwner, nullable windows_lpcwstr Name) \
+	X(GetProcAddress, nullable windows_farproc, nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \
+	X(LoadLibraryW,   nullable windows_hmodule, nonnull windows_lpcwstr LibFileName) \
 
 #define WINDOWS_IMPORTS(X) \
     X(Gdi32,    s32,                  ChoosePixelFormat,         windows_device_context DeviceContext, windows_pixel_format_descriptor *PixelFormatDescriptor) \
     X(User32,   b32,                  ClientToScreen,            windows_window Window, windows_point *Point) \
     X(User32,   b32,                  ClipCursor,                windows_rect *ClipRect) \
-    X(Kernel32, b32,                  CloseHandle,               windows_handle Object) \
     X(Shell32,  c16**,                CommandLineToArgvW,        c16 *CommandLineString, s32 *ArgCount) \
     X(Kernel32, s32,                  CompareFileTime,           windows_file_time *FileTime1, windows_file_time *FileTime2) \
     X(Kernel32, b32,                  CopyFileA,                 c08 *ExistingFileName, c08 *NewFileName, b32 FailIfExists) \
     X(Kernel32, windows_handle,       CreateFileA,               c08 *FileName, u32 DesiredAccess, u32 ShareMode, windows_security_attributes *SecurityAttributes, u32 CreationDisposition, u32 FlagsAndAttributes, windows_handle TemplateFile) \
-    X(Kernel32, windows_handle,       CreateMutexA,              windows_security_attributes *SecurityAttributes, b32 InitialOwner, c08 *Name) \
     X(User32,   windows_window,       CreateWindowExA,           u32 StyleEx, c08 *ClassName, c08 *WindowName, u32 Style, s32 x, s32 y, s32 Width, s32 Height, windows_window ParentWindow, windows_menu Menu, windows_instance Instance, vptr Param) \
     X(User32,   s64,                  DefWindowProcA,            windows_window Window, u32 Message, s64 WParam, s64 LParam) \
     X(Gdi32,    s32,                  DescribePixelFormat,       windows_device_context DeviceContext, s32 PixelFormat, u32 BytesCount, windows_pixel_format_descriptor *PixelFormatDescriptor) \
@@ -1231,8 +1230,8 @@ struct os_state {
     IMPORT(b08,                         SwapIntervalEXT,         s32 Num)
 // clang-format on
 
-#define X(M, N, R, ...) exported extern R (* nullable Windows##N)(__VA_ARGS__);
-WINDOWS_IMPORTS_(X)
+#define X(N, R, ...) exported extern R (* nullable Windows##N)(__VA_ARGS__);
+WINDOWS_KERNEL32_IMPORTS(X)
 #undef X
 
 #define X(M, R, N, ...) exported extern R (* nullable Windows##N)(__VA_ARGS__);

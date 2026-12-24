@@ -15,14 +15,13 @@ typedef struct platform_state  platform_state;
 typedef struct platform_module platform_module;
 typedef struct opengl_funcs	   opengl_funcs;
 
-typedef struct datetime		datetime;
-typedef struct timestamp	timestamp;
-typedef struct mutex_handle mutex_handle;
-typedef struct file_handle	file_handle;
+typedef struct datetime	   datetime;
+typedef struct timestamp   timestamp;
+typedef struct file_handle file_handle;
+
+#include <os.h>
 
 #if defined(_WINDOWS)
-
-	#include <windows.h>
 
 struct datetime {
 	windows_file_time Value;
@@ -30,10 +29,6 @@ struct datetime {
 
 struct timestamp {
 	s64 Value;
-};
-
-struct mutex_handle {
-	windows_handle Handle;
 };
 
 struct file_handle {
@@ -49,18 +44,12 @@ typedef struct thread_handle {
 
 #else
 
-	#include <linux.h>
-
 struct datetime {
 	linux_statx_timestamp Value;
 };
 
 struct timestamp {
 	linux_timespec Value;
-};
-
-struct mutex_handle {
-	atomic u32 Value;
 };
 
 struct file_handle {

@@ -141,7 +141,7 @@ AlignPow2(usize Align)
 static usize
 AlignCapacity(usize Capacity, usize Align)
 {
-	usize PageSize = GetOsPageSize();
+	usize PageSize = GetPageSize();
 	if (Align < PageSize) Align = PageSize;
 	return ALIGN_UP(Capacity + Align - PageSize, Align);
 }
@@ -390,7 +390,7 @@ CreateBlockAllocator(usize InitialCapacity, usize DefaultAlign)
 	if (!DefaultAlign) DefaultAlign = (2 << SIZE_ALIGN_EXP);
 	else DefaultAlign = AlignPow2(DefaultAlign);
 
-	usize PageSize	= GetOsPageSize();
+	usize PageSize	= GetPageSize();
 	InitialCapacity = ALIGN_UP(InitialCapacity, PageSize);
 	return (allocator){nullptr, BlockAllocator};
 }

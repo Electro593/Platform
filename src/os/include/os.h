@@ -11,14 +11,47 @@
 
 #include <shared.h>
 
-typedef struct os_state os_state;
+#ifdef _LINUX
+	#include "../linux/elf.h"	 // IWYU pragma: export
+	#include "../linux/linux.h"	 // IWYU pragma: export
+
+typedef struct os_state {
+	s32 ArgCount;
+	s32 EnvCount;
+	s32 AuxCount;
+	s32 PageSize;
+
+	char	**Args;
+	char	**Env;
+	elf_auxv *Aux;
+} os_state;
+
+typedef struct mutex_handle {
+	atomic u32 Value;
+} mutex_handle;
+#else
+	#include "../windows/windows.h"	 // IWYU pragma: export
+
+typedef struct os_state {
+	windows_teb *Teb;
+} os_state;
+
+typedef struct mutex_handle {
+	void *Handle;
+} mutex_handle;
+#endif
 
 exported [[gnu::malloc, clang::ownership_returns(os, 1)]] void * nullable
 OsAlloc(usize Size);
 exported [[clang::ownership_takes(os, 1)]] void
 OsFree(void * nonnull Data, usize Size);
 
-exported pure usize GetOsPageSize();
+exported pure usize GetPageSize();
+
+exported bool CreateMutex(mutex_handle * nonnull MutexOut);
+exported void LockMutex(mutex_handle * nonnull Mutex);
+exported void UnlockMutex(mutex_handle * nonnull Mutex);
+exported void DestroyMutex(mutex_handle * nonnull Mutex);
 
 exported void OsInit();
 exported noreturn void OsExit(s32 Code);

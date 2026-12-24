@@ -12,7 +12,7 @@
 #include "event.h"
 #include "timeout.h"
 
-#include <platform/shared.h>
+#include <os.h>
 #include <shared.h>
 #include <wayland/wire.h>
 
