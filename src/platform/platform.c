@@ -7,8 +7,11 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "platform.h"
+
 #include "module.h"
 
+#include <os.h>
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
@@ -272,22 +275,73 @@ Platform_SetEnvParam(string Key, string Value)
 void
 InitContext()
 {
-	context Ctx = {};
-	PushContext(&Ctx);
-	Ctx.Allocator	  = CreateBlockAllocator(64 * 1024 * 1024, 0);
-	Ctx.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
+	PushContext(&_G.Context);
+	_G.Context.Allocator	 = CreateBlockAllocator(64 * 1024 * 1024, 0);
+	_G.Context.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
 }
 
 void
 DestroyContext()
 {
-	const context *Ctx = GetContext();
-	Assert(!GetContext()->Parent);
-	Assert(!AllocStats(Ctx->Allocator).Used);
-	Assert(!AllocStats(Ctx->TempAllocator).Used);
+	Assert(GetContext() == &_G.Context);
+	Assert(!AllocStats(_G.Context.Allocator).Used);
+	Assert(!AllocStats(_G.Context.TempAllocator).Used);
+	AllocDestroy(_G.Context.Allocator);
+	AllocDestroy(_G.Context.TempAllocator);
+	PopContext(&_G.Context);
+}
 
-	AllocDestroy(Ctx->Allocator);
-	AllocDestroy(Ctx->TempAllocator);
+static s32
+ThreadEntry(void * nullable Data)
+{
+	thread * nullable Thread = Data;
+	if (!Thread) return 0;
+	PushContext(&Thread->Context);
+	auto Result = Thread->Callback(Thread->UserData);
+	PopContext(&Thread->Context);
+	return Result;
+}
 
-	PopContext(Ctx);
+thread * nullable
+CreateThread(
+	s32 (* nonnull Callback)(void * nullable UserData),
+	void * nullable UserData
+)
+{
+	thread * nullable Thread = Heap_AllocateA(_G.Heap, sizeof(*Thread));
+
+	auto Ctx  = GetContext();
+	auto Temp = Ctx->TempAllocator;
+	if (!AllocCaps(Temp).Multithreaded)
+		Temp = CreateBumpAllocator(1 * 1024 * 1024, 0);
+
+	*Thread = (thread){
+		.Context  = *Ctx,
+		.Temp	  = Temp,
+		.Callback = Callback,
+		.UserData = UserData
+	};
+
+	Thread->Context.TempAllocator = Temp;
+	if (!AllocCaps(Thread->Context.Allocator).Multithreaded)
+		Thread->Context.Allocator = Temp;
+
+	auto Handle = CreateOsThread(ThreadEntry, Thread);
+	if (!Handle) {
+		Heap_FreeA(Thread);
+		return nullptr;
+	}
+
+	Thread->Handle = (void *) Handle;
+	return Thread;
+}
+
+s32
+JoinThread(thread * nullable Thread)
+{
+	if (!Thread) return 0;
+	auto Result = JoinOsThread(Thread->Handle);
+	AllocDestroy(Thread->Temp);
+	Heap_FreeA(Thread);
+	return Result;
 }

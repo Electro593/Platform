@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <os.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/context.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
@@ -256,6 +256,8 @@ typedef enum file_mode {
 	FILE_CLEAR = 0x0010 | FILE_WRITE,
 } file_mode;
 
+typedef struct thread thread;
+
 struct platform_state {
 	bool CursorIsDisabled : 1;
 	bool WindowedApp	  : 1;
@@ -280,6 +282,8 @@ struct platform_state {
 	string *Args;
 
 	hashmap EnvTable;
+
+	context Context;
 
 #ifdef _LINUX
 	wl_display *Display;
@@ -311,13 +315,6 @@ exported void Platform_UnloadModule(platform_module *Module);
 exported bool Platform_ReloadModule(platform_module *Module);
 exported platform_module *Platform_LoadModule(string Name);
 exported opengl_funcs *Platform_LoadOpenGL(void);
-exported s32 Platform_GetThreadId();
-exported bool Platform_CreateThread(
-	thread_handle *ThreadHandle,
-	s32 (*Callback)(void *UserParam),
-	void * restrict UserParam
-);
-exported s32 Platform_JoinThread(thread_handle ThreadHandle);
 exported s08 Platform_CmpFileTime(datetime A, datetime B);
 exported b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode);
@@ -327,3 +324,9 @@ exported void Platform_WriteConsole(string Message);
 exported void Platform_WriteError(string Message, u32 Exit);
 exported u64
 Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset);
+
+exported thread * nullable CreateThread(
+	s32 (* nonnull Callback)(void * nullable UserParam),
+	void * nullable UserParam
+);
+exported s32 JoinThread(thread * nullable Thread);

@@ -76,6 +76,8 @@ typedef __INT64_TYPE__	 s64;
 typedef __UINT64_TYPE__	 u64;
 typedef __PTRDIFF_TYPE__ ssize;
 typedef __SIZE_TYPE__	 usize;
+typedef __INTPTR_TYPE__	 sptr;
+typedef __UINTPTR_TYPE__ uptr;
 typedef bitint(sizeof(ssize) * 4) shalf;
 typedef unsigned bitint(sizeof(usize) * 4) uhalf;
 

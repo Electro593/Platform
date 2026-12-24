@@ -11,6 +11,8 @@
 
 #include <shared.h>
 
+typedef struct os_thread_handle os_thread_handle;
+
 #ifdef _LINUX
 
 	#include "../linux/elf.h"	 // IWYU pragma: export
@@ -35,11 +37,6 @@ typedef struct mutex_handle {
 	atomic u32 Value;
 } mutex_handle;
 
-typedef struct thread_handle {
-	linux_pthread	PThread;
-	void * nullable ThreadData;
-} thread_handle;
-
 #else
 
 	#include "../windows/windows.h"	 // IWYU pragma: export
@@ -51,10 +48,6 @@ typedef struct os_state {
 typedef struct mutex_handle {
 	void * nonnull Handle;
 } mutex_handle;
-
-typedef struct thread_handle {
-	s32 ThreadId;
-} thread_handle;
 
 #endif
 
@@ -69,6 +62,11 @@ exported bool CreateMutex(mutex_handle * nonnull MutexOut);
 exported void LockMutex(mutex_handle * nonnull Mutex);
 exported void UnlockMutex(mutex_handle * nonnull Mutex);
 exported void DestroyMutex(mutex_handle * nonnull Mutex);
+
+exported os_thread_handle * nullable
+CreateOsThread(s32 (*Callback)(void * nullable Data), void * nullable Data);
+pure exported s32 GetOsThreadId();
+exported s32 JoinOsThread(os_thread_handle * nonnull Thread);
 
 exported void OsInit();
 noreturn exported void OsExit(s32 Code);

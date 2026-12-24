@@ -7,8 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/platform.h>
-#include <platform/shared.h>
+#include <os.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>
@@ -31,7 +30,7 @@ Tls_Get(tls *Tls)
 	Assert(Tls);
 	Assert(Tls->ThreadMap.Data);
 
-	s32	 ThreadId = Platform_GetThreadId();
+	s32	 ThreadId = GetOsThreadId();
 	vptr Entry	  = HashMap_GetRef(&Tls->ThreadMap, &ThreadId);
 	if (Entry) return Entry;
 
@@ -45,7 +44,7 @@ Tls_Set(tls *Tls, vptr Entry)
 	Assert(Tls->ThreadMap.Data);
 	Assert(Entry);
 
-	s32 ThreadId = Platform_GetThreadId();
+	s32 ThreadId = GetOsThreadId();
 	return HashMap_Add(&Tls->ThreadMap, &ThreadId, Entry) != NULL;
 }
 
@@ -55,6 +54,6 @@ Tls_Remove(tls *Tls)
 	Assert(Tls);
 	Assert(Tls->ThreadMap.Data);
 
-	s32 ThreadId = Platform_GetThreadId();
+	s32 ThreadId = GetOsThreadId();
 	return HashMap_Remove(&Tls->ThreadMap, &ThreadId, NULL, NULL);
 }

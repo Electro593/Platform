@@ -506,26 +506,6 @@ Platform_CmpFileTime(datetime A, datetime B)
 	return EQUAL;
 }
 
-bool
-Platform_CreateThread(
-	unused thread_handle *ThreadHandle,
-	unused				  s32 (*Callback)(void *UserData),
-	unused void * restrict UserData
-)
-{
-	// TODO
-	Assert(FALSE);
-	return FALSE;
-}
-
-s32
-Platform_JoinThread(unused thread_handle ThreadHandle)
-{
-	// TODO
-	Assert(FALSE);
-	return 0;
-}
-
 static void
 Platform_Stub()
 { }
@@ -536,14 +516,6 @@ Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 	vptr Proc = (vptr) WindowsGetProcAddress(Module->Backend, Name);
 	if (!Proc) *ProcOut = (vptr) Platform_Stub;
 	else *ProcOut = Proc;
-}
-
-s32
-Platform_GetThreadId()
-{
-	Assert(false);
-	// TODO
-	return 0;
 }
 
 b08

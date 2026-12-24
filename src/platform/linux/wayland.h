@@ -13,7 +13,7 @@
 #include "gbm.h"
 
 #include <os.h>
-#include <platform/shared.h>
+#include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>
@@ -85,7 +85,7 @@ typedef struct display_state {
 	wl_fixes * nullable	  Fixes;
 	hashmap				  Globals;
 
-	thread_handle EventThread;
+	thread * nullable EventThread;
 
 	wl_compositor * nullable				   Compositor;
 	xdg_wm_base * nullable					   WmBase;

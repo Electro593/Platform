@@ -1132,7 +1132,8 @@ typedef struct windows_find_data_a {
 WINDOWS_DECLARE_HANDLE(windows_hinstance);
 
 typedef s32			 windows_bool;
-typedef u32			 windows_dword;
+typedef u32			 windows_dword, *windows_lpdword;
+typedef uptr		 windows_ulong_ptr, windows_size_t;
 typedef void		*windows_pvoid, *windows_lpvoid;
 typedef const char	*windows_lpcstr;
 typedef const wchar *windows_lpcwstr;
@@ -1143,20 +1144,38 @@ typedef s32 (*windows_farproc)();
 typedef windows_hinstance windows_hmodule;
 typedef windows_pvoid	  windows_handle;
 
+typedef enum windows_create_thread_flags : windows_dword {
+	WINDOWS_CREATE_SUSPENDED				  = 0x00000004,
+	WINDOWS_STACK_SIZE_PARAM_IS_A_RESERVATION = 0x00010000,
+} windows_create_thread_flags;
+
+typedef enum windows_wait : windows_dword {
+	WINDOWS_WAIT_OBJECT_0  = 0x00000000l,
+	WINDOWS_WAIT_ABANDONED = 0x00000080l,
+	WINDOWS_WAIT_TIMEOUT   = 0x00000102l,
+	WINDOWS_WAIT_FAILED	   = 0xFFFFFFFFl,
+} windows_wait;
+
 typedef struct {
 	windows_dword  Length;
 	windows_lpvoid SecurityDescriptor;
 	windows_bool   InheritHandle;
 } windows_security_attributes, *windows_lpsecurity_attributes;
 
+typedef windows_dword (*windows_lpthread_start_routine)(nullable windows_lpvoid
+															Parameter);
+
 // clang-format off
 #define WINDOWS_KERNEL32_IMPORTS(X) \
-	X(CloseHandle,         windows_bool,             nonnull windows_handle Object) \
-	X(CreateMutexW,        nullable windows_handle,  nullable windows_lpsecurity_attributes MutexAttributes, windows_bool InitialOwner, nullable windows_lpcwstr Name) \
-	X(GetProcAddress,      nullable windows_farproc, nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \
-	X(LoadLibraryW,        nullable windows_hmodule, nonnull windows_lpcwstr LibFileName) \
-	X(ReleaseMutex,        windows_bool,             nonnull windows_handle Mutex) \
-	X(WaitForSingleObject, windows_dword,            nonnull windows_handle Handle, windows_dword Milliseconds) \
+	X(CloseHandle,			windows_bool,				nonnull windows_handle Object) \
+	X(CreateMutexW,			nullable windows_handle,	nullable windows_lpsecurity_attributes MutexAttributes, windows_bool InitialOwner, nullable windows_lpcwstr Name) \
+	X(CreateThread,			nullable windows_handle,	nullable windows_lpsecurity_attributes ThreadAttributes, windows_size_t StackSize, nonnull windows_lpthread_start_routine StartAddress, nullable windows_lpvoid Parameter, windows_create_thread_flags CreationFlags, nullable windows_lpdword ThreadIdOut) \
+	X(GetCurrentThreadId,	windows_dword) \
+	X(GetExitCodeThread,	windows_bool,				nonnull windows_handle Thread, nonnull windows_lpdword ExitCode) \
+	X(GetProcAddress,		nullable windows_farproc,	nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \
+	X(LoadLibraryW,			nullable windows_hmodule,	nonnull windows_lpcwstr LibFileName) \
+	X(ReleaseMutex,			windows_bool,				nonnull windows_handle Mutex) \
+	X(WaitForSingleObject,	windows_wait,				nonnull windows_handle Handle, windows_dword Milliseconds) \
 
 #define WINDOWS_IMPORTS(X) \
     X(Gdi32,    s32,                  ChoosePixelFormat,         windows_device_context DeviceContext, windows_pixel_format_descriptor *PixelFormatDescriptor) \

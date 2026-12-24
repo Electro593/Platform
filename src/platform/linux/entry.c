@@ -112,61 +112,6 @@ Platform_GetFileLength(file_handle FileHandle)
 	return Stat.Size;
 }
 
-typedef struct thread_data {
-	const context *Context;
-	s32 (*Callback)(void *UserData);
-	void *UserData;
-} thread_data;
-
-static void *
-ThreadEntry(void *Data)
-{
-	thread_data *ThreadData = (thread_data *) Data;
-
-	s32 Result;
-	CTX (Ctx, Ctx = *ThreadData->Context) {
-		bool NewTemp = !AllocCaps(Ctx.TempAllocator).Multithreaded;
-		if (NewTemp)
-			Ctx.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
-		if (!AllocCaps(Ctx.Allocator).Multithreaded)
-			Ctx.Allocator = Ctx.TempAllocator;
-
-		Result = ThreadData->Callback(ThreadData->UserData);
-
-		if (NewTemp) AllocDestroy(Ctx.TempAllocator);
-	}
-
-	return (void *) (usize) Result;
-}
-
-bool
-Platform_CreateThread(
-	thread_handle *ThreadHandle,
-	s32 (*Callback)(void *UserData),
-	void *UserData
-)
-{
-	thread_data *ThreadData = ThreadHandle->ThreadData =
-		Heap_AllocateA(_G.Heap, sizeof(thread_data));
-	*ThreadData = (thread_data){GetContext(), Callback, UserData};
-
-	return !pthread_create(
-		&ThreadHandle->PThread,
-		nullptr,
-		ThreadEntry,
-		ThreadHandle->ThreadData
-	);
-}
-
-s32
-Platform_JoinThread(thread_handle ThreadHandle)
-{
-	void *Retval;
-	s32	  Result = pthread_join(ThreadHandle.PThread, &Retval);
-	Heap_FreeA(ThreadHandle.ThreadData);
-	return Result ? Result : (s32) (ssize) Retval;
-}
-
 b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 {
@@ -327,10 +272,6 @@ Platform_GetProcAddress(platform_module *Module, c08 *Name, vptr *ProcOut)
 	*ProcOut = dlsym(Module->Backend, Name);
 #endif
 }
-
-s32
-Platform_GetThreadId()
-{ return LinuxGetTid(); }
 
 b08
 Platform_IsModuleBackendOpened(platform_module *Module)

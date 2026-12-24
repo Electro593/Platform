@@ -719,7 +719,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 	ReleaseZwpLinuxDmabufFeedbackV1State(AssertNonnull(State->DefaultFeedback));
 
 	if (!State->Egl
-		|| !Platform_CreateThread(&State->EventThread, HandleEvents, Display))
+		|| !(State->EventThread = CreateThread(HandleEvents, Display)))
 	{
 		DestroyWaylandDisplay(Display);
 		return nullptr;
@@ -737,8 +737,8 @@ DestroyWaylandDisplay(wl_display * nullable Display)
 
 	Display->Disconnect(Display);
 
-	if (State->EventThread.PThread) Platform_JoinThread(State->EventThread);
-	if (State->Egl) DeinitEgl(State->Egl);
+	JoinThread(State->EventThread);
+	DeinitEgl(State->Egl);
 
 	if (State->Fixes)
 		State->Fixes->Do->DestroyRegistry(State->Fixes, State->Registry);

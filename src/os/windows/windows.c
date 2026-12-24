@@ -12,6 +12,8 @@
 	#define _WINDOWS
 #endif
 
+#include "windows.h"
+
 #include <os.h>
 #include <shared.h>
 
@@ -63,6 +65,26 @@ UnlockMutex(mutex_handle * nonnull Mutex)
 void
 DestroyMutex(mutex_handle * nonnull Mutex)
 { WindowsCloseHandle(Mutex->Handle); }
+
+os_thread_handle * nullable
+CreateOsThread(s32 (*Callback)(void * nullable Data), void * nullable Data)
+{ return WindowsCreateThread(nullptr, 0, (void *) Callback, Data, 0, nullptr); }
+
+pure s32
+GetOsThreadId()
+{ return WindowsGetCurrentThreadId(); }
+
+s32
+JoinOsThread(os_thread_handle * nonnull Thread)
+{
+	windows_dword Result = 0;
+	windows_wait  Wait	 = WindowsWaitForSingleObject(Thread, WINDOWS_INFINITE);
+	if (Wait == WINDOWS_WAIT_OBJECT_0)
+		WindowsGetExitCodeThread(Thread, &Result);
+	WindowsCloseHandle(Thread);
+	Thread = nullptr;
+	return (s32) Result;
+}
 
 extern usize __readgsqword(unsigned long Offset);
 

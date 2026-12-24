@@ -7,6 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "linux.h"
+
 #include <os.h>
 #include <shared.h>
 #include <util/intrin.h>
@@ -68,7 +70,28 @@ UnlockMutex(mutex_handle * nonnull Mutex)
 
 void
 DestroyMutex(unused mutex_handle * nonnull Mutex)
-{ }
+{ Mutex->Value = 0; }
+
+os_thread_handle * nullable
+CreateOsThread(s32 (*Callback)(void * nullable Data), void * nullable Data)
+{
+	linux_pthread PThread;
+	s32 Result = pthread_create(&PThread, nullptr, (void *) Callback, Data);
+	return Result ? nullptr : (void *) PThread;
+}
+
+pure s32
+GetOsThreadId()
+{ return LinuxGetTid(); }
+
+s32
+JoinOsThread(os_thread_handle * nonnull Thread)
+{
+	void *Retval = nullptr;
+	s32	  Result = pthread_join((usize) Thread, &Retval);
+	Thread		 = nullptr;
+	return Result ? Result : (s32) (usize) Retval;
+}
 
 void
 OsInit()
