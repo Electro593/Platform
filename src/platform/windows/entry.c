@@ -12,6 +12,8 @@
 	#define _WINDOWS
 #endif
 
+#include "../platform.h"
+
 #include <os.h>
 #include <platform/opengl.h>
 #include <platform/platform.h>
@@ -833,6 +835,7 @@ exported void
 Platform_Entry()
 {
 	OsInit();
+	InitContext();
 
 	usize HeapSize	 = 8 * 1024 * 1024;
 	vptr  Mem		 = OsAlloc(HeapSize);
@@ -936,10 +939,14 @@ Platform_Entry()
 		Platform_UnloadModule(It);
 	}
 
+#ifdef _DEBUG
 	Heap_FreeA(_G.Args);
 	HashMap_Free(&_G.EnvTable);
 
 	Stack_Pop();
+
+	DestroyContext();
+#endif
 
 	OsExit(0);
 }

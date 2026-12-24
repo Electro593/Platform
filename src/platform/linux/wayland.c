@@ -283,11 +283,8 @@ HandleXdgToplevelConfigure(
 }
 
 static void
-HandleXdgToplevelClose(xdg_toplevel * nonnull This)
-{
-	surface_state *SurfaceState = This->UserData;
-	DestroyWaylandSurface(SurfaceState->Surface);
-}
+HandleXdgToplevelClose(unused xdg_toplevel * nonnull This)
+{ _G.ExecutionState = EXECUTION_ENDED; }
 
 static void
 HandleXdgToplevelConfigureBounds(

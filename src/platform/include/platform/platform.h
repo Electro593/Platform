@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <os.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/memory.h>

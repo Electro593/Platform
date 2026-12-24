@@ -7,6 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "../platform.h"
 #include "egl.h"
 #include "gbm.h"
 #include "wayland.h"
@@ -145,8 +146,9 @@ Platform_CreateThread(
 	void *UserData
 )
 {
-	ThreadHandle->ThreadData =
-		New(thread_data, GetContext(), Callback, UserData);
+	thread_data *ThreadData = ThreadHandle->ThreadData =
+		Heap_AllocateA(_G.Heap, sizeof(thread_data));
+	*ThreadData = (thread_data){GetContext(), Callback, UserData};
 
 	return !pthread_create(
 		&ThreadHandle->PThread,
@@ -161,7 +163,7 @@ Platform_JoinThread(thread_handle ThreadHandle)
 {
 	void *Retval;
 	s32	  Result = pthread_join(ThreadHandle.PThread, &Retval);
-	FreeT(ThreadHandle.ThreadData);
+	Heap_FreeA(ThreadHandle.ThreadData);
 	return Result ? Result : (s32) (ssize) Retval;
 }
 
@@ -431,11 +433,7 @@ Platform_CEntry()
 	while (Init < __init_array_end) (*Init++)();
 
 	OsInit();
-
-	context Ctx = {};
-	PushContext(&Ctx);
-	Ctx.Allocator	  = CreateBlockAllocator(64 * 1024 * 1024, 0);
-	Ctx.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
+	InitContext();
 
 	usize HeapSize	 = 8 * 1024 * 1024;
 	vptr  Mem		 = OsAlloc(HeapSize);
@@ -504,6 +502,8 @@ Platform_CEntry()
 		Platform_UnloadModule(It);
 	}
 
+#ifdef _DEBUG
+	DestroyWaylandSurface(_G.Surface);
 	DestroyWaylandDisplay(_G.Display);
 	UnloadEgl();
 	UnloadGbm();
@@ -513,12 +513,8 @@ Platform_CEntry()
 
 	Stack_Pop();
 
-	Assert(GetContext() == &Ctx);
-	Assert(!AllocStats(Ctx.Allocator).Used);
-	Assert(!AllocStats(Ctx.TempAllocator).Used);
-	AllocDestroy(Ctx.Allocator);
-	AllocDestroy(Ctx.TempAllocator);
-	PopContext(&Ctx);
+	DestroyContext();
+#endif
 
 	OsExit(0);
 }

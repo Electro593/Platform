@@ -36,8 +36,8 @@ typedef struct mutex_handle {
 } mutex_handle;
 
 typedef struct thread_handle {
-	linux_pthread PThread;
-	void		 *ThreadData;
+	linux_pthread	PThread;
+	void * nullable ThreadData;
 } thread_handle;
 
 #else
@@ -45,11 +45,11 @@ typedef struct thread_handle {
 	#include "../windows/windows.h"	 // IWYU pragma: export
 
 typedef struct os_state {
-	windows_teb *Teb;
+	windows_teb * nonnull Teb;
 } os_state;
 
 typedef struct mutex_handle {
-	void *Handle;
+	void * nonnull Handle;
 } mutex_handle;
 
 typedef struct thread_handle {

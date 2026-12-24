@@ -46,11 +46,15 @@ GetPageSize()
 
 bool
 CreateMutex(mutex_handle * nonnull MutexOut)
-{ return MutexOut->Handle = WindowsCreateMutexW(nullptr, false, nullptr); }
+{
+	auto Handle = WindowsCreateMutexW(nullptr, false, nullptr);
+	if (Handle) MutexOut->Handle = (void *) Handle;
+	return Handle;
+}
 
 void
 LockMutex(mutex_handle * nonnull Mutex)
-{ WindowsWaitForSingleObject(Mutex->Handle, 0); }
+{ WindowsWaitForSingleObject(Mutex->Handle, WINDOWS_INFINITE); }
 
 void
 UnlockMutex(mutex_handle * nonnull Mutex)
@@ -58,9 +62,7 @@ UnlockMutex(mutex_handle * nonnull Mutex)
 
 void
 DestroyMutex(mutex_handle * nonnull Mutex)
-{
-	if (Mutex->Handle) WindowsCloseHandle(Mutex->Handle);
-}
+{ WindowsCloseHandle(Mutex->Handle); }
 
 extern usize __readgsqword(unsigned long Offset);
 
@@ -68,7 +70,7 @@ void
 OsInit()
 {
 #if IS_X86
-	windows_teb *TEB = (void *) __readgsqword(0x30);
+	windows_teb * nonnull TEB = (void *) __readgsqword(0x30);
 #endif
 
 	windows_list_entry *Entry = TEB->PEB->Ldr->MemoryOrderList.Next;

@@ -12,6 +12,8 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/alloc.h>
+#include <util/context.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
@@ -265,4 +267,27 @@ Platform_SetEnvParam(string Key, string Value)
 	}
 
 	Platform_SetProcEnvParam(Key, Value);
+}
+
+void
+InitContext()
+{
+	context Ctx = {};
+	PushContext(&Ctx);
+	Ctx.Allocator	  = CreateBlockAllocator(64 * 1024 * 1024, 0);
+	Ctx.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
+}
+
+void
+DestroyContext()
+{
+	const context *Ctx = GetContext();
+	Assert(!GetContext()->Parent);
+	Assert(!AllocStats(Ctx->Allocator).Used);
+	Assert(!AllocStats(Ctx->TempAllocator).Used);
+
+	AllocDestroy(Ctx->Allocator);
+	AllocDestroy(Ctx->TempAllocator);
+
+	PopContext(Ctx);
 }

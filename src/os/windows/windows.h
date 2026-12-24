@@ -1127,6 +1127,8 @@ typedef struct windows_find_data_a {
 		bool _;                      \
 	} *Name;
 
+#define WINDOWS_INFINITE 0xFFFFFFFF
+
 WINDOWS_DECLARE_HANDLE(windows_hinstance);
 
 typedef s32			 windows_bool;
@@ -1149,10 +1151,12 @@ typedef struct {
 
 // clang-format off
 #define WINDOWS_KERNEL32_IMPORTS(X) \
-	X(CloseHandle,    windows_bool, windows_handle Object) \
-	X(CreateMutexW,   nullable windows_handle, nullable windows_lpsecurity_attributes MutexAttributes, windows_bool InitialOwner, nullable windows_lpcwstr Name) \
-	X(GetProcAddress, nullable windows_farproc, nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \
-	X(LoadLibraryW,   nullable windows_hmodule, nonnull windows_lpcwstr LibFileName) \
+	X(CloseHandle,         windows_bool,             nonnull windows_handle Object) \
+	X(CreateMutexW,        nullable windows_handle,  nullable windows_lpsecurity_attributes MutexAttributes, windows_bool InitialOwner, nullable windows_lpcwstr Name) \
+	X(GetProcAddress,      nullable windows_farproc, nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \
+	X(LoadLibraryW,        nullable windows_hmodule, nonnull windows_lpcwstr LibFileName) \
+	X(ReleaseMutex,        windows_bool,             nonnull windows_handle Mutex) \
+	X(WaitForSingleObject, windows_dword,            nonnull windows_handle Handle, windows_dword Milliseconds) \
 
 #define WINDOWS_IMPORTS(X) \
     X(Gdi32,    s32,                  ChoosePixelFormat,         windows_device_context DeviceContext, windows_pixel_format_descriptor *PixelFormatDescriptor) \
@@ -1199,7 +1203,6 @@ typedef struct {
     X(User32,   windows_atom,           RegisterClassA,            windows_window_class_a *WindowClass) \
     X(User32,   b32,                  RegisterRawInputDevices,   windows_raw_input_device *Devices, u32 DeviceCount, u32 Size) \
     X(User32,   s32,                  ReleaseDC,                 windows_window Window, windows_device_context DeviceContext) \
-    X(Kernel32, b32,                  ReleaseMutex,              windows_handle Mutex) \
     X(User32,   b32,                  ScreenToClient,            windows_window Window, windows_point *Point) \
     X(User32,   s64,                  SendMessageA,              windows_window Window, u32 Message, s64 WParam, s64 LParam) \
     X(User32,   b32,                  SetCursor,                 windows_cursor Cursor) \
@@ -1212,7 +1215,6 @@ typedef struct {
     X(User32,   b32,                  TranslateMessage,          windows_message *Message) \
     X(Kernel32, vptr,                 VirtualAlloc,              vptr Address, u64 Size, u32 AllocationType, u32 Protect) \
     X(Kernel32, b32,                  VirtualFree,               vptr Address, u64 Size, u32 FreeType) \
-    X(Kernel32, u32,                  WaitForSingleObject,       windows_handle Handle, u32 Milliseconds) \
     X(User32,   b32,                  WaitMessage,               void) \
     X(Kernel32, s32,                  WideCharToMultiByte,       u32 CodePage, u32 Flags, c16 *Src, s32 SrcLen, c08 *Dest, s32 DestLen, c08 *DefaultChar, b32 *UsedDefaultChar) \
     X(Kernel32, b32,                  WriteConsoleA,             windows_handle Handle, vptr Buffer, u32 Count, u32 *NumWritten, vptr Reserved) \
