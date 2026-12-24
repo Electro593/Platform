@@ -35,10 +35,6 @@ struct file_handle {
 	windows_handle Handle;
 };
 
-typedef struct thread_handle {
-	s32 ThreadId;
-} thread_handle;
-
 	#define NULL_FILE_HANDLE                             \
 		(file_handle) { .Handle = INVALID_HANDLE_VALUE }
 
@@ -55,11 +51,6 @@ struct timestamp {
 struct file_handle {
 	u32 FileDescriptor;
 };
-
-typedef struct thread_handle {
-	linux_pthread PThread;
-	void		 *ThreadData;
-} thread_handle;
 
 	#define NULL_FILE_HANDLE (file_handle){.FileDescriptor = -1}
 
