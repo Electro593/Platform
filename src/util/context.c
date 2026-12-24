@@ -7,10 +7,12 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "context.h"
+
 #include <shared.h>
 #include <util/context.h>
 
-static thread_local context * nullable G_Context;
+thread_local context * nullable G_Context;
 
 pure const context * nonnull
 GetContext()
@@ -38,8 +40,8 @@ PopContext(const context * restrict nonnull Context)
 #if defined(_DEBUG)
 	context *Parent = G_Context;
 	while (Parent != Context) {
-		Assert(Parent->Parent != Parent);
 		Assert(Parent);
+		Assert(Parent->Parent != Parent);
 		Parent = Parent->Parent;
 	}
 #endif

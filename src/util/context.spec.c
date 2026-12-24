@@ -7,19 +7,35 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include "context.h"
+
 #include <shared.h>
 #include <test.h>
+#include <util/alloc.h>
 #include <util/context.h>
+#include <util/intrin.h>
 
-static thread_local context G_Context;
+static thread_local context G_ContextBase;
+
+constructor static void
+Init()
+{
+	G_ContextBase.TempAllocator = CreateBumpAllocator(0xFFFF, 0);
+	G_ContextBase.Allocator		= CreateBlockAllocator(0xFFFF, 0);
+}
+
+destructor static void
+Fini()
+{
+	AllocDestroy(G_ContextBase.TempAllocator);
+	AllocDestroy(G_ContextBase.Allocator);
+}
 
 static void
 ResetContext()
 {
-	const context *C = GetContext();
-	while (C->Parent) C = C->Parent;
-	PopContext(C);
-	PushContext(&G_Context);
+	G_Context = nullptr;
+	PushContext(&G_ContextBase);
 }
 
 #undef BEFORE_EACH

@@ -94,7 +94,7 @@ typedef struct string {
 
 /// @brief Constructs an empty ASCII string.
 /// @return The newly constructed string.
-#define EString() ((string) {.Text = ""})
+#define EString() ((string) {.Text = "", .Encoding = STRING_ENCODING_ASCII})
 
 /// @brief Constructs an ASCII string from a literal C string. Preferable over
 /// `CString` since it can determine the string's size via `sizeof`. Note that

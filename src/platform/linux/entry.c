@@ -17,8 +17,6 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
-#include <util/alloc.h>
-#include <util/context.h>
 #include <util/memory.h>
 #include <util/module.h>
 #include <util/set.h>

@@ -2089,7 +2089,7 @@ TEST(FString_WriteFormat, DelegatesByType)
 	Status			   = FString_WriteFormat(&Format, Buffer);
 	Buffer.Length	   = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("\xc3\x8d")) == 0);
+	Assert(String_Cmp(Buffer, STR8("\xc3\x8d")) == 0);
 }
 
 TEST(FString_WriteFormat, HandlesNoWrite)

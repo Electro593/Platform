@@ -10,6 +10,7 @@
 #include <shared.h>
 #include <test.h>
 #include <util/array.h>
+#include <util/intrin.h>
 
 TEST(nullarr, IsNullArray)
 {
