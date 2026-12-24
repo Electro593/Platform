@@ -188,10 +188,10 @@ Platform_LoadModule(string Name)
 {
 	platform_module *Module;
 
-#ifdef _WINDOWS
-	#define PLATFORM_DYNLIB_SUFFIX ".dll"
-#else
+#if __ELF__
 	#define PLATFORM_DYNLIB_SUFFIX ".so"
+#else
+	#define PLATFORM_DYNLIB_SUFFIX ".dll"
 #endif
 
 	if (HashMap_Get(&_G.ModuleTable, &Name, &Module)) return Module;

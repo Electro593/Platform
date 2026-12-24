@@ -17,14 +17,15 @@
 #define nullable	_Nullable
 #define pragma(...) _Pragma(__VA_ARGS__)
 
+#define alloc(...)		[[gnu::malloc, clang::ownership_returns(__VA_ARGS__)]]
 #define constructor		[[gnu::__constructor__]]
 #define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
 #define destructor		[[gnu::__destructor__]]
 #define fallthrough		[[__fallthrough__]]
+#define free(...)		[[clang::ownership_takes(__VA_ARGS__)]]
 #define nodiscard(...)	[[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]
 #define noreturn		[[__noreturn__]]
-#define reproducible	[[__reproducible__]]
-#define unsequenced		[[__unsequenced__]]
+#define pure			[[gnu::__pure__]]
 #define unused			[[__maybe_unused__]]
 #define used			[[gnu::__used__, gnu::__retain__]]
 
@@ -34,8 +35,15 @@
 #define SECTION_START(Name) __start_##Name
 #define SECTION_END(Name)	__stop_##Name
 
-#if defined(_WINDOWS)
-	#define section(Name) [[gnu::__section__(#Name "$m")]]
+#if __ELF__
+	#define section(Name) [[gnu::__section__(#Name)]] used
+	#define DEFINE_SECTION(Name, Type)           \
+		extern const Type SECTION_START(Name)[]; \
+		extern const Type SECTION_END(Name)[];
+
+	#define exported [[gnu::visibility("default")]]
+#else
+	#define section(Name) [[gnu::__section__(#Name "$m")]] used
 	#define DEFINE_SECTION(Name, Type)          \
 		[[gnu::__section__(#Name "$a")]]        \
 		used const Type SECTION_START(Name)[0]; \
@@ -43,13 +51,6 @@
 		used const Type SECTION_END(Name)[0];
 
 	#define exported __declspec(dllexport)
-#else
-	#define section(Name) [[gnu::__section__(#Name)]]
-	#define DEFINE_SECTION(Name, Type)           \
-		extern const Type SECTION_START(Name)[]; \
-		extern const Type SECTION_END(Name)[];
-
-	#define exported [[gnu::visibility("default")]]
 #endif
 
 #define PUSH_WARNINGS() pragma("GCC diagnostic push")
@@ -57,7 +58,14 @@
 #define CLEAR_DEPRECATION_WARNING()                                \
 	pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
 
-#define SIZE_BITS __SIZE_WIDTH__
+#define IS_X32 __i386__
+#define IS_X64 __x86_64__
+#define IS_X86 (IS_X32 || IS_X64)
+
+#define SIZE_BITS	 __SIZE_WIDTH__
+#define POINTER_BITS (__SIZEOF_POINTER__ * 8)
+#define IS_64BIT	 (__SIZEOF_POINTER__ == 8)
+
 typedef __INT8_TYPE__	 s08;
 typedef __UINT8_TYPE__	 u08;
 typedef __INT16_TYPE__	 s16;
@@ -68,8 +76,8 @@ typedef __INT64_TYPE__	 s64;
 typedef __UINT64_TYPE__	 u64;
 typedef __PTRDIFF_TYPE__ ssize;
 typedef __SIZE_TYPE__	 usize;
-typedef bitint(SIZE_BITS / 2) shalf;
-typedef unsigned bitint(SIZE_BITS / 2) uhalf;
+typedef bitint(sizeof(ssize) * 4) shalf;
+typedef unsigned bitint(sizeof(usize) * 4) uhalf;
 
 typedef float  r32;
 typedef double r64;
@@ -84,11 +92,12 @@ typedef s16 b16;
 typedef s32 b32;
 typedef s64 b64;
 
-typedef char c08;
-typedef u16	 c16;
-typedef u32	 c32;
+typedef __WCHAR_TYPE__ wchar;
+typedef char		   c08;
+typedef u16			   c16;
+typedef u32			   c32;
 
-#define SIZE_ALIGN_EXP (SIZE_BITS == 64 ? 3 : 2)
+#define SIZE_ALIGN_EXP (IS_64BIT ? 3 : 2)
 
 #define FORCE_CAST(OldType, Constant, NewType) \
 	(((union {                                 \
@@ -259,7 +268,7 @@ exported extern void Platform_Assert(
 	#define Debug_FillFreed(Buffer, Size)	  Mem_Set(Buffer, 0xDF, Size)
 #else
 	#define Assert(...)						  (void) 0
-	#define STOP							  Platform_Exit(-1)
+	#define STOP							  OsExit(-1)
 	#define Debug_FillAllocated(Buffer, Size) (void) 0
 	#define Debug_FillRemoved(Buffer, Size)	  (void) 0
 	#define Debug_FillFreed(Buffer, Size)	  (void) 0
@@ -279,6 +288,6 @@ AssertNonnullConst(const void * nullable Value)
 	return (const void * nonnull) Value;
 }
 
-#ifdef _WINDOWS
+#if !__ELF__
 __declspec(selectany) s32 _fltused;
 #endif

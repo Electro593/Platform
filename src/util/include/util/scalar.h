@@ -26,7 +26,7 @@
 #define U32_MIN ((u32) 0)
 #define U32_MAX ((u32) 0xFFFFFFFF)
 
-#if SIZE_BITS == 64
+#if IS_64BIT
 	#define S64_MIN ((s64) 0x8000000000000000ll)
 	#define U64_MIN ((u64) 0x0000000000000000ull)
 	#define S64_MAX ((s64) 0x7FFFFFFFFFFFFFFFll)

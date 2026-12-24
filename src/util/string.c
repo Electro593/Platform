@@ -26,8 +26,6 @@
 string
 CLEString(vptr Text, usize Length, string_encoding Encoding)
 {
-	Assert(Encoding < STRING_ENCODING_COUNT);
-
 	string String;
 	String.Text		= Text;
 	String.Encoding = Encoding;
@@ -186,12 +184,29 @@ String_HashPtr(string *S, vptr _)
 s08
 String_Cmp(string A, string B)
 {
-	usize L1 = A.Length, L2 = B.Length;
-	usize L	  = L1 < L2 ? L1 : L2;
-	s08	  Cmp = Mem_Cmp((u08 *) A.Text, (u08 *) B.Text, L);
+	usize L = MIN(A.Length, B.Length);
+	if (A.Encoding == B.Encoding
+		|| A.Encoding == STRING_ENCODING_BIN
+		|| B.Encoding == STRING_ENCODING_BIN)
+	{
+		s32 Cmp = MemCmp(A.Text, B.Text, L);
+		if (A.Length == B.Length || Cmp) return Cmp;
+		if (A.Length < B.Length) return -1;
+		return 1;
+	}
 
-	if (L1 == L2 || Cmp) return Cmp;
-	if (L1 < L2) return -1;
+	// TODO: There may be a vulnerability here. If A and B have different
+	// invalid codepoints, they will resolve to be equal (0xFFFD), but any
+	// consumer using the raw data bytes will see that they're different. This
+	// could potentially be used to spoof separate strings as the same.
+	u32 AC, BC;
+	while (A.Length && B.Length) {
+		AC = String_NextCodepoint(&A);
+		BC = String_NextCodepoint(&B);
+		if (AC != BC) break;
+	}
+	if (A.Length == B.Length || AC == BC) return 0;
+	if (A.Length < B.Length) return -1;
 	return 1;
 }
 

@@ -13,14 +13,6 @@
 
 #ifdef X64
 
-static inline u64
-Intrin_ReadGSQWord(u32 Offset)
-{
-	u64 Result;
-	__asm__("mov %0, gs:[%1]" : "=r"(Result) : "r"(Offset));
-	return Result;
-}
-
 static inline u16
 Intrin_ByteSwap16(u16 Value)
 {

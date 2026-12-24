@@ -9,7 +9,6 @@
 
 #include "alloc.h"
 
-#include <platform/platform.h>
 #include <os.h>
 #include <shared.h>
 #include <util/alloc.h>
@@ -66,11 +65,11 @@ void
 AllocDestroy(allocator Allocator)
 { Allocator.Proc(Allocator.Data, ALLOC_DESTROY, nullarr, 0, 0); }
 
-bool
+pure bool
 AllocOwns(allocator Allocator, array Data)
 { return Allocator.Proc(Allocator.Data, ALLOC_OWNS, Data, 0, 0).Data; }
 
-alloc_stats
+pure alloc_stats
 AllocStats(allocator Allocator)
 {
 	alloc_stats Stats = {};
@@ -142,7 +141,7 @@ AlignPow2(usize Align)
 static usize
 AlignCapacity(usize Capacity, usize Align)
 {
-	usize PageSize = Platform_GetPageSize();
+	usize PageSize = GetOsPageSize();
 	if (Align < PageSize) Align = PageSize;
 	return ALIGN_UP(Capacity + Align - PageSize, Align);
 }
@@ -279,10 +278,7 @@ BumpAllocator(
 				usize Base = (usize) Block->Data;
 				if (Base <= Start && End <= Base + Block->Size) break;
 				bump_alloc_block *Prev = Block->Prev;
-				OsFree(
-					Block->Data,
-					Block->Capacity + sizeof(*Block)
-				);
+				OsFree(Block->Data, Block->Capacity + sizeof(*Block));
 				BumpAlloc->Last = Block = Prev;
 			}
 			usize Base = (usize) Block->Data;
@@ -296,10 +292,7 @@ BumpAllocator(
 		case ALLOC_RESET: {
 			while (Block->Prev) {
 				bump_alloc_block *Prev = Block->Prev;
-				OsFree(
-					Block->Data,
-					Block->Capacity + sizeof(*Block)
-				);
+				OsFree(Block->Data, Block->Capacity + sizeof(*Block));
 				Block = Prev;
 			}
 #if defined(_DEBUG)
@@ -312,10 +305,7 @@ BumpAllocator(
 		case ALLOC_DESTROY: {
 			while (Block->Prev) {
 				bump_alloc_block *Prev = Block->Prev;
-				OsFree(
-					Block->Data,
-					Block->Capacity + sizeof(*Block)
-				);
+				OsFree(Block->Data, Block->Capacity + sizeof(*Block));
 				Block = Prev;
 			}
 			OsFree(
@@ -400,7 +390,7 @@ CreateBlockAllocator(usize InitialCapacity, usize DefaultAlign)
 	if (!DefaultAlign) DefaultAlign = (2 << SIZE_ALIGN_EXP);
 	else DefaultAlign = AlignPow2(DefaultAlign);
 
-	usize PageSize	= Platform_GetPageSize();
+	usize PageSize	= GetOsPageSize();
 	InitialCapacity = ALIGN_UP(InitialCapacity, PageSize);
 	return (allocator){nullptr, BlockAllocator};
 }

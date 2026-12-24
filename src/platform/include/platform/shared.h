@@ -25,7 +25,7 @@ typedef struct file_handle	file_handle;
 	#include <windows.h>
 
 struct datetime {
-	win32_file_time Value;
+	windows_file_time Value;
 };
 
 struct timestamp {
@@ -33,11 +33,11 @@ struct timestamp {
 };
 
 struct mutex_handle {
-	win32_handle Handle;
+	windows_handle Handle;
 };
 
 struct file_handle {
-	win32_handle Handle;
+	windows_handle Handle;
 };
 
 typedef struct thread_handle {
@@ -47,7 +47,7 @@ typedef struct thread_handle {
 	#define NULL_FILE_HANDLE                             \
 		(file_handle) { .Handle = INVALID_HANDLE_VALUE }
 
-#elif defined(_LINUX)
+#else
 
 	#include <linux.h>
 
@@ -72,9 +72,6 @@ typedef struct thread_handle {
 	void		 *ThreadData;
 } thread_handle;
 
-	#define NULL_FILE_HANDLE                                \
-		(file_handle) { .FileDescriptor = -1 }
+	#define NULL_FILE_HANDLE (file_handle){.FileDescriptor = -1}
 
-#else
-	#error Unsupported platform
 #endif

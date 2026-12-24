@@ -133,6 +133,9 @@ typedef struct alloc_stats {
 	usize TotalAllocations;
 } alloc_stats;
 
+// TODO: Alloc attributes
+// TODO: VTable instead (for alloc attributes)
+
 /**
  * @brief An allocator's dispatch procedure.
  *
@@ -209,7 +212,7 @@ CreateBlockAllocator(usize InitialCapacity, usize DefaultAlign);
  * @param Allocator The allocator to query.
  * @return The allocator's capabilities.
  */
-unsequenced nodiscard() exported alloc_caps AllocCaps(allocator Allocator);
+pure nodiscard() exported alloc_caps AllocCaps(allocator Allocator);
 
 /**
  * @brief Allocates a new block of memory.
@@ -325,8 +328,7 @@ exported void AllocDestroy(allocator Allocator);
  * @retval false Allocator does not own Data.
  * @retval false Allocator does not support #ALLOC_OWNS.
  */
-reproducible nodiscard() exported bool
-AllocOwns(allocator Allocator, array Data);
+pure nodiscard() exported bool AllocOwns(allocator Allocator, array Data);
 
 /**
  * @brief Queries run-time statistics about the allocator.
@@ -334,7 +336,7 @@ AllocOwns(allocator Allocator, array Data);
  * @param Allocator The allocator to query.
  * @returns The allocator's statistics.
  */
-reproducible nodiscard() exported alloc_stats AllocStats(allocator Allocator);
+pure nodiscard() exported alloc_stats AllocStats(allocator Allocator);
 
 /**
  * @brief Allocates a new block of memory from context.Allocator.

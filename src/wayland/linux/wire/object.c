@@ -22,7 +22,7 @@
 #include <wayland/protocol/core.h>
 #include <wayland/wire.h>
 
-#define REFCOUNT_BITS (SIZE_BITS == 64 ? 15 : 7)
+#define REFCOUNT_BITS (IS_64BIT ? 15 : 7)
 
 typedef struct unpacked_ref {
 	usize Offset;
@@ -218,7 +218,7 @@ GetInterfaceOffset(client *Client, const wl_interface *Interface)
 		if (Client->RegisteredInterfaces[I] == Interface) return I << 2 | 2;
 
 	usize Offset =
-		((usize) Interface >> 5) & MASK(SIZE_BITS - REFCOUNT_BITS - 4);
+		((usize) Interface >> 5) & MASK(POINTER_BITS - REFCOUNT_BITS - 4);
 	if (Offset == ((usize) Interface >> 5)) return Offset << 2;
 
 	return 0;
@@ -425,7 +425,7 @@ RegisterObject(client *Client, const object *Object)
 			"the object at %p is more than %#zx bytes away from the heap's "
 			"base",
 			Object,
-			MASK(SIZE_BITS - REFCOUNT_BITS - 2 + SIZE_ALIGN_EXP)
+			MASK(POINTER_BITS - REFCOUNT_BITS - 2 + SIZE_ALIGN_EXP)
 		);
 		return false;
 	}

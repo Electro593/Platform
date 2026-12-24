@@ -38,10 +38,10 @@ platform_state _G;
 			Assert(CHECK(Status), ErrorMessage); \
 		} while (0)
 #else
-	#define VALIDATE(Result, ErrorMessage)             \
-		do {                                           \
-			ssize Status = (ssize) Result;             \
-			if (!CHECK(Status)) Platform_Exit(Status); \
+	#define VALIDATE(Result, ErrorMessage)      \
+		do {                                    \
+			ssize Status = (ssize) Result;      \
+			if (!CHECK(Status)) OsExit(Status); \
 		} while (0)
 #endif
 
@@ -295,7 +295,7 @@ Platform_WriteError(string Message, u32 Exit)
 {
 	// Can't validate here since Assert calls this
 	LinuxWrite(LINUX_STDERR_FILENO, Message.Text, Message.Length);
-	if (Exit) Platform_Exit(Exit);
+	if (Exit) OsExit(Exit);
 }
 
 void
@@ -337,10 +337,6 @@ Platform_GetFileTime(
 
 	return TRUE;
 }
-
-usize
-Platform_GetPageSize(void)
-{ return _G.PageSize; }
 
 timestamp
 Platform_GetTimestamp(void)
@@ -416,13 +412,6 @@ Platform_CloseModuleBackend(platform_module *Module)
 	Module->Backend = NULL;
 }
 
-noreturn void
-Platform_Exit(u32 ExitCode)
-{
-	LinuxExitGroup(ExitCode);
-	while (1);
-}
-
 void
 Platform_SetupArgTable(usize ArgCount, c08 **Args)
 {
@@ -487,26 +476,14 @@ Platform_RunTests()
 	}
 
 	FPrintL("\nAll tests ran successfully!\n");
-	Platform_Exit(0);
+	OsExit(0);
 }
 
-typedef enum elf_aux_type {
-	ELF_AUX_TYPE_NULL	   = 0,
-	ELF_AUX_TYPE_PAGE_SIZE = 6,
-} elf_aux_type;
-
-typedef struct elf_aux {
-	elf_aux_type Type;
-	union {
-		u64	  Value;
-		void *Pointer;
-		void (*Function)(void);
-	};
-} elf_aux;
-
-void
-Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
+exported void
+Platform_Entry()
 {
+	OsInit();
+
 	context Ctx = {};
 	PushContext(&Ctx);
 	Ctx.Allocator	  = CreateBlockAllocator(64 * 1024 * 1024, 0);
@@ -532,26 +509,13 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 		NULL
 	);
 
-	usize EnvCount = 0;
-	for (; EnvParams[EnvCount]; EnvCount++);
-
-	elf_aux *AuxVectors = (elf_aux *) (EnvParams + EnvCount + 1);
-	usize	 AuxCount	= 0;
-	while (AuxVectors[AuxCount].Type != ELF_AUX_TYPE_NULL) {
-		elf_aux Aux = AuxVectors[AuxCount++];
-		switch (Aux.Type) {
-			case ELF_AUX_TYPE_PAGE_SIZE: _G.PageSize = Aux.Value; break;
-			default:
-		}
-	}
-
 	_G.WindowSize	  = V2u32(800, 600);
 	_G.ExecutionState = EXECUTION_INITIALIZING;
 
-	Platform_SetupArgTable(ArgCount, Args);
-	Platform_SetupEnvTable(EnvCount, EnvParams);
+	Platform_SetupArgTable(G_Os.ArgCount, G_Os.Args);
+	Platform_SetupEnvTable(G_Os.EnvCount, G_Os.Env);
 
-	for (usize I = 0; I < ArgCount; I++)
+	for (usize I = 0; I < _G.ArgCount; I++)
 		if (!String_Cmp(_G.Args[I], STR("-RunTests"))) Platform_RunTests();
 
 	Platform_LoadModule(CStringL("base"));
@@ -608,5 +572,5 @@ Platform_CEntry(usize ArgCount, c08 **Args, c08 **EnvParams)
 	AllocDestroy(Ctx.TempAllocator);
 	PopContext(&Ctx);
 
-	Platform_Exit(0);
+	OsExit(0);
 }

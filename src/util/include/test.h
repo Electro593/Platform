@@ -42,34 +42,34 @@ typedef struct test_def {
 #define BEFORE_EACH nullptr
 #define AFTER_EACH	nullptr
 
-#define TEST(Function, Name)                                                 \
-	static void Test_##Function##_##Name();                                  \
-	section(test) used static const test_def TestDef_##Function##_##Name = { \
-		.ModuleName	 = STR(MODULE),                                          \
-		.TestName	 = STR(#Function),                                       \
-		.Description = STR(#Name),                                           \
-		.Before		 = BEFORE_EACH,                                          \
-		.After		 = AFTER_EACH,                                           \
-		.Type		 = TEST_UNIT,                                            \
-		.Unit		 = {.Test = Test_##Function##_##Name}                    \
-	};                                                                       \
+#define TEST(Function, Name)                                            \
+	static void Test_##Function##_##Name();                             \
+	section(test) static const test_def TestDef_##Function##_##Name = { \
+		.ModuleName	 = STR(MODULE),                                     \
+		.TestName	 = STR(#Function),                                  \
+		.Description = STR(#Name),                                      \
+		.Before		 = BEFORE_EACH,                                     \
+		.After		 = AFTER_EACH,                                      \
+		.Type		 = TEST_UNIT,                                       \
+		.Unit		 = {.Test = Test_##Function##_##Name}               \
+	};                                                                  \
 	static void Test_##Function##_##Name()
 
-#define DTEST(Function, Name, Type, ...)                                     \
-	static void Test_##Function##_##Name(const Type * nonnull Data);         \
-	static const Type TestData_##Function##_##Name[] = {__VA_ARGS__};        \
-	section(test) used static const test_def TestDef_##Function##_##Name = { \
-		.ModuleName	 = STR(MODULE),                                          \
-		.TestName	 = STR(#Function),                                       \
-		.Description = STR(#Name),                                           \
-		.Before		 = BEFORE_EACH,                                          \
-		.After		 = AFTER_EACH,                                           \
-		.Type		 = TEST_DATA,                                            \
-		.Data		 = {                                                     \
-			.Test	= (void *) Test_##Function##_##Name,                     \
-			.Data	= &TestData_##Function##_##Name,                         \
-			.Stride = sizeof(Type),                                          \
-			.Size	= sizeof(TestData_##Function##_##Name)                   \
-		}                                                                    \
-	};                                                                       \
+#define DTEST(Function, Name, Type, ...)                                \
+	static void Test_##Function##_##Name(const Type * nonnull Data);    \
+	static const Type TestData_##Function##_##Name[] = {__VA_ARGS__};   \
+	section(test) static const test_def TestDef_##Function##_##Name = { \
+		.ModuleName	 = STR(MODULE),                                     \
+		.TestName	 = STR(#Function),                                  \
+		.Description = STR(#Name),                                      \
+		.Before		 = BEFORE_EACH,                                     \
+		.After		 = AFTER_EACH,                                      \
+		.Type		 = TEST_DATA,                                       \
+		.Data		 = {                                                \
+			.Test	= (void *) Test_##Function##_##Name,                \
+			.Data	= &TestData_##Function##_##Name,                    \
+			.Stride = sizeof(Type),                                     \
+			.Size	= sizeof(TestData_##Function##_##Name)              \
+		}                                                               \
+	};                                                                  \
 	static void Test_##Function##_##Name(const Type * nonnull Data)

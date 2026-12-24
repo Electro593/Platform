@@ -41,11 +41,15 @@ AllowShortIfStatementsOnASingleLine: AllIfsAndElse
 AllowShortLoopsOnASingleLine: true
 AlwaysBreakBeforeMultilineStrings: true
 AttributeMacros:
+  - alloc
   - atomic
+  - constructor
   - deprecated
+  - destructor
   - exported
   - external
   - fallthrough
+  - free
   - nodiscard
   - nonnull
   - noreturn

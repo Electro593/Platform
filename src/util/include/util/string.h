@@ -37,22 +37,21 @@
 /// @brief Represents the currently supported encoding formats for a string to
 /// take on.
 typedef enum string_encoding {
+	/// No encoding.
+	STRING_ENCODING_BIN,
+
 	/// @brief 7-bit ASCII
-	STRING_ENCODING_ASCII = 0,
+	STRING_ENCODING_ASCII,
 
 	/// @brief Unicode UTF-8
-	STRING_ENCODING_UTF8 = 1,
+	STRING_ENCODING_UTF8,
 
 	/// @brief Unicode UTF-16
-	STRING_ENCODING_UTF16 = 2,
+	STRING_ENCODING_UTF16,
 
 	/// @brief Unicode UTF-32
-	STRING_ENCODING_UTF32 = 3,
+	STRING_ENCODING_UTF32,
 
-	/// @brief Number of valid string encodings. An encoding is invalid if it's
-	/// greater than or
-	/// equal to this number.
-	STRING_ENCODING_COUNT
 } string_encoding;
 
 /// @brief Stores all relevant information about a string, including its size
@@ -72,9 +71,12 @@ typedef struct string {
 	/// @brief The string's data pointer. A null pointer is treated as an empty
 	/// string.
 	union {
-		c08 *Text;
-		c16 *Text16;
-		c32 *Text32;
+		c08					  *Text;
+		c16					  *Text16;
+		c32					  *Text32;
+		const u08 * nullable   Data;
+		const char * nullable  TextC;
+		const wchar * nullable TextW;
 	};
 } string;
 
@@ -83,6 +85,8 @@ typedef struct string {
 |---------------------------------------------------------------------------|
 |  Helper macros for conveniently converting literal C strings.             |
 \***************************************************************************/
+
+#define nullstr ((string) {})
 
 /// @brief Constructs a null ASCII string.
 /// @return The newly constructed string.

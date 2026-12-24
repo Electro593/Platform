@@ -24,79 +24,13 @@
 
 platform_state _G;
 
-win32_window		 PrimaryWindow;
-win32_device_context DeviceContext;
-s64					 CounterFrequency = 0;
-
-#define X(M, R, N, ...) R (* nullable Windows##N)(__VA_ARGS__);
-WINDOWS_IMPORTS(X)
-#undef X
+windows_window		   PrimaryWindow;
+windows_device_context DeviceContext;
+s64					   CounterFrequency = 0;
 
 #define IMPORT(ReturnType, Name, ...) static func_WGL_##Name *WGL_##Name;
 #define X							  WGL_FUNCS_TYPE_1 WGL_FUNCS_TYPE_2
 #include <x.h>
-
-void
-Platform_LoadWin32(void)
-{
-	win32_teb		 *TEB	= (win32_teb *) Intrin_ReadGSQWord(48);
-	win32_list_entry *Entry = TEB->PEB->Ldr->MemoryOrderList.Next;
-	Entry					= Entry->Next->Next;
-	win32_ldr_data_table_entry *TableEntry =
-		(win32_ldr_data_table_entry *) ((u08 *) Entry
-										- OFFSET_OF(
-											win32_ldr_data_table_entry,
-											MemoryOrderLinks
-										));
-
-	win32_module Kernel32 = TableEntry->DllBase;
-
-	win32_image_dos_header *DOSHeader = (win32_image_dos_header *) Kernel32;
-	win32_image_nt_headers *NTHeaders =
-		(win32_image_nt_headers *) ((u08 *) DOSHeader + DOSHeader->e_lfanew);
-	win32_image_export_directory *ExportDirectory =
-		(win32_image_export_directory *) ((u08 *) DOSHeader
-										  + NTHeaders->OptionalHeader
-												.ExportTable.VirtualAddress);
-	u32 *ExportNameTable =
-		(u32 *) ((u08 *) DOSHeader + ExportDirectory->AddressOfNames);
-	u16 *ExportOrdinalTable =
-		(u16 *) ((u08 *) DOSHeader + ExportDirectory->AddressOfNameOrdinals);
-	u32 *ExportAddressTable =
-		(u32 *) ((u08 *) DOSHeader + ExportDirectory->AddressOfFunctions);
-
-	u32 Index;
-	u32 Low	 = 0;
-	u32 High = ExportDirectory->NumberOfNames - 1;
-	while (TRUE) {
-		Index	  = (High + Low) / 2;
-		c08 *Goal = "GetProcAddress";
-		c08 *Curr = (c08 *) ((u08 *) DOSHeader + ExportNameTable[Index]);
-
-		while (*Goal && *Curr && *Goal == *Curr) {
-			Goal++;
-			Curr++;
-		}
-
-		if (*Goal == *Curr) break;
-		if (*Goal > *Curr) Low = Index;
-		else High = Index;
-	}
-
-	u16 GetProcAddressOrdinal = ExportOrdinalTable[Index];
-	u32 GetProcAddressRVA	  = ExportAddressTable[GetProcAddressOrdinal];
-	WindowsGetProcAddress = (void *) ((u08 *) DOSHeader + GetProcAddressRVA);
-
-	WindowsLoadLibraryA =
-		(void *) WindowsGetProcAddress(Kernel32, "LoadLibraryA");
-	win32_module Gdi32	 = WindowsLoadLibraryA("gdi32.dll");
-	win32_module User32	 = WindowsLoadLibraryA("user32.dll");
-	win32_module Shell32 = WindowsLoadLibraryA("shell32.dll");
-
-#define X(M, R, N, ...) Windows##N = (void *) WindowsGetProcAddress(M, #N);
-	WINDOWS_IMPORTS(X)
-#undef X
-}
 
 opengl_funcs OpenGLFuncs;
 
@@ -106,7 +40,7 @@ Platform_LoadOpenGL(void)
 	if (OpenGLFuncs.Initialized) return &OpenGLFuncs;
 	u32 Error = 0;
 
-	win32_module OpenGL32 = WindowsLoadLibraryA("opengl32.dll");
+	windows_module OpenGL32 = WindowsLoadLibraryW(L"opengl32.dll");
 	Assert(OpenGL32 || !(Error = WindowsGetLastError()));
 
 #define IMPORT(ReturnType, Name, ...)                                     \
@@ -116,16 +50,16 @@ Platform_LoadOpenGL(void)
 #define X WGL_FUNCS_TYPE_1
 #include <x.h>
 
-	win32_window_class_a DummyWindowClass = {0};
-	DummyWindowClass.Callback			  = WindowsDefWindowProcA;
-	DummyWindowClass.ClassName			  = "VoxarcDummyWindowClass";
-	DummyWindowClass.Instance			  = WindowsGetModuleHandleA(NULL);
+	windows_window_class_a DummyWindowClass = {0};
+	DummyWindowClass.Callback				= WindowsDefWindowProcA;
+	DummyWindowClass.ClassName				= "VoxarcDummyWindowClass";
+	DummyWindowClass.Instance				= WindowsGetModuleHandleA(NULL);
 	Assert(DummyWindowClass.Instance || !(Error = WindowsGetLastError()));
 
-	win32_atom WindowClass = WindowsRegisterClassA(&DummyWindowClass);
+	windows_atom WindowClass = WindowsRegisterClassA(&DummyWindowClass);
 	Assert(WindowClass || !(Error = WindowsGetLastError()));
 
-	win32_window DummyWindow = WindowsCreateWindowExA(
+	windows_window DummyWindow = WindowsCreateWindowExA(
 		0,
 		DummyWindowClass.ClassName,
 		"VoxarcDummyWindow",
@@ -144,8 +78,8 @@ Platform_LoadOpenGL(void)
 	vptr DummyDeviceContext = WindowsGetDC(DummyWindow);
 	Assert(DummyDeviceContext || !(Error = WindowsGetLastError()));
 
-	win32_pixel_format_descriptor PixelFormatDescriptor = {0};
-	PixelFormatDescriptor.Size	  = sizeof(win32_pixel_format_descriptor);
+	windows_pixel_format_descriptor PixelFormatDescriptor = {0};
+	PixelFormatDescriptor.Size	  = sizeof(windows_pixel_format_descriptor);
 	PixelFormatDescriptor.Version = 1;
 	PixelFormatDescriptor.Flags =
 		PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLE_BUFFER;
@@ -179,9 +113,9 @@ Platform_LoadOpenGL(void)
 #define X WGL_FUNCS_TYPE_2
 #include <x.h>
 
-#define X(N, R, ...)                                                    \
-	OpenGLFuncs.OpenGL_##N =                                            \
-		(func_OpenGL_##N *) WindowsGetProcAddress(OpenGL32, "gl" #N);   \
+#define X(N, R, ...)                                                           \
+	OpenGLFuncs.OpenGL_##N =                                                   \
+		(func_OpenGL_##N *) (void *) WindowsGetProcAddress(OpenGL32, "gl" #N); \
 	Assert(OpenGLFuncs.OpenGL_##N || !(Error = WindowsGetLastError()));
 	OPENGL_FUNCS_TYPE_1(X)
 #undef X
@@ -207,10 +141,10 @@ Platform_LoadOpenGL(void)
 }
 
 s64 Platform_WindowCallback(
-	win32_window Window,
-	u32			 Message,
-	s64			 WParam,
-	s64			 LParam
+	windows_window Window,
+	u32			   Message,
+	s64			   WParam,
+	s64			   LParam
 );
 
 bool
@@ -221,12 +155,12 @@ Platform_CreateWindow(string Name, unused u32 Width, unused u32 Height)
 
 	Name = FStringL("%s\0", Name);
 
-	win32_window_class_a WindowClass = {0};
-	WindowClass.Callback			 = Platform_WindowCallback;
-	WindowClass.Instance			 = WindowsGetModuleHandleA(NULL);
-	WindowClass.Icon				 = WindowsLoadIconA(NULL, IDI_APPLICATION);
-	WindowClass.Cursor				 = WindowsLoadCursorA(NULL, IDC_ARROW);
-	WindowClass.Background = (win32_brush) WindowsGetStockObject(BRUSH_BLACK);
+	windows_window_class_a WindowClass = {0};
+	WindowClass.Callback			   = Platform_WindowCallback;
+	WindowClass.Instance			   = WindowsGetModuleHandleA(NULL);
+	WindowClass.Icon	   = WindowsLoadIconA(NULL, IDI_APPLICATION);
+	WindowClass.Cursor	   = WindowsLoadCursorA(NULL, IDC_ARROW);
+	WindowClass.Background = (windows_brush) WindowsGetStockObject(BRUSH_BLACK);
 	WindowClass.ClassName  = Name.Text;
 	WindowsRegisterClassA(&WindowClass);
 
@@ -254,7 +188,7 @@ Platform_CreateWindow(string Name, unused u32 Width, unused u32 Height)
 
 	DeviceContext = WindowsGetDC(PrimaryWindow);
 
-	win32_raw_input_device RawInputDevice;
+	windows_raw_input_device RawInputDevice;
 	RawInputDevice.UsagePage = HID_USAGE_PAGE_GENERIC;
 	RawInputDevice.Usage	 = HID_USAGE_GENERIC_MOUSE;
 	RawInputDevice.Flags	 = 0;
@@ -262,7 +196,7 @@ Platform_CreateWindow(string Name, unused u32 Width, unused u32 Height)
 	b32 Res					 = WindowsRegisterRawInputDevices(
 		&RawInputDevice,
 		1,
-		sizeof(win32_raw_input_device)
+		sizeof(windows_raw_input_device)
 	);
 	Assert(Res == TRUE);
 	_G.WindowedApp = TRUE;
@@ -291,10 +225,10 @@ Platform_CreateWindow(string Name, unused u32 Width, unused u32 Height)
 		0,
 	};
 
-	win32_pixel_format_descriptor PixelFormatDescriptor;
-	s32							  PixelFormat;
-	u32							  FormatCount;
-	b08							  Success = WGL_ChoosePixelFormatARB(
+	windows_pixel_format_descriptor PixelFormatDescriptor;
+	s32								PixelFormat;
+	u32								FormatCount;
+	b08								Success = WGL_ChoosePixelFormatARB(
 		DeviceContext,
 		PixelFormatAttribs,
 		0,
@@ -307,7 +241,7 @@ Platform_CreateWindow(string Name, unused u32 Width, unused u32 Height)
 	s32 MaxPixelFormat = WindowsDescribePixelFormat(
 		DeviceContext,
 		PixelFormat,
-		sizeof(win32_pixel_format_descriptor),
+		sizeof(windows_pixel_format_descriptor),
 		&PixelFormatDescriptor
 	);
 	Assert(MaxPixelFormat || !(Error = WindowsGetLastError()));
@@ -337,7 +271,7 @@ Platform_CreateWindow(string Name, unused u32 Width, unused u32 Height)
 		0,
 	};
 
-	win32_opengl_render_context RenderContext =
+	windows_opengl_render_context RenderContext =
 		WGL_CreateContextAttribsARB(DeviceContext, 0, AttribList);
 	Assert(RenderContext || !(Error = WindowsGetLastError()));
 
@@ -350,7 +284,7 @@ Platform_CreateWindow(string Name, unused u32 Width, unused u32 Height)
 u64
 Platform_GetFileLength(file_handle FileHandle)
 {
-	win32_large_integer Size;
+	windows_large_integer Size;
 	Size.QuadPart = 0;
 
 	b08 Success = WindowsGetFileSizeEx(FileHandle.Handle, &Size);
@@ -394,7 +328,7 @@ Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 		}
 	}
 
-	win32_handle GivenHandle = WindowsCreateFileA(
+	windows_handle GivenHandle = WindowsCreateFileA(
 		Name.Text,
 		DesiredAccess,
 		FILE_SHARE_READ,
@@ -419,9 +353,9 @@ Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 u64
 Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 {
-	win32_overlapped Overlapped		  = {0};
-	u64				*OverlappedOffset = (u64 *) &Overlapped.Offset;
-	*OverlappedOffset				  = Offset;
+	windows_overlapped Overlapped		= {0};
+	u64				  *OverlappedOffset = (u64 *) &Overlapped.Offset;
+	*OverlappedOffset					= Offset;
 
 	u64 TotalBytesRead = 0;
 	while (Length) {
@@ -451,9 +385,9 @@ Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset)
 u64
 Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 {
-	win32_overlapped Overlapped		  = {0};
-	u64				*OverlappedOffset = (u64 *) &Overlapped.Offset;
-	*OverlappedOffset				  = Offset;
+	windows_overlapped Overlapped		= {0};
+	u64				  *OverlappedOffset = (u64 *) &Overlapped.Offset;
+	*OverlappedOffset					= Offset;
 
 	u32 TotalBytesWritten = 0;
 	while (Length) {
@@ -483,7 +417,7 @@ Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset)
 void
 Platform_WriteConsole(string Message)
 {
-	win32_handle Handle = WindowsGetStdHandle(STD_OUTPUT_HANDLE);
+	windows_handle Handle = WindowsGetStdHandle(STD_OUTPUT_HANDLE);
 	WindowsWriteConsoleA(Handle, Message.Text, Message.Length, NULL, NULL);
 
 	c08 *StringCopy = OsAlloc(Message.Length + 1);
@@ -496,7 +430,7 @@ Platform_WriteConsole(string Message)
 void
 Platform_WriteError(string Message, u32 Exit)
 {
-	win32_handle Handle = WindowsGetStdHandle(STD_ERROR_HANDLE);
+	windows_handle Handle = WindowsGetStdHandle(STD_ERROR_HANDLE);
 	WindowsWriteConsoleA(Handle, Message.Text, Message.Length, NULL, NULL);
 
 	c08 *StringCopy = OsAlloc(Message.Length + 1);
@@ -505,7 +439,7 @@ Platform_WriteError(string Message, u32 Exit)
 	WindowsOutputDebugStringA(StringCopy);
 	OsFree(StringCopy, Message.Length + 1);
 
-	if (Exit) Platform_Exit(Exit);
+	if (Exit) OsExit(Exit);
 }
 
 void
@@ -531,10 +465,6 @@ Platform_GetFileTime(
 	Platform_CloseFile(FileHandle);
 	return TRUE;
 }
-
-usize
-Platform_GetPageSize(void)
-{ return 4096; }
 
 timestamp
 Platform_GetTimestamp(void)
@@ -655,30 +585,30 @@ Platform_CloseModuleBackend(platform_module *Module)
 }
 
 void
-Platform_HideCursor(win32_window Window)
+Platform_HideCursor(windows_window Window)
 {
 	WindowsSetCursor(NULL);
 
-	win32_point Cursor;
-	WindowsGetCursorPos((win32_point *) &Cursor);
+	windows_point Cursor;
+	WindowsGetCursorPos((windows_point *) &Cursor);
 	WindowsScreenToClient(Window, &Cursor);
 	_G.RestoreCursorPos = V2s32(Cursor.X, Cursor.Y);
 
-	win32_rect ClipRect;
+	windows_rect ClipRect;
 	WindowsGetClientRect(Window, &ClipRect);
-	win32_point Start = {.X = ClipRect.Left, .Y = ClipRect.Top};
-	win32_point End	  = {.X = ClipRect.Right, .Y = ClipRect.Bottom};
+	windows_point Start = {.X = ClipRect.Left, .Y = ClipRect.Top};
+	windows_point End	= {.X = ClipRect.Right, .Y = ClipRect.Bottom};
 	WindowsClientToScreen(Window, &Start);
 	WindowsClientToScreen(Window, &End);
 	WindowsClipCursor(&ClipRect);
 }
 
 void
-Platform_ShowCursor(win32_window Window)
+Platform_ShowCursor(windows_window Window)
 {
 	WindowsClipCursor(NULL);
 
-	win32_point Cursor = {
+	windows_point Cursor = {
 		.X = _G.RestoreCursorPos.X,
 		.Y = _G.RestoreCursorPos.Y,
 	};
@@ -690,10 +620,10 @@ Platform_ShowCursor(win32_window Window)
 
 s64
 Platform_WindowCallback(
-	win32_window Window,
-	u32			 Message,
-	s64			 WParam,
-	s64			 LParam
+	windows_window Window,
+	u32			   Message,
+	s64			   WParam,
+	s64			   LParam
 )
 {
 	switch (Message) {
@@ -740,25 +670,25 @@ Platform_WindowCallback(
 		case WM_INPUT: {
 			Stack_Push();
 
-			u32					   Size;
-			win32_raw_input_handle Handle = (vptr) LParam;
-			u32					   Res	  = WindowsGetRawInputData(
+			u32						 Size;
+			windows_raw_input_handle Handle = (vptr) LParam;
+			u32						 Res	= WindowsGetRawInputData(
 				Handle,
 				RID_INPUT,
 				NULL,
 				&Size,
-				sizeof(win32_raw_input_header)
+				sizeof(windows_raw_input_header)
 			);
 			Assert(Res == 0);
-			win32_raw_input *Data = Stack_Allocate(sizeof(win32_raw_mouse));
-			Res					  = WindowsGetRawInputData(
+			windows_raw_input *Data = Stack_Allocate(sizeof(windows_raw_mouse));
+			Res						= WindowsGetRawInputData(
 				Handle,
 				RID_INPUT,
 				Data,
 				&Size,
-				sizeof(win32_raw_input_header)
+				sizeof(windows_raw_input_header)
 			);
-			Assert(Res == sizeof(win32_raw_input));
+			Assert(Res == sizeof(windows_raw_input));
 
 			if (Data->Mouse.Flags & MOUSE_MOVE_ABSOLUTE) {
 				Assert(FALSE, "Absolute mouse movement not supported.");
@@ -918,16 +848,11 @@ Platform_SetupEnvTable(void)
 	WindowsFreeEnvironmentStringsW(Variables);
 }
 
-noreturn void
-Platform_Exit(u32 ExitCode)
-{
-	WindowsExitProcess(ExitCode);
-	while (1);
-}
-
 exported void
-Platform_Entry(void)
+Platform_Entry()
 {
+	OsInit();
+
 	usize HeapSize	 = 8 * 1024 * 1024;
 	vptr  Mem		 = OsAlloc(HeapSize);
 	_G.Heap			 = Heap_Init(Mem, HeapSize);
@@ -975,7 +900,7 @@ Platform_Entry(void)
 			*Stack_Get() = Stack;
 		}
 
-		win32_message Message;
+		windows_message Message;
 		while (WindowsPeekMessageA(&Message, PrimaryWindow, 0, 0, PM_REMOVE)) {
 			if (Message.Message == WM_QUIT) {
 				_G.ExecutionState = EXECUTION_ENDED;
@@ -1036,5 +961,5 @@ Platform_Entry(void)
 
 	Stack_Pop();
 
-	Platform_Exit(0);
+	OsExit(0);
 }

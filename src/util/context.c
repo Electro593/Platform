@@ -12,7 +12,7 @@
 
 static thread_local context * nullable G_Context;
 
-const context * nonnull
+pure const context * nonnull
 GetContext()
 { return AssertNonnull(G_Context); }
 

@@ -30,13 +30,16 @@ set(DOXYGEN_FULL_PATH_NAMES YES)
 set(DOXYGEN_STRIP_FROM_PATH "${CMAKE_SOURCE_DIR}")
 set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_SOURCE_DIR}/README.md")
 set(DOXYGEN_PREDEFINED
-	"deprecated(x)=[[deprecated(x)]]"
+	"alloc(...)="
+	"constructor="
+	"deprecated(...)=[[deprecated(__VA_ARGS__)]]"
+	"destructor="
 	"exported="
-	"nodiscard(x)=[[nodiscard(x)]]"
+	"free(...)="
+	"nodiscard(...)=[[nodiscard(__VA_ARGS__)]]"
 	"noreturn=[[noreturn]]"
-	"reproducible=[[reproducible]]"
-	"section(x)="
-	"unsequenced=[[unsequenced]]"
+	"section(...)="
+	"pure=[[pure]]"
 	"unused=[[maybe_unused]]"
 )
 
@@ -95,6 +98,9 @@ target_link_options(module INTERFACE
 set(SOURCE_ROOTS)
 foreach(DIR "${CMAKE_SOURCE_DIR}/Platform/src" "${CMAKE_SOURCE_DIR}/src")
 	if(IS_DIRECTORY "${DIR}")
+		if(IS_DIRECTORY "${DIR}/platform")
+			set(PLATFORM_DIR "${DIR}")
+		endif()
 		list(APPEND SOURCE_ROOTS "${DIR}")
 	endif()
 endforeach()
@@ -107,9 +113,6 @@ foreach(ROOT IN LISTS SOURCE_ROOTS)
 		if(IS_DIRECTORY "${DIR}")
 			get_filename_component(NAME "${DIR}" NAME)
 			list(APPEND MODULE_DIRS "${DIR}")
-			if(NAME STREQUAL util)
-				set(UTIL_DIR "${DIR}")
-			endif()
 			if(IS_DIRECTORY "${DIR}/include")
 				list(APPEND INCLUDE_DIRS "${DIR}/include")
 				target_include_directories(module SYSTEM INTERFACE "${DIR}/include")
@@ -143,9 +146,9 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	endforeach()
 
 	if(SPEC_SRCS AND CMAKE_BUILD_TYPE STREQUAL "Debug")
-		list(APPEND SRCS "${UTIL_DIR}/test.c")
+		list(APPEND SRCS "${PLATFORM_DIR}/test.c")
 	else()
-		list(REMOVE_ITEM SRCS ${SPEC_SRCS} "${UTIL_DIR}/test.c")
+		list(REMOVE_ITEM SRCS ${SPEC_SRCS} "${PLATFORM_DIR}/test.c")
 	endif()
 
 	if(NOT SRCS AND NOT ASM_SRCS)

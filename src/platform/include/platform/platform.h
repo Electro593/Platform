@@ -46,7 +46,7 @@ struct platform_module {
 	datetime LastWriteTime;
 
 #ifdef _WINDOWS
-	win32_module
+	windows_module
 #else
 	vptr
 #endif
@@ -280,15 +280,12 @@ struct platform_state {
 
 	hashmap EnvTable;
 
-#if defined(_LINUX)
-	usize PageSize;
-
+#ifdef _LINUX
 	wl_display *Display;
 	wl_surface *Surface;
 #endif
 };
 
-exported void Platform_Exit(u32 ExitCode);
 exported bool Platform_CreateWindow(string Name, u32 Width, u32 Height);
 exported void Platform_Assert(
 	const char *File,
@@ -305,7 +302,6 @@ exported b08 Platform_GetFileTime(
 	datetime *LastAccessTime,
 	datetime *LastWriteTime
 );
-exported usize Platform_GetPageSize(void);
 exported timestamp Platform_GetTimestamp(void);
 exported r64 Platform_GetSecondsElapsed(timestamp From, timestamp To);
 exported void Platform_SetEnvParam(string Key, string Value);

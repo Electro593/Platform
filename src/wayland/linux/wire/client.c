@@ -16,6 +16,7 @@
 #include "timeout.h"
 
 #include <linux.h>
+#include <os.h>
 #include <platform/platform.h>
 #include <shared.h>
 #include <util/intrin.h>
@@ -559,8 +560,7 @@ CreateClient(heap *Heap, linux_fd SocketFd, string SocketName)
 	linux_fd Socket = ConnectToSocket(SocketFd, SocketName);
 	if (Socket < 0) return nullptr;
 
-	usize PageSize = Platform_GetPageSize();
-
+	usize PageSize = GetOsPageSize();
 	usize HeapSize = Heap ? 0 : 16 * 1024 * 1024;
 	usize DataSize = HeapSize + 9 * PageSize;
 	void *Data	   = LinuxMMap(
