@@ -57,24 +57,15 @@ Platform_LoadOpenGL(void)
 {
 	if (OpenGLFuncs.Initialized) return &OpenGLFuncs;
 
-	platform_module Egl, Gbm;
-	Egl.FileName = "libEGL.so";
-	Gbm.FileName = "libgbm.so";
-
-	Platform_OpenModuleBackend(&Egl);
-	if (!Platform_IsModuleBackendOpened(&Egl)) {
+	if (!LoadGbm()) {
+		FPrintL("Failed to load libgbm.so!\n");
+		OsExit(-1);
+	}
+	
+	if (!LoadEgl()) {
 		FPrintL("Failed to load libEGL.so!\n");
-		LinuxExit(-1);
+		OsExit(-1);
 	}
-
-	Platform_OpenModuleBackend(&Gbm);
-	if (!Platform_IsModuleBackendOpened(&Gbm)) {
-		FPrintL("Failed to load gbm.so!\n");
-		LinuxExit(-1);
-	}
-
-	LoadGbm();
-	LoadEgl();
 
 #define X(N, R, ...)                                                  \
 	OpenGLFuncs.OpenGL_##N = OpenGL_##N = EglGetProcAddress("gl" #N); \

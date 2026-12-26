@@ -562,9 +562,9 @@ HandleDisplayError(
 {
 	if (Object)
 		FPrintL(
-			"[ERROR] [%d] [Wayland] object error in %s-v%u@%u: code %d: "
+			"[ERROR]\t[%d]\t[Wayland]\tobject error in %s-v%u@%u: code %d: "
 			"%s\n",
-			LinuxGetTid(),
+			GetOsThreadId(),
 			Object->Interface->Name,
 			Object->Version,
 			Object->Id,
@@ -573,9 +573,9 @@ HandleDisplayError(
 		);
 	else
 		FPrintL(
-			"[ERROR] [%d] [Wayland] error in destroyed object: code %d: "
+			"[ERROR]\t[%d]\t[Wayland]\terror in destroyed object: code %d: "
 			"%s\n",
-			LinuxGetTid(),
+			GetOsThreadId(),
 			Code,
 			Message
 		);
@@ -592,8 +592,8 @@ HandleClientError(
 {
 	if (Object)
 		FPrintL(
-			"[ERROR] [%d] [Wayland] client error in %s-v%u@%u: %s: %s\n",
-			LinuxGetTid(),
+			"[ERROR]\t[%d]\t[Wayland]\tclient error in %s-v%u@%u: %s: %s\n",
+			GetOsThreadId(),
 			Object->Interface->Name,
 			Object->Version,
 			Object->Id,
@@ -602,8 +602,8 @@ HandleClientError(
 		);
 	else
 		FPrintL(
-			"[ERROR] [%d] [Wayland] client error: %s: %s\n",
-			LinuxGetTid(),
+			"[ERROR]\t[%d]\t[Wayland]\tclient error: %s: %s\n",
+			GetOsThreadId(),
 			WlClientErrorName(Code),
 			Message
 		);
@@ -623,8 +623,8 @@ HandleClientDebug(
 {
 	// FUTURE: Thread names
 	FPrintL(
-		"[DEBUG] [%d] [Wayland] %s: %s-v%u@%u.%s(%s)\n",
-		LinuxGetTid(),
+		"[DEBUG]\t[%d]\t[Wayland]\t%s: %s-v%u@%u.%s(%s)\n",
+		GetOsThreadId(),
 		WlDebugKindName(Kind),
 		Interface->Name,
 		Version,

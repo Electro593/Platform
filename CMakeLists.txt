@@ -125,7 +125,6 @@ endif()
 
 foreach(DIR IN LISTS MODULE_DIRS)
 	get_filename_component(NAME "${DIR}" NAME)
-	string(TOUPPER "${NAME}" UPPER_NAME)
 
 	if(NAME STREQUAL "loader" AND NOT USE_LOADER)
 		continue()
@@ -139,7 +138,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		if(NOT DISABLED_OS STREQUAL OS)
 			list(FILTER SRCS EXCLUDE REGEX "/${DISABLED_OS}/")
 			list(FILTER ASM_SRCS EXCLUDE REGEX "/${DISABLED_OS}/")
-			list(FILTER SPECS_SRCS EXCLUDE REGEX "/${DISABLED_OS}/")
+			list(FILTER SPEC_SRCS EXCLUDE REGEX "/${DISABLED_OS}/")
 		endif()
 	endforeach()
 
@@ -155,8 +154,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 
 	if(NAME STREQUAL "platform")
 		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
-		target_link_libraries(${NAME} PRIVATE util)
-		if(OS STREQUAL linux)
+		if(OS STREQUAL "linux")
 			target_link_options(${NAME} PRIVATE -Wl,-rpath,$ORIGIN,-e,Platform_Entry,--export-dynamic)
 		else()
 			target_link_options(${NAME} PRIVATE -Wl,/entry:Platform_Entry,/subsystem:console)
@@ -170,8 +168,9 @@ foreach(DIR IN LISTS MODULE_DIRS)
 			PREFIX ""
 			POSITION_INDEPENDENT_CODE ON
 			LINKER_LANGUAGE C
+			DEFINE_SYMBOL ""
 		)
-		if(OS STREQUAL linux)
+		if(OS STREQUAL "linux")
 			target_link_options(${NAME} PRIVATE
 				-Wl,-Bsymbolic,-rpath,$ORIGIN
 				-Wl,-soname,$<TARGET_FILE_NAME:${NAME}>
@@ -181,10 +180,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 
 	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
 	target_link_libraries(${NAME} PRIVATE module)
-	target_compile_definitions(${NAME} PRIVATE
-		"MODULE=\"${NAME}\""
-		_${UPPER_NAME}_MODULE
-	)
+	target_compile_definitions(${NAME} PRIVATE "MODULE=\"${NAME}\"")
 
 	if(SAVE_TEMPS AND UNIX)
 		if(OBJDUMP)
