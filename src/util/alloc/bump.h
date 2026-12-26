@@ -36,6 +36,7 @@ typedef struct bump_alloc_block {
 	usize Capacity;
 
 #ifdef _DEBUG
+	usize Used;
 	usize CurrentAllocations;
 #endif
 } bump_alloc_block;

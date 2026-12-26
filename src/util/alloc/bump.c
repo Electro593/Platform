@@ -46,6 +46,7 @@ BumpAllocNew(bump_alloc *BumpAlloc, usize Size, usize Align)
 
 	Block->Size = (usize) Result.Data + Result.Size - BlockData;
 #ifdef _DEBUG
+	Block->Used += Size;
 	Block->CurrentAllocations++;
 	BumpAlloc->TotalAllocations++;
 #endif
@@ -59,9 +60,14 @@ BumpAllocFree(bump_alloc *BumpAlloc, array Data)
 	usize			  BlockData = (usize) Block->Data;
 
 	if (!Data.Data) return;
-	if ((usize) Data.Data + Data.Size != BlockData + Block->Size) return;
 
-	Block->Size = (usize) Data.Data - BlockData;
+#ifdef _DEBUG
+	Block->Used -= Data.Size;
+	Block->CurrentAllocations--;
+#endif
+
+	if ((usize) Data.Data + Data.Size == BlockData + Block->Size)
+		Block->Size = (usize) Data.Data - BlockData;
 }
 
 static array
@@ -73,13 +79,16 @@ BumpAllocResize(bump_alloc *BumpAlloc, array Data, usize Size, usize Align)
 	void *NewBase = (void *) ALIGN_UP((usize) Data.Data, Align);
 
 	bool InPlace  = Data.Data;
-	InPlace		 |= (usize) Data.Data + Data.Size != BlockData + Block->Size;
-	InPlace		 |= (usize) NewBase + Size > BlockData + Block->Capacity;
+	InPlace		 &= (usize) Data.Data + Data.Size == BlockData + Block->Size;
+	InPlace		 &= (usize) NewBase + Size <= BlockData + Block->Capacity;
 
 	if (InPlace) {
 		array Result = (array){Size, NewBase};
 		CopyArray(Result, Data);
 		Block->Size = (usize) Result.Data + Result.Size - BlockData;
+#ifdef _DEBUG
+		Block->Used += Size - Data.Size;
+#endif
 		return Result;
 	}
 
@@ -171,6 +180,7 @@ BumpAllocProc(
 				Block = Prev;
 			}
 #ifdef _DEBUG
+			Block->Used				  = 0;
 			Block->CurrentAllocations = 0;
 #endif
 			Block->Size		= 0;
@@ -207,7 +217,7 @@ BumpAllocProc(
 			Stats.Free			   = Block->Capacity - Block->Size;
 			Stats.Reserved		   = sizeof(*BumpAlloc);
 			while (Block) {
-				Stats.Used				 += Block->Size;
+				Stats.Used				 += Block->Used;
 				Stats.Reserved			 += Block->Capacity + sizeof(*Block);
 				Stats.CurrentAllocations += Block->CurrentAllocations;
 				Block					  = Block->Prev;
@@ -243,7 +253,10 @@ CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign)
 		(bump_alloc_block *) ((u08 *) Data + InitialCapacity) - 1;
 	bump_alloc *BumpAlloc = (bump_alloc *) Block - 1;
 
-	*Block = (bump_alloc_block){.Capacity = (usize) BumpAlloc - (usize) Data};
+	*Block = (bump_alloc_block){
+		.Data	  = Data,
+		.Capacity = (usize) BumpAlloc - (usize) Data
+	};
 	*BumpAlloc = (bump_alloc){.Last = Block, .DefaultAlign = DefaultAlign};
 
 	Allocator.Data = BumpAlloc;
