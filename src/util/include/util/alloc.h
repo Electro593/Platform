@@ -30,17 +30,14 @@ typedef enum alloc_op : u08 {
 	 *
 	 * Size and Align are unused. Data must be alloc_caps*. Returns nullarr.
 	 */
-	ALLOC_CAPS = 0x00,
+	ALLOC_CAPS = 0x01,
 
 	/**
 	 * @brief Allocate a new block of memory.
 	 *
 	 * Data is unused.
 	 */
-	ALLOC_NEW = 0x01,
-
-	/** Resize an existing block of memory. */
-	ALLOC_RESIZE = 0x02,
+	ALLOC_NEW = 0x02,
 
 	/**
 	 * @brief Free an existing block of memory.
@@ -49,17 +46,29 @@ typedef enum alloc_op : u08 {
 	 */
 	ALLOC_FREE = 0x04,
 
-	/**
-	 * @brief Push and pop frames on the allocator's stack.
-	 *
-	 * Data.Size, Size, and Align are unused.
-	 *
-	 * Data.Data is nullptr on push, and a non-null empty array is returned on
-	 * success, or nullarr on failure.
-	 *
-	 * Data.Data is an alloc frame on pop, and nullarr is returned.
-	 */
+	/** Resize an existing block of memory. */
+	ALLOC_RESIZE = ALLOC_NEW | ALLOC_FREE,
+
+	/** Push or pop frames on the allocator's stack. */
 	ALLOC_FRAME = 0x08,
+
+	/**
+	 * @brief Push frames on the allocator's stack.
+	 *
+	 * Data, Size, and Align are unused.
+	 *
+	 * A non-null empty array is returned on success, or nullarr on failure.
+	 */
+	ALLOC_PUSH = ALLOC_FRAME | ALLOC_NEW,
+
+	/**
+	 * @brief Push or pop frames on the allocator's stack.
+	 *
+	 * Size, and Align are unused.
+	 *
+	 * Data is the frame to pop. Returns nullarr.
+	 */
+	ALLOC_POP  = ALLOC_FRAME | ALLOC_FREE,
 
 	/** Free all memory allocated by this allocator. */
 	ALLOC_RESET = 0x10,
@@ -81,7 +90,6 @@ typedef enum alloc_op : u08 {
 	/** The allocator supports all features. */
 	ALLOC_ALL = ALLOC_CAPS
 		| ALLOC_NEW
-		| ALLOC_RESIZE
 		| ALLOC_FREE
 		| ALLOC_FRAME
 		| ALLOC_RESET
@@ -131,6 +139,12 @@ typedef struct alloc_stats {
 
 	/** The total objects allocated over the allocator's lifetime. */
 	usize TotalAllocations;
+
+	/** The current number of pushed frames. */
+	usize CurrentFrames;
+
+	/** The total frames pushed over the allocator's lifetime. */
+	usize TotalFrames;
 } alloc_stats;
 
 /**
@@ -250,7 +264,7 @@ exported void AllocFree(allocator Allocator, array Data);
  * @param Allocator The allocator to push a frame to.
  * @return The frame that was pushed.
  * @retval nullptr Not enough memory could be acquired.
- * @retval nullptr Allocator does not support #ALLOC_FRAME.
+ * @retval nullptr Allocator does not support #ALLOC_PUSH.
  */
 nodiscard() exported alloc_frame * nullable AllocPush(allocator Allocator);
 
@@ -258,6 +272,8 @@ nodiscard() exported alloc_frame * nullable AllocPush(allocator Allocator);
  * @brief Frees a frame from the allocator's stack.
  *
  * See AllocPush() for details.
+ * 
+ * @see #ALLOC_POP
  *
  * @param Allocator The allocator to pop from.
  * @param Frame The frame that was pushed.
@@ -394,7 +410,7 @@ exported void Free(array * nonnull Data);
  *
  * @param Name The name of the object to free.
  */
-#define FreeT(Name) Free(&(array) {sizeof(*Name), Name})
+#define FreeT(Name) Free(&ArrayT(Name))
 
 /**
  * @brief Allocates a new block of memory from context.TempAllocator.

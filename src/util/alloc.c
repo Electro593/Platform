@@ -34,7 +34,7 @@ AllocResize(allocator Allocator, array Data, usize Size, usize Align)
 	if (New.Data) return New;
 
 	New = AllocNew(Allocator, Size, Align);
-	if (New.Data && Data.Data) CopyArray(New, Data);
+	if (New.Data && Data.Data) ArrayCopy(New, Data);
 	AllocFree(Allocator, Data);
 	return New;
 }
@@ -45,14 +45,14 @@ AllocFree(allocator Allocator, array Data)
 
 alloc_frame * nullable
 AllocPush(allocator Allocator)
-{ return Allocator.Proc(Allocator.Data, ALLOC_FRAME, nullarr, 0, 0).Data; }
+{ return Allocator.Proc(Allocator.Data, ALLOC_PUSH, nullarr, 0, 0).Data; }
 
 void
 AllocPop(allocator Allocator, alloc_frame * nullable Frame)
 {
 	if (!Frame) return;
-	array Arr = {0, (void *) Frame};
-	Allocator.Proc(Allocator.Data, ALLOC_FRAME, Arr, 0, 0);
+	array Arr = EArray(Frame);
+	Allocator.Proc(Allocator.Data, ALLOC_POP, Arr, 0, 0);
 }
 
 void

@@ -15,7 +15,10 @@
 
 #ifdef _DEBUG
 typedef struct bump_alloc_frame {
-	usize CurrentAllocations;
+	struct bump_alloc_frame * nullable Prev;
+
+	usize Used;
+	usize Allocations;
 } bump_alloc_frame;
 #else
 typedef struct bump_alloc_frame bump_alloc_frame;
@@ -23,26 +26,28 @@ typedef struct bump_alloc_frame bump_alloc_frame;
 
 /** A single contiguous memory block in a bump allocator. */
 typedef struct bump_alloc_block {
-	/** The base address of the block. */
-	void * nonnull Data;
-
 	/** The previous block in the stack. */
 	struct bump_alloc_block * nullable Prev;
+
+	/** The base address of the block. */
+	void * nonnull Data;
 
 	/** The block's allocated size. */
 	usize Size;
 
-	/** The block's reserved size, minus this struct. */
+	/** The block's reserved size, minus metadata. */
 	usize Capacity;
 
 #ifdef _DEBUG
-	usize Used;
-	usize CurrentAllocations;
+	bump_alloc_frame * nonnull LastFrame;
 #endif
 } bump_alloc_block;
 
 /** A bump allocator's metadata. */
 typedef struct bump_alloc {
+	/** The bottommost block in the stack. */
+	bump_alloc_block FirstBlock;
+
 	/** The topmost block in the stack. */
 	bump_alloc_block * nonnull Last;
 
@@ -50,7 +55,11 @@ typedef struct bump_alloc {
 	usize DefaultAlign;
 
 #ifdef _DEBUG
+	bump_alloc_frame FirstFrame;
+
+	usize Reserved;
 	usize TotalAllocations;
+	usize TotalFrames;
 #endif
 } bump_alloc;
 

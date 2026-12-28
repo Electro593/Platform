@@ -16,6 +16,7 @@
             "sourceMap": {
                 "/": "/"
             },
+            "expressions": "native",
             "initCommands": [
                 "settings set target.x86-disassembly-flavor intel"
             ]
@@ -38,6 +39,7 @@
             "sourceMap": {
                 "/": "/"
             },
+            "expressions": "native",
             "initCommands": [
                 "settings set target.x86-disassembly-flavor intel"
             ]
@@ -60,6 +62,7 @@
             "sourceMap": {
                 "/": "/"
             },
+            "expressions": "native",
             "initCommands": [
                 "settings set target.x86-disassembly-flavor intel"
             ]
