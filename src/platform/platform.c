@@ -16,7 +16,9 @@
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/alloc.h>
+#include <util/basic.h>
 #include <util/context.h>
+#include <util/intrin.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
@@ -113,32 +115,6 @@ memcpy(vptr D, vptr S, usize Bytes)
 s08
 memcmp(vptr A, vptr B, usize Bytes)
 { return Mem_Cmp(A, B, Bytes); }
-
-void
-Platform_Assert(
-	const char *File,
-	u32			Line,
-	const char *Expression,
-	const char *Message
-)
-{
-	_BufInit(Buf, 2048);
-	_StrToBuf(&Buf, File);
-	_StrToBuf(&Buf, ": ");
-	_IntToBuf(&Buf, Line, 10);
-	_StrToBuf(&Buf, ": Assertion hit!\n");
-	if (*Expression) {
-		_StrToBuf(&Buf, "\t(");
-		_StrToBuf(&Buf, Expression);
-		_StrToBuf(&Buf, ") was FALSE\n");
-	}
-	if (*Message) {
-		_StrToBuf(&Buf, "\t");
-		_StrToBuf(&Buf, Message);
-	}
-	_StrToBuf(&Buf, "\n");
-	Platform_WriteError(_BufToStr(&Buf), FALSE);
-}
 
 void
 Platform_UnloadModule(platform_module *Module)
@@ -272,12 +248,41 @@ Platform_SetEnvParam(string Key, string Value)
 	Platform_SetProcEnvParam(Key, Value);
 }
 
+static void
+DefaultAssert(
+	s32		 ExitCode,
+	location Location,
+	string	 Expression,
+	string	 Message,
+	va_list	 Args
+)
+{
+	// TODO: String builder
+	string Result;
+	TEMP {
+		Result =
+			FStringL("In %s: assertion failed", LocationToString(Location));
+		if (Message.Text) Result = FStringL(": %s", FVString(Message, Args));
+
+		if (Expression.Text) {
+			auto Carets = AllocTemp(String_GetCount(&Expression));
+			MemSet(AssertNonnull(Carets.Data), '^', Carets.Size);
+			Result = FStringL("\n\n\t%s\n\n\t%s", Expression, STRB(Carets));
+		}
+
+		Result = FStringL("%s\n", Result);
+	}
+
+	Platform_WriteError(Result, ExitCode);
+}
+
 void
 InitContext()
 {
 	PushContext(&_G.Context);
 	_G.Context.Allocator	 = CreateBlockAllocator(64 * 1024 * 1024, 0);
 	_G.Context.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
+	_G.Context.Assert		 = DefaultAssert;
 }
 
 void

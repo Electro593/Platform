@@ -10,6 +10,7 @@
 #include "context.h"
 
 #include <shared.h>
+#include <util/basic.h>
 #include <util/context.h>
 
 thread_local context * nullable G_Context;

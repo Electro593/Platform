@@ -10,6 +10,7 @@
 #pragma once
 
 #include <shared.h>
+#include <util/basic.h>
 #include <util/string.h>
 
 typedef enum test_type {
@@ -18,9 +19,9 @@ typedef enum test_type {
 } test_type;
 
 typedef struct test_def {
-	alignas(32) string ModuleName;
-	string TestName;
-	string Description;
+	location Location;
+	string	 TestName;
+	string	 Description;
 
 	void (* nullable Before)();
 	void (* nullable After)();
@@ -45,7 +46,7 @@ typedef struct test_def {
 #define TEST(Function, Name)                                            \
 	static void Test_##Function##_##Name();                             \
 	section(test) static const test_def TestDef_##Function##_##Name = { \
-		.ModuleName	 = STR(MODULE),                                     \
+		.Location	 = CurrentLocation(),                               \
 		.TestName	 = STR(#Function),                                  \
 		.Description = STR(#Name),                                      \
 		.Before		 = BEFORE_EACH,                                     \
@@ -59,7 +60,7 @@ typedef struct test_def {
 	static void Test_##Function##_##Name(const DataType * nonnull Data);  \
 	static const DataType TestData_##Function##_##Name[] = {__VA_ARGS__}; \
 	section(test) static const test_def TestDef_##Function##_##Name = {   \
-		.ModuleName	 = STR(MODULE),                                       \
+		.Location	 = CurrentLocation(),                                 \
 		.TestName	 = STR(#Function),                                    \
 		.Description = STR(#Name),                                        \
 		.Before		 = BEFORE_EACH,                                       \

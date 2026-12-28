@@ -1,0 +1,137 @@
+/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *\
+*                                                                             *
+*  Author: Aria Seiler                                                        *
+*                                                                             *
+*  This program is in the public domain. There is no implied warranty, so     *
+*  use it at your own risk.                                                   *
+*                                                                             *
+\* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+
+/**
+ * @defgroup util_basic basic
+ * @ingroup util
+ * @brief Shared common utilities.
+ *
+ * @{
+ */
+
+#pragma once
+
+#include <shared.h>
+#include <util/intrin.h>
+#include <util/string.h>
+
+/** Represents a location in the source code at runtime. */
+typedef struct location {
+	/** The path to the current module. */
+	string Module;
+
+	/** The path to the current file. */
+	string File;
+
+	/** The 1-indexed line number, or 0 for no line. */
+	usize Line;
+} location;
+
+/**
+ * @brief Triggers an assertion.
+ * @see HandleAssert()
+ */
+typedef void (*basic_Assert)(
+	s32		 ExitCode,
+	location Location,
+	string	 Expression,
+	string	 Message,
+	va_list	 Args
+);
+
+/** Gets the current source location. */
+#define CurrentLocation() ((location) {STR8(MODULE), STR8(__FILE__), __LINE__})
+
+/**
+ * @brief Converts a location to a formatted string.
+ *
+ * @param Location The location to format.
+ * @return The formatted string.
+ */
+exported string LocationToString(location Location);
+
+/**
+ * @brief Calls the current assertion handler, if applicable.
+ *
+ * This assumes any asserted check has already failed.
+ *
+ * @param ExitCode The code to exit with, or 0 for a non-fatal assertion.
+ * @param Location The location where the assertion failed.
+ * @param Expression The failed expression which triggered the assertion.
+ * @param Message The reason for the assertion.
+ * @param Args Variadic arguments to be formatted by Message.
+ */
+exported void HandleAssert(
+	s32		 ExitCode,
+	location Location,
+	string	 Expression,
+	string	 Message,
+	...
+);
+
+#define ASSERT_(X, E, M, ...)                                        \
+	HandleAssert(                                                    \
+		X,                                                           \
+		CurrentLocation(),                                           \
+		E,                                                           \
+		MAC_IF_EMPTY (M)(nullstr, STR8(M)) __VA_OPT__(, __VA_ARGS__) \
+	)
+
+#ifdef _DEBUG
+	/**
+	 * @brief Asserts that an expression is true.
+	 *
+	 * Expands to a no-op on release builds.
+	 *
+	 * @param Expression The expression to assert.
+	 * @param ... An optional reason message and format args.
+	 */
+	#define Assert(Expression, ...)                \
+		((Expression) ? ASSERT_(                   \
+							0,                     \
+							STR8(#Expression),     \
+							MAC_HEAD(__VA_ARGS__), \
+							MAC_REST(__VA_ARGS__)  \
+						)                          \
+					  : (void) 0)
+#else
+	#define Assert(Expression, ...) ((void) 0)
+#endif
+
+// TODO: Make this a LogError/LogFatal instead
+#define Error(ExitCode, ...)                                                 \
+	ASSERT_(ExitCode, nullstr, MAC_HEAD(__VA_ARGS__), MAC_REST(__VA_ARGS__))
+
+/**
+ * @brief Verify that a pointer is not nullable.
+ *
+ * @param Value The pointer to check.
+ * @return Value as a non-nullable pointer.
+ */
+static inline void * nonnull
+AssertNonnull(void * nullable Value)
+{
+	Assert(Value, "cannot be null");
+	return (void * nonnull) Value;
+}
+
+/**
+ * @brief Verify that a const pointer is not nullable.
+ *
+ * @param Value The pointer to check.
+ * @return Value as a non-nullable const pointer.
+ */
+static inline const void * nonnull
+AssertNonnullConst(const void * nullable Value)
+{
+	Assert(Value, "cannot be null");
+	return (const void * nonnull) Value;
+}
+
+/** @} */

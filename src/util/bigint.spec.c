@@ -9,6 +9,7 @@
 
 #include <shared.h>
 #include <test.h>
+#include <util/basic.h>
 #include <util/bigint.h>
 #include <util/memory.h>
 #include <util/scalar.h>

@@ -292,12 +292,6 @@ struct platform_state {
 };
 
 exported bool Platform_CreateWindow(string Name, u32 Width, u32 Height);
-exported void Platform_Assert(
-	const char *File,
-	u32			Line,
-	const char *Expression,
-	const char *Message
-);
 exported void Platform_CloseFile(file_handle FileHandle);
 exported string Platform_GetEnvParam(string Name);
 exported u64 Platform_GetFileLength(file_handle FileHandle);

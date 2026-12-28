@@ -14,6 +14,7 @@
 #include <test.h>
 #include <util/alloc.h>
 #include <util/array.h>
+#include <util/basic.h>
 #include <util/context.h>
 #include <util/intrin.h>
 #include <util/scalar.h>

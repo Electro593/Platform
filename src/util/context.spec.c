@@ -12,6 +12,7 @@
 #include <shared.h>
 #include <test.h>
 #include <util/alloc.h>
+#include <util/basic.h>
 #include <util/context.h>
 #include <util/intrin.h>
 

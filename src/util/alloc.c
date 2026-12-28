@@ -11,6 +11,7 @@
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/array.h>
+#include <util/basic.h>
 #include <util/context.h>
 #include <util/scalar.h>
 

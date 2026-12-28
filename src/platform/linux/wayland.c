@@ -18,6 +18,7 @@
 #include <platform/opengl.h>
 #include <platform/platform.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
@@ -579,7 +580,6 @@ HandleDisplayError(
 			Code,
 			Message
 		);
-	STOP;
 }
 
 static void
@@ -607,7 +607,6 @@ HandleClientError(
 			WlClientErrorName(Code),
 			Message
 		);
-	STOP;
 }
 
 static void

@@ -59,8 +59,8 @@ InitEgl(heap * nonnull Heap, gbm_device * nonnull GbmDevice)
 	bool HasEglExtImageDmaBufImportModifiers = false;
 	bool HasGlExtEglImageStorage			 = false;
 
-#define HASEXT(Key, Variable)                                          \
-	(!String_Cmp(Extension, CStringL(Key)) && (Variable = true, true))
+#define HASEXT(Key, Variable)                                     \
+	(!String_Cmp(Extension, STR(Key)) && (Variable = true, true))
 #define REQEXT(Key, Variable)                                   \
 	if (!(Variable)) {                                          \
 		FPrintL("Required extension " Key " is not present\n"); \
@@ -137,8 +137,7 @@ InitEgl(heap * nonnull Heap, gbm_device * nonnull GbmDevice)
 			string ClientApi = String_SplitLeftByCodepoint(&Cursor, ' ');
 			FPrintL("  - %s\n", ClientApi);
 
-			if (String_Cmp(ClientApi, CStringL("OpenGL")) == 0)
-				HasApiOpenGl = true;
+			if (String_Cmp(ClientApi, STR("OpenGL")) == 0) HasApiOpenGl = true;
 		}
 
 		if (HasApiOpenGl && EglBindAPI(EGL_API_OPENGL)) Api = EGL_API_OPENGL;

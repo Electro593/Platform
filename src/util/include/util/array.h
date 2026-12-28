@@ -7,6 +7,14 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+/**
+ * @defgroup util_array array
+ * @ingroup util
+ * @brief Length-prefixed arrays and helpers.
+ *
+ * @{
+ */
+
 #pragma once
 
 #include <shared.h>
@@ -73,3 +81,5 @@ exported array ArrayCopy(array Dest, array Src);
  * @return Whether Data is owned by Array.
  */
 exported bool ArrayOwns(array Array, void *Data);
+
+/** @} */

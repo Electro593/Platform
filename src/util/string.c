@@ -11,6 +11,7 @@
 
 #include <platform/platform.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/bigint.h>
 #include <util/intrin.h>
 #include <util/memory.h>
@@ -129,6 +130,30 @@ String_SplitLeftByCodepoint(string *Str, c32 Codepoint)
 	Str->Count	= 0;
 	Str->Text	= Left.Text + Left.Length;
 	return Left;
+}
+
+string
+String_SplitRightByCodepoint(string *Str, c32 Codepoint)
+{
+	string Right = nullstr, Left = *Str;
+
+	// TODO: Implement PrevCodepoint to avoid scanning left
+
+	STRING_FOREACH (I, C, Cursor, Right) {
+		if (C != Codepoint) continue;
+		Left.Length = Str->Length - Cursor.Length;
+		Left.Count	= I;
+		Right		= Cursor;
+	}
+
+	if (!Right.Text) {
+		*Str = Right;
+		return Left;
+	}
+
+	*Str = Left;
+	String_NextCodepoint(&Right);
+	return Right;
 }
 
 b08
@@ -488,23 +513,22 @@ String_GetTranscodedLength(string String, string_encoding Encoding)
 }
 
 string FStringFormatStatusDescriptions[] = {
-	[FSTRING_FORMAT_VALID] = CStringL("The format specifier was valid"),
-	[FSTRING_FORMAT_INT_NOT_PRESENT] = CStringL("Expected a number"),
-	[FSTRING_FORMAT_INT_OVERFLOW]	 = CStringL("Number was too large"),
+	[FSTRING_FORMAT_VALID]			 = STR("The format specifier was valid"),
+	[FSTRING_FORMAT_INT_NOT_PRESENT] = STR("Expected a number"),
+	[FSTRING_FORMAT_INT_OVERFLOW]	 = STR("Number was too large"),
 	[FSTRING_FORMAT_INDEX_NOT_PRESENT] =
-		CStringL("Not all parameters were referenced"),
-	[FSTRING_FORMAT_INDEX_INCONSISTENT] = CStringL(
+		STR("Not all parameters were referenced"),
+	[FSTRING_FORMAT_INDEX_INCONSISTENT] = STR(
 		"Format strings cannot contain both indexed and non-indexed parameters"
 	),
-	[FSTRING_FORMAT_TYPE_INVALID]	 = CStringL("Invalid format type"),
-	[FSTRING_FORMAT_PARAM_REDEFINED] = CStringL(
-		"Format strings cannot specify an indexed parameter to be multiple "
-		"types"
-	),
+	[FSTRING_FORMAT_TYPE_INVALID] = STR("Invalid format type"),
+	[FSTRING_FORMAT_PARAM_REDEFINED] =
+		STR("Format strings cannot specify an indexed parameter to be multiple "
+			"types"),
 	[FSTRING_FORMAT_BUFFER_TOO_SMALL] =
-		CStringL("The provided output buffer was too small"),
+		STR("The provided output buffer was too small"),
 	[FSTRING_FORMAT_NOT_IMPLEMENTED] =
-		CStringL("The requested format isn't implemented yet"),
+		STR("The requested format isn't implemented yet"),
 };
 
 #define S(C, TYPE) [C - '1'] = FSTRING_FORMAT_##TYPE
@@ -1223,8 +1247,8 @@ FString_WriteBool(fstring_format *Format, string Buffer)
 {
 	Assert(Format);
 
-	static string TrueString  = CStringL("true");
-	static string FalseString = CStringL("false");
+	static string TrueString  = STR("true");
+	static string FalseString = STR("false");
 
 	fstring_format NewFormat = *Format;
 	NewFormat.Value.String	 = Format->Value.Bool ? &TrueString : &FalseString;
@@ -1250,21 +1274,21 @@ FString_WriteUnsigned(fstring_format *Format, string Buffer)
 	usize PadCharLen = String_GetCodepointLength(PadCodepoint, Buffer.Encoding);
 
 	string RadixPrefix = EString();
-	string GroupString = CStringL(",");
+	string GroupString = STR(",");
 	usize  Radix	   = 10;
 	usize  GroupSize   = 3;
 	if (Format->Type & FSTRING_FORMAT_FLAG_INT_BIN) {
-		RadixPrefix = IsUpper ? CStringL("0B") : CStringL("0b");
-		GroupString = CStringL("_");
+		RadixPrefix = IsUpper ? STR("0B") : STR("0b");
+		GroupString = STR("_");
 		Radix		= 2;
 		GroupSize	= 8;
 	} else if (Format->Type & FSTRING_FORMAT_FLAG_INT_OCT) {
-		RadixPrefix = CStringL("0");
-		GroupString = CStringL("_");
+		RadixPrefix = STR("0");
+		GroupString = STR("_");
 		Radix		= 8;
 	} else if (Format->Type & FSTRING_FORMAT_FLAG_INT_HEX) {
-		RadixPrefix = IsUpper ? CStringL("0X") : CStringL("0x");
-		GroupString = CStringL("_");
+		RadixPrefix = IsUpper ? STR("0X") : STR("0x");
+		GroupString = STR("_");
 		Radix		= 16;
 		GroupSize	= 4;
 	}
@@ -1354,7 +1378,7 @@ FString_WritePointer(fstring_format *Format, string Buffer)
 		NewFormat.Value.Unsigned = (usize) Format->Value.Pointer;
 		Status					 = FString_WriteUnsigned(&NewFormat, Buffer);
 	} else {
-		static string NilString = CStringL("(nil)");
+		static string NilString = STR("(nil)");
 		NewFormat.Value.String	= &NilString;
 		Status					= FString_WriteString(&NewFormat, Buffer);
 	}
@@ -1378,11 +1402,11 @@ FString_WriteSigned(fstring_format *Format, string Buffer)
 		(Format->Precision < 0 && PadZero && !IsLeft) ? '0' : ' ';
 	usize PadCharLen = String_GetCodepointLength(PadCodepoint, Buffer.Encoding);
 
-	string Prefix	   = Format->Value.Signed < 0 ? CStringL("-")
-					   : PrefixSign				  ? CStringL("+")
-					   : PrefixSpace			  ? CStringL(" ")
+	string Prefix	   = Format->Value.Signed < 0 ? STR("-")
+					   : PrefixSign				  ? STR("+")
+					   : PrefixSpace			  ? STR(" ")
 												  : EString();
-	string GroupString = IsGrouped ? CStringL(",") : EString();
+	string GroupString = IsGrouped ? STR(",") : EString();
 
 	usize ContentCount	= Prefix.Count;
 	usize ContentLength = String_GetTranscodedLength(Prefix, Buffer.Encoding);
@@ -1509,16 +1533,15 @@ FString_WriteHexFloat(fstring_format *Format, string Buffer)
 	}
 	if (ExpDigits < 1) ExpDigits = 1;
 
-	string SignString  = Negative	 ? CStringL("-")
-					   : PrefixSign	 ? CStringL("+")
-					   : PrefixSpace ? CStringL(" ")
-									 : EString();
-	string HexString   = IsUpper ? CStringL("0X") : CStringL("0x");
-	string GroupString = IsGrouped ? CStringL("_") : EString();
-	string RadixString =
-		!SpecifyRadix && !FracDigits ? EString() : CStringL(".");
-	string ExpSignString = NegativeExp ? CStringL("-") : CStringL("+");
-	string ExpString	 = IsUpper ? CStringL("P") : CStringL("p");
+	string SignString	 = Negative	   ? STR("-")
+						 : PrefixSign  ? STR("+")
+						 : PrefixSpace ? STR(" ")
+									   : EString();
+	string HexString	 = IsUpper ? STR("0X") : STR("0x");
+	string GroupString	 = IsGrouped ? STR("_") : EString();
+	string RadixString	 = !SpecifyRadix && !FracDigits ? EString() : STR(".");
+	string ExpSignString = NegativeExp ? STR("-") : STR("+");
+	string ExpString	 = IsUpper ? STR("P") : STR("p");
 
 	usize DigitLen = String_GetCodepointLength('0', Buffer.Encoding);
 	usize ContentLength =
@@ -1861,16 +1884,15 @@ FString_WriteFloat(fstring_format *Format, string Buffer)
 	}
 
 	// Setup the string components
-	string SignString	 = Negative	   ? CStringL("-")
-						 : PrefixSign  ? CStringL("+")
-						 : PrefixSpace ? CStringL(" ")
+	string SignString	 = Negative	   ? STR("-")
+						 : PrefixSign  ? STR("+")
+						 : PrefixSpace ? STR(" ")
 									   : EString();
-	string GroupString	 = IsGrouped ? CStringL(",") : EString();
-	string DecimalString = CStringL(".");
-	string ExpString =
-		IsExp ? (IsUpper ? CStringL("E") : CStringL("e")) : EString();
+	string GroupString	 = IsGrouped ? STR(",") : EString();
+	string DecimalString = STR(".");
+	string ExpString	 = IsExp ? (IsUpper ? STR("E") : STR("e")) : EString();
 	string ExpSignString =
-		IsExp ? (NegativePowTen ? CStringL("-") : CStringL("+")) : EString();
+		IsExp ? (NegativePowTen ? STR("-") : STR("+")) : EString();
 	usize DigitLen = String_GetCodepointLength('0', Buffer.Encoding);
 
 	WholeDigitCount = DigitCount > DecimalIndex ? DigitCount - DecimalIndex : 1;
@@ -2196,11 +2218,9 @@ failed:
 	);
 	string ErrorFormat =
 		FormatList.FormatCount < TotalFormats
-			? CStringL(
-				  "Error parsing format string, in specifier %d: "
-				  "%s.\n\n%s\n%s\n\n"
-			  )
-			: CStringL("Error parsing format string: %_d%s.\n\n%s\n%s\n\n");
+			? STR("Error parsing format string, in specifier %d: "
+				  "%s.\n\n%s\n%s\n\n")
+			: STR("Error parsing format string: %_d%s.\n\n%s\n%s\n\n");
 	Platform_WriteError(
 		FString(
 			ErrorFormat,

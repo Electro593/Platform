@@ -9,6 +9,7 @@
 
 #include <os.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/tls.h>

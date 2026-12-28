@@ -11,6 +11,7 @@
 
 #include <os.h>
 #include <shared.h>
+#include <util/basic.h>
 
 timeout
 StartTimeout(s32 Milli)

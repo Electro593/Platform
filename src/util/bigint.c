@@ -7,8 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/platform.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/bigint.h>
 #include <util/intrin.h>
 #include <util/memory.h>
@@ -790,10 +790,10 @@ BigInt_Print(bigint A)
 	bigint AP = BigInt_Flatten(A);
 
 	if (A.WordCount) {
-		Printf("%#x", A.Words[A.WordCount - 1]);
+		FPrintL("%#x", A.Words[A.WordCount - 1]);
 		for (usize I = 1; I < A.WordCount; I++)
-			Printf("_%.8x", A.Words[A.WordCount - I - 1]);
+			FPrintL("_%.8x", A.Words[A.WordCount - I - 1]);
 	} else {
-		Printf("%#x", AP.Word);
+		FPrintL("%#x", AP.Word);
 	}
 }

@@ -93,6 +93,7 @@ typedef s32 b32;
 typedef s64 b64;
 
 typedef __WCHAR_TYPE__ wchar;
+typedef __CHAR8_TYPE__ char8;
 typedef char		   c08;
 typedef u16			   c16;
 typedef u32			   c32;
@@ -157,20 +158,6 @@ typedef u32			   c32;
 		)
 
 #include <macro.h>
-
-#define ERROR(Message)                                    \
-	do {                                                  \
-		Platform_Assert(__FILE__, __LINE__, "", Message); \
-		STOP;                                             \
-	} while (0)
-
-#define Printf(Format, ...)                                             \
-	do {                                                                \
-		Stack_Push();                                                   \
-		string Fmt = CString(Format);                                   \
-		Platform_WriteConsole(FString(Fmt __VA_OPT__(, ) __VA_ARGS__)); \
-		Stack_Pop();                                                    \
-	} while (0)
 
 #define NULL	((vptr) 0)
 #define FALSE	0
@@ -244,51 +231,15 @@ MakeMemberType(type_id TypeID, u32 Offset, u16 Size)
 typedef s08 (*cmp_func)(vptr A, vptr B, vptr Param);
 typedef usize (*hash_func)(vptr Data, vptr Param);
 
-#include <util/intrin.h>
-
 #ifdef _DEBUG
-exported extern void Platform_Assert(
-	const char *File,
-	u32			Line,
-	const char *Expression,
-	const char *Message
-);
-	#define Assert(Expression, ...)    \
-		(void) ((Expression)           \
-				|| (Platform_Assert(   \
-						__FILE__,      \
-						__LINE__,      \
-						#Expression,   \
-						"" __VA_ARGS__ \
-					),                 \
-					STOP,              \
-					false))
-
-	#define STOP							  IntrinBreakpoint()
 	#define Debug_FillAllocated(Buffer, Size) Mem_Set(Buffer, 0xDA, Size)
 	#define Debug_FillDeleted(Buffer, Size)	  Mem_Set(Buffer, 0xDD, Size)
 	#define Debug_FillFreed(Buffer, Size)	  Mem_Set(Buffer, 0xDF, Size)
 #else
-	#define Assert(...)						  (void) 0
-	#define STOP							  OsExit(-1)
 	#define Debug_FillAllocated(Buffer, Size) (void) 0
 	#define Debug_FillRemoved(Buffer, Size)	  (void) 0
 	#define Debug_FillFreed(Buffer, Size)	  (void) 0
 #endif
-
-static inline void * nonnull
-AssertNonnull(void * nullable Value)
-{
-	Assert(Value, "cannot be null");
-	return (void * nonnull) Value;
-}
-
-static inline const void * nonnull
-AssertNonnullConst(const void * nullable Value)
-{
-	Assert(Value, "cannot be null");
-	return (const void * nonnull) Value;
-}
 
 #if !__ELF__
 __declspec(selectany) s32 _fltused;

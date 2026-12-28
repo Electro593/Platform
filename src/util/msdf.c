@@ -8,6 +8,7 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include <shared.h>
+#include <util/basic.h>
 #include <util/memory.h>
 #include <util/msdf.h>
 #include <util/scalar.h>

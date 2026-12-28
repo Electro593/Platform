@@ -9,6 +9,7 @@
 
 #include <shared.h>
 #include <util/array.h>
+#include <util/basic.h>
 #include <util/intrin.h>
 
 array

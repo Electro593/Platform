@@ -10,6 +10,7 @@
 #include <shared.h>
 #include <test.h>
 #include <util/array.h>
+#include <util/basic.h>
 #include <util/intrin.h>
 
 TEST(LArray, CreatesSizedArray)

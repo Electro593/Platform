@@ -11,6 +11,7 @@
 
 #include <shared.h>
 #include <test.h>
+#include <util/basic.h>
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/scalar.h>
@@ -37,90 +38,90 @@ TEST(FString_ParseFormatInt, ReportsNotPresentOnNonDigit)
 	Result	= FString_ParseFormatInt(NULL, &Int);
 	Assert(Result == FSTRING_FORMAT_INT_NOT_PRESENT);
 	Assert(Int == -92);
-	string Cursor = CStringL("-23");
+	string Cursor = STR("-23");
 	Result		  = FString_ParseFormatInt(&Cursor, &Int);
 	Assert(Result == FSTRING_FORMAT_INT_NOT_PRESENT);
-	Assert(String_Cmp(Cursor, CStringL("-23")) == 0);
+	Assert(String_Cmp(Cursor, STR("-23")) == 0);
 	Assert(Int == -92);
-	Cursor = CStringL("-23");
+	Cursor = STR("-23");
 	Result = FString_ParseFormatInt(&Cursor, NULL);
 	Assert(Result == FSTRING_FORMAT_INT_NOT_PRESENT);
-	Assert(String_Cmp(Cursor, CStringL("-23")) == 0);
+	Assert(String_Cmp(Cursor, STR("-23")) == 0);
 }
 
 TEST(FString_ParseFormatInt, ReportsNotPresentOnZero)
 {
 	s32					  Int	 = -92;
-	string				  Cursor = CStringL("02");
+	string				  Cursor = STR("02");
 	fstring_format_status Result = FString_ParseFormatInt(&Cursor, &Int);
 	Assert(Result == FSTRING_FORMAT_INT_NOT_PRESENT);
-	Assert(String_Cmp(Cursor, CStringL("02")) == 0);
+	Assert(String_Cmp(Cursor, STR("02")) == 0);
 	Assert(Int == -92);
-	Cursor = CStringL("02");
+	Cursor = STR("02");
 	Result = FString_ParseFormatInt(&Cursor, NULL);
 	Assert(Result == FSTRING_FORMAT_INT_NOT_PRESENT);
-	Assert(String_Cmp(Cursor, CStringL("02")) == 0);
+	Assert(String_Cmp(Cursor, STR("02")) == 0);
 }
 
 TEST(FString_ParseFormatInt, ReportsIntOverflowOnTooLarge)
 {
 	s32					  Int	 = -92;
-	string				  Cursor = CStringL("2147483648");
+	string				  Cursor = STR("2147483648");
 	fstring_format_status Result = FString_ParseFormatInt(&Cursor, &Int);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8")) == 0);
+	Assert(String_Cmp(Cursor, STR("8")) == 0);
 	Assert(Int == -92);
-	Cursor = CStringL("2147483648");
+	Cursor = STR("2147483648");
 	Result = FString_ParseFormatInt(&Cursor, NULL);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8")) == 0);
+	Assert(String_Cmp(Cursor, STR("8")) == 0);
 }
 
 TEST(FString_ParseFormatInt, ReturnsValidOnSuccesssfulParse)
 {
 	s32					  Int	 = -92;
-	string				  Cursor = CStringL("2147483647");
+	string				  Cursor = STR("2147483647");
 	fstring_format_status Result = FString_ParseFormatInt(&Cursor, &Int);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Int == 2147483647);
-	Cursor = CStringL("1");
+	Cursor = STR("1");
 	Result = FString_ParseFormatInt(&Cursor, &Int);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Int == 1);
-	Cursor = CStringL("1");
+	Cursor = STR("1");
 	Result = FString_ParseFormatInt(&Cursor, NULL);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 }
 
 TEST(FString_ParseFormatIndex, PropagatesIndexOverflow)
 {
 	s32					  Index		 = -92;
 	b08					  UseIndexes = 2;
-	string				  Cursor	 = CStringL("2147483648");
+	string				  Cursor	 = STR("2147483648");
 	fstring_format_status Result =
 		FString_ParseFormatIndex(&Cursor, &Index, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8")) == 0);
+	Assert(String_Cmp(Cursor, STR("8")) == 0);
 	Assert(UseIndexes == 2);
 	Assert(Index == -92);
-	Cursor = CStringL("2147483648");
+	Cursor = STR("2147483648");
 	Result = FString_ParseFormatIndex(&Cursor, NULL, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8")) == 0);
+	Assert(String_Cmp(Cursor, STR("8")) == 0);
 }
 
 TEST(FString_ParseFormatIndex, ReportsInconsistentIfIndexNotPresentAndExpected)
 {
 	b08					  UseIndexes = TRUE;
 	s32					  Index		 = -92;
-	string				  Cursor	 = CStringL("-2$");
+	string				  Cursor	 = STR("-2$");
 	fstring_format_status Result =
 		FString_ParseFormatIndex(&Cursor, &Index, &UseIndexes, FALSE);
 	Assert(Result == FSTRING_FORMAT_INDEX_INCONSISTENT);
-	Assert(String_Cmp(Cursor, CStringL("-2$")) == 0);
+	Assert(String_Cmp(Cursor, STR("-2$")) == 0);
 	Assert(UseIndexes == TRUE);
 	Assert(Index == -92);
 	Result = FString_ParseFormatIndex(NULL, NULL, &UseIndexes, FALSE);
@@ -132,16 +133,16 @@ TEST(FString_ParseFormatIndex, ReturnsValidIfIndexNotPresentAndProhibited)
 {
 	b08					  UseIndexes = FALSE;
 	s32					  Index		 = -92;
-	string				  Cursor	 = CStringL("-2$");
+	string				  Cursor	 = STR("-2$");
 	fstring_format_status Result =
 		FString_ParseFormatIndex(&Cursor, &Index, &UseIndexes, FALSE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("-2$")) == 0);
+	Assert(String_Cmp(Cursor, STR("-2$")) == 0);
 	Assert(UseIndexes == FALSE);
 	Assert(Index == -92);
 	Result = FString_ParseFormatIndex(NULL, NULL, &UseIndexes, FALSE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("-2$")) == 0);
+	Assert(String_Cmp(Cursor, STR("-2$")) == 0);
 	Assert(UseIndexes == FALSE);
 }
 
@@ -152,11 +153,11 @@ TEST(
 {
 	b08					  UseIndexes = 2;
 	s32					  Index		 = -92;
-	string				  Cursor	 = CStringL("-2$");
+	string				  Cursor	 = STR("-2$");
 	fstring_format_status Result =
 		FString_ParseFormatIndex(&Cursor, &Index, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("-2$")) == 0);
+	Assert(String_Cmp(Cursor, STR("-2$")) == 0);
 	Assert(UseIndexes == FALSE);
 	Assert(Index == -92);
 }
@@ -165,11 +166,11 @@ TEST(FString_ParseFormatIndex, ReportsInconsistentIfIndexPresentAndProhibited)
 {
 	b08					  UseIndexes = FALSE;
 	s32					  Index		 = -92;
-	string				  Cursor	 = CStringL("2$");
+	string				  Cursor	 = STR("2$");
 	fstring_format_status Result =
 		FString_ParseFormatIndex(&Cursor, &Index, &UseIndexes, FALSE);
 	Assert(Result == FSTRING_FORMAT_INDEX_INCONSISTENT);
-	Assert(String_Cmp(Cursor, CStringL("$")) == 0);
+	Assert(String_Cmp(Cursor, STR("$")) == 0);
 	Assert(UseIndexes == FALSE);
 	Assert(Index == 2);
 }
@@ -178,11 +179,11 @@ TEST(FString_ParseFormatIndex, ReturnsValidIfIndexIsValid)
 {
 	b08					  UseIndexes = TRUE;
 	s32					  Index		 = -92;
-	string				  Cursor	 = CStringL("2$");
+	string				  Cursor	 = STR("2$");
 	fstring_format_status Result =
 		FString_ParseFormatIndex(&Cursor, &Index, &UseIndexes, FALSE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(UseIndexes == TRUE);
 	Assert(Index == 2);
 }
@@ -194,11 +195,11 @@ TEST(
 {
 	b08					  UseIndexes = FALSE;
 	s32					  Index		 = -92;
-	string				  Cursor	 = CStringL("2$");
+	string				  Cursor	 = STR("2$");
 	fstring_format_status Result =
 		FString_ParseFormatIndex(&Cursor, &Index, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(UseIndexes == TRUE);
 	Assert(Index == 2);
 }
@@ -207,11 +208,11 @@ TEST(FString_ParseFormatIndex, ReportsNotPresentIfNoDollarSignFollows)
 {
 	b08					  UseIndexes = 2;
 	s32					  Index		 = -92;
-	string				  Cursor	 = CStringL("2");
+	string				  Cursor	 = STR("2");
 	fstring_format_status Result =
 		FString_ParseFormatIndex(&Cursor, &Index, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_INDEX_NOT_PRESENT);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(UseIndexes == 2);
 	Assert(Index == 2);
 }
@@ -219,83 +220,83 @@ TEST(FString_ParseFormatIndex, ReportsNotPresentIfNoDollarSignFollows)
 TEST(FString_ParseFormatFlags, ReturnsValidAndKeepsExistingDataInOutput)
 {
 	fstring_format_type	  Flags	 = 29;
-	string				  Cursor = CStringL("...");
+	string				  Cursor = STR("...");
 	fstring_format_status Result = FString_ParseFormatFlags(&Cursor, &Flags);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("...")) == 0);
+	Assert(String_Cmp(Cursor, STR("...")) == 0);
 	Assert(Flags == 29);
 }
 
 TEST(FString_ParseFormatFlags, HyphenIsLeftJustify)
 {
 	fstring_format_type Flags  = 0;
-	string				Cursor = CStringL("-");
+	string				Cursor = STR("-");
 	FString_ParseFormatFlags(&Cursor, &Flags);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Flags == FSTRING_FORMAT_FLAG_LEFT_JUSTIFY);
 }
 
 TEST(FString_ParseFormatFlags, PlusIsPrefixSign)
 {
 	fstring_format_type Flags  = 0;
-	string				Cursor = CStringL("+");
+	string				Cursor = STR("+");
 	FString_ParseFormatFlags(&Cursor, &Flags);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Flags == FSTRING_FORMAT_FLAG_PREFIX_SIGN);
 }
 
 TEST(FString_ParseFormatFlags, SpaceIsPrefixSpace)
 {
 	fstring_format_type Flags  = 0;
-	string				Cursor = CStringL(" ");
+	string				Cursor = STR(" ");
 	FString_ParseFormatFlags(&Cursor, &Flags);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Flags == FSTRING_FORMAT_FLAG_PREFIX_SPACE);
 }
 
 TEST(FString_ParseFormatFlags, HashIsSpecifyRadix)
 {
 	fstring_format_type Flags  = 0;
-	string				Cursor = CStringL("#");
+	string				Cursor = STR("#");
 	FString_ParseFormatFlags(&Cursor, &Flags);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Flags == FSTRING_FORMAT_FLAG_SPECIFY_RADIX);
 }
 
 TEST(FString_ParseFormatFlags, ApostropheIsSeparateGroups)
 {
 	fstring_format_type Flags  = 0;
-	string				Cursor = CStringL("'");
+	string				Cursor = STR("'");
 	FString_ParseFormatFlags(&Cursor, &Flags);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Flags == FSTRING_FORMAT_FLAG_SEPARATE_GROUPS);
 }
 
 TEST(FString_ParseFormatFlags, ZeroIsPadWithZero)
 {
 	fstring_format_type Flags  = 0;
-	string				Cursor = CStringL("0");
+	string				Cursor = STR("0");
 	FString_ParseFormatFlags(&Cursor, &Flags);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Flags == FSTRING_FORMAT_FLAG_PAD_WITH_ZERO);
 }
 
 TEST(FString_ParseFormatFlags, UnderscoreIsNoWrite)
 {
 	fstring_format_type Flags  = 0;
-	string				Cursor = CStringL("_");
+	string				Cursor = STR("_");
 	FString_ParseFormatFlags(&Cursor, &Flags);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Flags == FSTRING_FORMAT_FLAG_NO_WRITE);
 }
 
 TEST(FString_ParseFormatFlags, IgnoresDuplicates)
 {
 	fstring_format_type	  Flags	 = FSTRING_FORMAT_TYPE_MASK;
-	string				  Cursor = CStringL("-+++00-");
+	string				  Cursor = STR("-+++00-");
 	fstring_format_status Result = FString_ParseFormatFlags(&Cursor, &Flags);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(
 		Flags
 		== (FSTRING_FORMAT_TYPE_MASK
@@ -310,10 +311,10 @@ TEST(FString_ParseFormatFlags, IgnoresDuplicates)
 TEST(FString_ParseFormatType, ReportsInvalidOnInvalidChars)
 {
 	fstring_format_type	  Type	 = -92;
-	string				  Cursor = CStringL("hhc");
+	string				  Cursor = STR("hhc");
 	fstring_format_status Result = FString_ParseFormatType(&Cursor, &Type);
 	Assert(Result == FSTRING_FORMAT_TYPE_INVALID);
-	Assert(String_Cmp(Cursor, CStringL("c")) == 0);
+	Assert(String_Cmp(Cursor, STR("c")) == 0);
 	Assert((s32) Type == -92);
 	Result = FString_ParseFormatType(NULL, NULL);
 	Assert(Result == FSTRING_FORMAT_TYPE_INVALID);
@@ -322,12 +323,12 @@ TEST(FString_ParseFormatType, ReportsInvalidOnInvalidChars)
 TEST(FString_ParseFormatType, KeepsExistingDataInType)
 {
 	fstring_format_type	  Type	 = ~FSTRING_FORMAT_TYPE_MASK;
-	string				  Cursor = CStringL("d");
+	string				  Cursor = STR("d");
 	fstring_format_status Result = FString_ParseFormatType(&Cursor, &Type);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Type == (~FSTRING_FORMAT_TYPE_MASK | FSTRING_FORMAT_TYPE_S32));
-	Cursor = CStringL("d");
+	Cursor = STR("d");
 	Result = FString_ParseFormatType(&Cursor, NULL);
 	Assert(Result == FSTRING_FORMAT_VALID);
 }
@@ -335,17 +336,17 @@ TEST(FString_ParseFormatType, KeepsExistingDataInType)
 TEST(FString_ParseFormatType, ParsesFullType)
 {
 	fstring_format_type	  Type	 = 0;
-	string				  Cursor = CStringL("wf64x");
+	string				  Cursor = STR("wf64x");
 	fstring_format_status Result = FString_ParseFormatType(&Cursor, &Type);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(Type == (FSTRING_FORMAT_TYPE_U64 | FSTRING_FORMAT_FLAG_INT_HEX));
 }
 
 TEST(FString_ParseFormatType, FlagsUppercaseForRespectiveTypes)
 {
 	fstring_format_type Type   = 0;
-	string				Cursor = CStringL("BXFEGACSTZdLd");
+	string				Cursor = STR("BXFEGACSTZdLd");
 	FString_ParseFormatType(&Cursor, &Type);
 	Assert(
 		Type
@@ -408,20 +409,20 @@ TEST(FString_ParseFormatType, FlagsUppercaseForRespectiveTypes)
 TEST(FString_ParseFormat, MustContainAtLeastAType)
 {
 	b08					  UseIndexes = 2;
-	string				  Cursor	 = CStringL("%d");
+	string				  Cursor	 = STR("%d");
 	fstring_format		  Format;
 	fstring_format_status Result =
 		FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(UseIndexes == FALSE);
 	Assert(Format.Type == FSTRING_FORMAT_TYPE_S32);
 	Assert(Format.ValueIndex == 0);
 	Assert(Format.Width == 0);
 	Assert(Format.Precision == -1);
-	Assert(String_Cmp(Format.SpecifierString, CStringL("%d")) == 0);
+	Assert(String_Cmp(Format.SpecifierString, STR("%d")) == 0);
 	Assert(Format.ActualWidth == 0);
-	Cursor = CStringL("%d");
+	Cursor = STR("%d");
 	Result = FString_ParseFormat(&Cursor, NULL, &UseIndexes, FALSE);
 	Assert(Result == FSTRING_FORMAT_VALID);
 }
@@ -429,12 +430,12 @@ TEST(FString_ParseFormat, MustContainAtLeastAType)
 TEST(FString_ParseFormat, ReportsIndexInconsistentWhenIndexPresentAndProhibited)
 {
 	b08					  UseIndexes = FALSE;
-	string				  Cursor	 = CStringL("%1$d");
+	string				  Cursor	 = STR("%1$d");
 	fstring_format		  Format;
 	fstring_format_status Result =
 		FString_ParseFormat(&Cursor, &Format, &UseIndexes, FALSE);
 	Assert(Result == FSTRING_FORMAT_INDEX_INCONSISTENT);
-	Assert(String_Cmp(Cursor, CStringL("$d")) == 0);
+	Assert(String_Cmp(Cursor, STR("$d")) == 0);
 	Assert(UseIndexes == FALSE);
 }
 
@@ -444,25 +445,25 @@ TEST(
 )
 {
 	b08					  UseIndexes = TRUE;
-	string				  Cursor	 = CStringL("%d");
+	string				  Cursor	 = STR("%d");
 	fstring_format		  Format;
 	fstring_format_status Result =
 		FString_ParseFormat(&Cursor, &Format, &UseIndexes, FALSE);
 	Assert(Result == FSTRING_FORMAT_INDEX_INCONSISTENT);
-	Assert(String_Cmp(Cursor, CStringL("d")) == 0);
+	Assert(String_Cmp(Cursor, STR("d")) == 0);
 	Assert(UseIndexes == TRUE);
 }
 
 TEST(FString_ParseFormat, MaximalCaseWithExplicitNumbers)
 {
-	b08	   UseIndexes = TRUE;
-	string FormatStr  = CStringL("%--++  ''##002147483647.2147483647wf64d");
-	string Cursor	  = FormatStr;
-	fstring_format		  Format;
+	b08			   UseIndexes = TRUE;
+	string		   FormatStr  = STR("%--++  ''##002147483647.2147483647wf64d");
+	string		   Cursor	  = FormatStr;
+	fstring_format Format;
 	fstring_format_status Result =
 		FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(UseIndexes == FALSE);
 	Assert(
 		Format.Type
@@ -484,13 +485,13 @@ TEST(FString_ParseFormat, MaximalCaseWithExplicitNumbers)
 TEST(FString_ParseFormat, MaximalCaseWithParamNumbers)
 {
 	b08					  UseIndexes = TRUE;
-	string				  FormatStr	 = CStringL("%--++  ''##00*.*wf64d");
+	string				  FormatStr	 = STR("%--++  ''##00*.*wf64d");
 	string				  Cursor	 = FormatStr;
 	fstring_format		  Format;
 	fstring_format_status Result =
 		FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(UseIndexes == FALSE);
 	Assert(
 		Format.Type
@@ -514,13 +515,13 @@ TEST(FString_ParseFormat, MaximalCaseWithParamIndexes)
 {
 	b08	   UseIndexes = FALSE;
 	string FormatStr =
-		CStringL("%2147483647$--++  ''##00*2147483647$.*2147483647$wf64d");
+		STR("%2147483647$--++  ''##00*2147483647$.*2147483647$wf64d");
 	string				  Cursor = FormatStr;
 	fstring_format		  Format;
 	fstring_format_status Result =
 		FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Cursor, CStringL("")) == 0);
+	Assert(String_Cmp(Cursor, STR("")) == 0);
 	Assert(UseIndexes == TRUE);
 	Assert(
 		Format.Type
@@ -543,7 +544,7 @@ TEST(FString_ParseFormat, MaximalCaseWithParamIndexes)
 TEST(FString_ParseFormat, ImplicitPrecisionIsZero)
 {
 	b08					  UseIndexes = FALSE;
-	string				  FormatStr	 = CStringL("%.d");
+	string				  FormatStr	 = STR("%.d");
 	string				  Cursor	 = FormatStr;
 	fstring_format		  Format;
 	fstring_format_status Result =
@@ -555,53 +556,53 @@ TEST(FString_ParseFormat, ImplicitPrecisionIsZero)
 TEST(FString_ParseFormat, PropagatesIntOverflow)
 {
 	b08					  UseIndexes = TRUE;
-	string				  Cursor	 = CStringL("%2147483648$d");
+	string				  Cursor	 = STR("%2147483648$d");
 	fstring_format		  Format;
 	fstring_format_status Result =
 		FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8$d")) == 0);
-	Cursor = CStringL("%2147483648d");
+	Assert(String_Cmp(Cursor, STR("8$d")) == 0);
+	Cursor = STR("%2147483648d");
 	Result = FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8d")) == 0);
-	Cursor = CStringL("%*2147483648$d");
+	Assert(String_Cmp(Cursor, STR("8d")) == 0);
+	Cursor = STR("%*2147483648$d");
 	Result = FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8$d")) == 0);
-	Cursor = CStringL("%.2147483648d");
+	Assert(String_Cmp(Cursor, STR("8$d")) == 0);
+	Cursor = STR("%.2147483648d");
 	Result = FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8d")) == 0);
-	Cursor = CStringL("%.*2147483648$d");
+	Assert(String_Cmp(Cursor, STR("8d")) == 0);
+	Cursor = STR("%.*2147483648$d");
 	Result = FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("8$d")) == 0);
+	Assert(String_Cmp(Cursor, STR("8$d")) == 0);
 }
 
 TEST(FString_ParseFormat, PropagatesInvalidType)
 {
 	b08					  UseIndexes = FALSE;
-	string				  Cursor	 = CStringL("%hhc");
+	string				  Cursor	 = STR("%hhc");
 	fstring_format		  Format;
 	fstring_format_status Result =
 		FString_ParseFormat(&Cursor, &Format, &UseIndexes, TRUE);
 	Assert(Result == FSTRING_FORMAT_TYPE_INVALID);
-	Assert(String_Cmp(Cursor, CStringL("c")) == 0);
+	Assert(String_Cmp(Cursor, STR("c")) == 0);
 }
 
 TEST(FString_ParseFormatString, AllowsNullArgumentsButWhy)
 {
 	fstring_format_status Result = FString_ParseFormatString(NULL, NULL);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	string Cursor = CStringL("...%d...");
+	string Cursor = STR("...%d...");
 	Result		  = FString_ParseFormatString(&Cursor, NULL);
 	Assert(Result == FSTRING_FORMAT_VALID);
 }
 
 TEST(FString_ParseFormatString, IgnoresEscapedPercentSigns)
 {
-	string				  FormatStr = CStringL("%d%%%s");
+	string				  FormatStr = STR("%d%%%s");
 	string				  Cursor	= FormatStr;
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
@@ -623,7 +624,7 @@ TEST(FString_ParseFormatString, IgnoresEscapedPercentSigns)
 
 TEST(FString_ParseFormatString, NoAllocationIfNoFormats)
 {
-	string				  FormatStr = CStringL("%%d%%%%s");
+	string				  FormatStr = STR("%%d%%%%s");
 	string				  Cursor	= FormatStr;
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
@@ -640,7 +641,7 @@ TEST(FString_ParseFormatString, NoAllocationIfNoFormats)
 
 TEST(FString_ParseFormatString, ExplicitParamIndexesAreCorrect)
 {
-	string				  Cursor = CStringL("%2$d%1$s%4$*3$.*3$f");
+	string				  Cursor = STR("%2$d%1$s%4$*3$.*3$f");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&Cursor, &FormatList);
@@ -652,24 +653,17 @@ TEST(FString_ParseFormatString, ExplicitParamIndexesAreCorrect)
 	Assert(FormatList.Formats[2].ValueIndex == 4);
 	Assert(FormatList.Formats[2].WidthIndex == 3);
 	Assert(FormatList.Formats[2].PrecisionIndex == 3);
+	Assert(String_Cmp(FormatList.Formats[0].SpecifierString, STR("%2$d")) == 0);
+	Assert(String_Cmp(FormatList.Formats[1].SpecifierString, STR("%1$s")) == 0);
 	Assert(
-		String_Cmp(FormatList.Formats[0].SpecifierString, CStringL("%2$d")) == 0
-	);
-	Assert(
-		String_Cmp(FormatList.Formats[1].SpecifierString, CStringL("%1$s")) == 0
-	);
-	Assert(
-		String_Cmp(
-			FormatList.Formats[2].SpecifierString,
-			CStringL("%4$*3$.*3$f")
-		)
+		String_Cmp(FormatList.Formats[2].SpecifierString, STR("%4$*3$.*3$f"))
 		== 0
 	);
 }
 
 TEST(FString_ParseFormatString, ImplicitParamIndexesAreCorrect)
 {
-	string				  Cursor = CStringL("%d %*s %.*f %*.*x");
+	string				  Cursor = STR("%d %*s %.*f %*.*x");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&Cursor, &FormatList);
@@ -684,85 +678,78 @@ TEST(FString_ParseFormatString, ImplicitParamIndexesAreCorrect)
 	Assert(FormatList.Formats[3].ValueIndex == 6);
 	Assert(FormatList.Formats[3].WidthIndex == 7);
 	Assert(FormatList.Formats[3].PrecisionIndex == 8);
+	Assert(String_Cmp(FormatList.Formats[0].SpecifierString, STR("%d")) == 0);
+	Assert(String_Cmp(FormatList.Formats[1].SpecifierString, STR("%*s")) == 0);
+	Assert(String_Cmp(FormatList.Formats[2].SpecifierString, STR("%.*f")) == 0);
 	Assert(
-		String_Cmp(FormatList.Formats[0].SpecifierString, CStringL("%d")) == 0
-	);
-	Assert(
-		String_Cmp(FormatList.Formats[1].SpecifierString, CStringL("%*s")) == 0
-	);
-	Assert(
-		String_Cmp(FormatList.Formats[2].SpecifierString, CStringL("%.*f")) == 0
-	);
-	Assert(
-		String_Cmp(FormatList.Formats[3].SpecifierString, CStringL("%*.*x"))
-		== 0
+		String_Cmp(FormatList.Formats[3].SpecifierString, STR("%*.*x")) == 0
 	);
 }
 
 TEST(FString_ParseFormatString, ReportsInconsistentIndexes)
 {
-	string				  FormatStr = CStringL("%2$d %s %3$f");
+	string				  FormatStr = STR("%2$d %s %3$f");
 	string				  Cursor	= FormatStr;
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&Cursor, &FormatList);
 	Assert(Result == FSTRING_FORMAT_INDEX_INCONSISTENT);
-	Assert(String_Cmp(Cursor, CStringL("s %3$f")) == 0);
-	Cursor = CStringL("%d %1$s %f");
+	Assert(String_Cmp(Cursor, STR("s %3$f")) == 0);
+	Cursor = STR("%d %1$s %f");
 	Result = FString_ParseFormatString(&Cursor, &FormatList);
 	Assert(Result == FSTRING_FORMAT_INDEX_INCONSISTENT);
-	Assert(String_Cmp(Cursor, CStringL("$s %f")) == 0);
+	Assert(String_Cmp(Cursor, STR("$s %f")) == 0);
 }
 
 TEST(FString_ParseFormatString, PropagatesIntOverflow)
 {
-	string				  Cursor = CStringL("%d %3000000000s %f");
+	string				  Cursor = STR("%d %3000000000s %f");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&Cursor, &FormatList);
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(Cursor, CStringL("0s %f")) == 0);
+	Assert(String_Cmp(Cursor, STR("0s %f")) == 0);
 }
 
 TEST(FString_ParseFormatString, PropagatesInvalidType)
 {
-	string				  Cursor = CStringL("%d %y %f");
+	string				  Cursor = STR("%d %y %f");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&Cursor, &FormatList);
 	Assert(Result == FSTRING_FORMAT_TYPE_INVALID);
-	Assert(String_Cmp(Cursor, CStringL("y %f")) == 0);
+	Assert(String_Cmp(Cursor, STR("y %f")) == 0);
 }
 
 TEST(FString_UpdateParamReferences, ReportsRedefinedParamsWithinSpecifier)
 {
-	string				  FormatStr = CStringL("%2$d %1$.*1$f %%");
+	string				  FormatStr = STR("%2$d %1$.*1$f %%");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&FormatStr, &FormatList);
 	Assert(Result == FSTRING_FORMAT_VALID);
 	Result = FString_UpdateParamReferences(&FormatList, 1.2f, 23);
 	Assert(Result == FSTRING_FORMAT_PARAM_REDEFINED);
-	Assert(String_Cmp(FormatList.FormatString, CStringL("%1$.*1$f")) == 0);
+	Assert(String_Cmp(FormatList.FormatString, STR("%1$.*1$f")) == 0);
 	Assert(FormatList.FormatCount == 1);
 }
 
 TEST(FString_UpdateParamReferences, ReportsRedefinedParamsBetweenSpecifiers)
 {
-	string				  FormatStr = CStringL("%2$d %2$.*1$f %%");
+	string				  FormatStr = STR("%2$d %2$.*1$f %%");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&FormatStr, &FormatList);
 	Assert(Result == FSTRING_FORMAT_VALID);
 	Result = FString_UpdateParamReferences(&FormatList, 23, 1.2f);
 	Assert(Result == FSTRING_FORMAT_PARAM_REDEFINED);
-	Assert(String_Cmp(FormatList.FormatString, CStringL("%2$.*1$f")) == 0);
+	Assert(String_Cmp(FormatList.FormatString, STR("%2$.*1$f")) == 0);
 	Assert(FormatList.FormatCount == 1);
 }
 
 TEST(FString_UpdateParamReferences, ReportsSkippedParams)
 {
-	string				  FormatStr = CStringL("%3$d %1$f");
+	string				  FormatStr = STR("%3$d %1$f");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&FormatStr, &FormatList);
@@ -775,39 +762,33 @@ TEST(FString_UpdateParamReferences, ReportsSkippedParams)
 
 TEST(FString_UpdateParamReferences, UpdatesValuesAndReturnsValid)
 {
-	string				  FormatStr = CStringL("%*d %s");
+	string				  FormatStr = STR("%*d %s");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&FormatStr, &FormatList);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Result = FString_UpdateParamReferences(&FormatList, 23, 2, CStringL("Hi!"));
+	Result = FString_UpdateParamReferences(&FormatList, 23, 2, STR("Hi!"));
 	Assert(Result == FSTRING_FORMAT_VALID);
 	Assert(String_Cmp(FormatList.FormatString, FormatStr) == 0);
 	Assert(FormatList.Formats[0].Value.Signed == 23);
 	Assert(FormatList.Formats[0].Width == 2);
 	Assert(FormatList.Formats[1].Value.String == FormatList.ExtraData);
 	Assert(FormatList.ExtraData = FormatList.Formats[1].Value.String + 1);
-	Assert(
-		String_Cmp(*FormatList.Formats[1].Value.String, CStringL("Hi!")) == 0
-	);
+	Assert(String_Cmp(*FormatList.Formats[1].Value.String, STR("Hi!")) == 0);
 	Assert(FormatList.FormatCount == 2);
 }
 
 TEST(FString_UpdateParamReferences, ReportsOverflowedWidthParam)
 {
-	string				  FormatStr = CStringL("%*d %s");
+	string				  FormatStr = STR("%*d %s");
 	fstring_format_list	  FormatList;
 	fstring_format_status Result =
 		FString_ParseFormatString(&FormatStr, &FormatList);
 	Assert(Result == FSTRING_FORMAT_VALID);
-	Result = FString_UpdateParamReferences(
-		&FormatList,
-		23,
-		S32_MIN,
-		CStringL("Hi!")
-	);
+	Result =
+		FString_UpdateParamReferences(&FormatList, 23, S32_MIN, STR("Hi!"));
 	Assert(Result == FSTRING_FORMAT_INT_OVERFLOW);
-	Assert(String_Cmp(FormatList.FormatString, CStringL("%*d")) == 0);
+	Assert(String_Cmp(FormatList.FormatString, STR("%*d")) == 0);
 	Assert(FormatList.Formats[0].Value.Signed == 23);
 	Assert(FormatList.Formats[0].Width == S32_MIN);
 	Assert(FormatList.FormatCount == 0);
@@ -815,7 +796,7 @@ TEST(FString_UpdateParamReferences, ReportsOverflowedWidthParam)
 
 TEST(FString_WriteString, UpdatesLengthAndReturnsWithEmptyBuffer)
 {
-	string				  String = CStringL("Hello!");
+	string				  String = STR("Hello!");
 	fstring_format		  Format = {.Width = 8, .Value = {.String = &String}};
 	fstring_format_status Status = FString_WriteString(&Format, EString());
 	Assert(Status == FSTRING_FORMAT_BUFFER_TOO_SMALL);
@@ -828,52 +809,52 @@ TEST(FString_WriteString, UpdatesLengthAndReturnsWithEmptyBuffer)
 
 TEST(FString_WriteString, RespectsSourceEncoding)
 {
-	string String				 = CStringL_UTF32("Hi!");
+	string String				 = STR32("Hi!");
 	string Buffer				 = LString(8);
 	Buffer.Encoding				 = STRING_ENCODING_UTF8;
 	fstring_format		  Format = {.Width = 8, .Value = {.String = &String}};
 	fstring_format_status Status = FString_WriteString(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("     Hi!")) == 0);
-	String = CStringL_UTF16("Hi!");
+	Assert(String_Cmp(Buffer, STR("     Hi!")) == 0);
+	String = STR16("Hi!");
 	Format = (fstring_format){.Width = 8, .Value = {.String = &String}};
 	Status = FString_WriteString(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("     Hi!")) == 0);
+	Assert(String_Cmp(Buffer, STR("     Hi!")) == 0);
 }
 
 TEST(FString_WriteString, RespectsDestEncoding)
 {
-	string String				 = CStringL_UTF8("Hi!");
+	string String				 = STR8("Hi!");
 	string Buffer				 = LString(16);
 	Buffer.Encoding				 = STRING_ENCODING_UTF32;
 	fstring_format		  Format = {.Width = 4, .Value = {.String = &String}};
 	fstring_format_status Status = FString_WriteString(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL_UTF32(" Hi!")) == 0);
+	Assert(String_Cmp(Buffer, STR32(" Hi!")) == 0);
 	Buffer.Encoding = STRING_ENCODING_UTF16;
 	Buffer.Length	= 8;
 	Format = (fstring_format){.Width = 4, .Value = {.String = &String}};
 	Status = FString_WriteString(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL_UTF16(" Hi!")) == 0);
+	Assert(String_Cmp(Buffer, STR16(" Hi!")) == 0);
 }
 
 TEST(FString_WriteString, HandlesLeftAlign)
 {
-	string		   String		 = CStringL("Hi!");
+	string		   String		 = STR("Hi!");
 	string		   Buffer		 = LString(8);
 	fstring_format Format		 = {.Width = 8, .Value = {.String = &String}};
 	Format.Type					 = FSTRING_FORMAT_FLAG_LEFT_JUSTIFY;
 	fstring_format_status Status = FString_WriteString(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("Hi!     ")) == 0);
-	String		= CStringL("");
+	Assert(String_Cmp(Buffer, STR("Hi!     ")) == 0);
+	String		= STR("");
 	Format		= (fstring_format){.Width = 8, .Value = {.String = &String}};
 	Format.Type = FSTRING_FORMAT_FLAG_LEFT_JUSTIFY;
 	Status		= FString_WriteString(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("        ")) == 0);
+	Assert(String_Cmp(Buffer, STR("        ")) == 0);
 }
 
 TEST(FString_WriteChar, RespectsWideFlag)
@@ -886,7 +867,7 @@ TEST(FString_WriteChar, RespectsWideFlag)
 	};
 	fstring_format_status Status = FString_WriteChar(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL_UTF8("\U0010FFFF")) == 0);
+	Assert(String_Cmp(Buffer, STR8("\U0010FFFF")) == 0);
 	Format = (fstring_format){.Value = {.Char = U'\U0010FFFF'}};
 	Mem_Set(Buffer.Text, 0, Buffer.Length);
 	Status = FString_WriteChar(&Format, Buffer);
@@ -904,12 +885,12 @@ TEST(FString_WriteChar, HandlesLeftAlignAndPadding)
 	Format.Type					 = FSTRING_FORMAT_FLAG_LEFT_JUSTIFY;
 	fstring_format_status Status = FString_WriteChar(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("T       ")) == 0);
+	Assert(String_Cmp(Buffer, STR("T       ")) == 0);
 	Buffer.Length = 3;
 	Format		  = (fstring_format){.Width = 3, .Value = {.Char = '?'}};
 	Status		  = FString_WriteChar(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("  ?")) == 0);
+	Assert(String_Cmp(Buffer, STR("  ?")) == 0);
 }
 
 TEST(FString_WriteBool, WorksAndHandlesLeftAlignAndPadding)
@@ -919,12 +900,12 @@ TEST(FString_WriteBool, WorksAndHandlesLeftAlignAndPadding)
 	Format.Type					 = FSTRING_FORMAT_FLAG_LEFT_JUSTIFY;
 	fstring_format_status Status = FString_WriteBool(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("true    ")) == 0);
+	Assert(String_Cmp(Buffer, STR("true    ")) == 0);
 	Buffer.Length = 6;
 	Format		  = (fstring_format){.Width = 6, .Value = {.Bool = FALSE}};
 	Status		  = FString_WriteBool(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL(" false")) == 0);
+	Assert(String_Cmp(Buffer, STR(" false")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsDecimal)
@@ -934,13 +915,13 @@ TEST(FString_WriteUnsigned, PrintsDecimal)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0")) == 0);
+	Assert(String_Cmp(Buffer, STR("0")) == 0);
 	Format = (fstring_format){.Precision = -1, .Value = {.Unsigned = U64_MAX}};
 	Buffer = LString(20);
 	Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("18446744073709551615")) == 0);
+	Assert(String_Cmp(Buffer, STR("18446744073709551615")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsOctal)
@@ -951,14 +932,14 @@ TEST(FString_WriteUnsigned, PrintsOctal)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0")) == 0);
+	Assert(String_Cmp(Buffer, STR("0")) == 0);
 	Format = (fstring_format){.Precision = -1, .Value = {.Unsigned = U64_MAX}};
 	Format.Type	  = FSTRING_FORMAT_FLAG_INT_OCT;
 	Buffer		  = LString(22);
 	Status		  = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("1777777777777777777777")) == 0);
+	Assert(String_Cmp(Buffer, STR("1777777777777777777777")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsHexadecimal)
@@ -969,14 +950,14 @@ TEST(FString_WriteUnsigned, PrintsHexadecimal)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0")) == 0);
+	Assert(String_Cmp(Buffer, STR("0")) == 0);
 	Format = (fstring_format){.Precision = -1, .Value = {.Unsigned = U64_MAX}};
 	Format.Type	  = FSTRING_FORMAT_FLAG_INT_HEX;
 	Buffer		  = LString(16);
 	Status		  = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("ffffffffffffffff")) == 0);
+	Assert(String_Cmp(Buffer, STR("ffffffffffffffff")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsBinary)
@@ -987,16 +968,15 @@ TEST(FString_WriteUnsigned, PrintsBinary)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0")) == 0);
+	Assert(String_Cmp(Buffer, STR("0")) == 0);
 	Format = (fstring_format){.Precision = -1, .Value = {.Unsigned = U64_MAX}};
 	Format.Type	  = FSTRING_FORMAT_FLAG_INT_BIN;
 	Buffer		  = LString(64);
 	Status		  = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	string TestStr = CStringL(
-		"1111111111111111111111111111111111111111111111111111111111111111"
-	);
+	string TestStr =
+		STR("1111111111111111111111111111111111111111111111111111111111111111");
 	Assert(String_Cmp(Buffer, TestStr) == 0);
 }
 
@@ -1009,7 +989,7 @@ TEST(FString_WriteUnsigned, PrintsDecimalGroups)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("8,030,895,855")) == 0);
+	Assert(String_Cmp(Buffer, STR("8,030,895,855")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsOctalGroups)
@@ -1021,7 +1001,7 @@ TEST(FString_WriteUnsigned, PrintsOctalGroups)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("73_653_337_357")) == 0);
+	Assert(String_Cmp(Buffer, STR("73_653_337_357")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsHexadecimalGroups)
@@ -1033,7 +1013,7 @@ TEST(FString_WriteUnsigned, PrintsHexadecimalGroups)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("1_dead_beef")) == 0);
+	Assert(String_Cmp(Buffer, STR("1_dead_beef")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsBinaryGroups)
@@ -1046,8 +1026,7 @@ TEST(FString_WriteUnsigned, PrintsBinaryGroups)
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
 	Assert(
-		String_Cmp(Buffer, CStringL("1_11011110_10101101_10111110_11101111"))
-		== 0
+		String_Cmp(Buffer, STR("1_11011110_10101101_10111110_11101111")) == 0
 	);
 }
 
@@ -1060,7 +1039,7 @@ TEST(FString_WriteUnsigned, PrintsOctalPrefix)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0377")) == 0);
+	Assert(String_Cmp(Buffer, STR("0377")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsBinaryPrefix)
@@ -1072,13 +1051,13 @@ TEST(FString_WriteUnsigned, PrintsBinaryPrefix)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0b101010")) == 0);
+	Assert(String_Cmp(Buffer, STR("0b101010")) == 0);
 	Format.ActualWidth	= 0;
 	Format.Type		   |= FSTRING_FORMAT_FLAG_UPPERCASE;
 	Status				= FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length		= Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0B101010")) == 0);
+	Assert(String_Cmp(Buffer, STR("0B101010")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsHexadecimalPrefix)
@@ -1090,13 +1069,13 @@ TEST(FString_WriteUnsigned, PrintsHexadecimalPrefix)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x2a")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x2a")) == 0);
 	Format.ActualWidth	= 0;
 	Format.Type		   |= FSTRING_FORMAT_FLAG_UPPERCASE;
 	Status				= FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length		= Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0X2A")) == 0);
+	Assert(String_Cmp(Buffer, STR("0X2A")) == 0);
 }
 
 TEST(FString_WriteUnsigned, HandlesAlignmentAndPadding)
@@ -1112,14 +1091,14 @@ TEST(FString_WriteUnsigned, HandlesAlignmentAndPadding)
 	fstring_format_status Status  = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				  = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x2c_deba   ")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x2c_deba   ")) == 0);
 	Format.ActualWidth	= 0;
 	Format.Type		   &= ~FSTRING_FORMAT_FLAG_LEFT_JUSTIFY;
 	Buffer.Length		= 13;
 	Status				= FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length		= Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x0_002c_deba")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x0_002c_deba")) == 0);
 }
 
 TEST(FString_WriteUnsigned, HandlesPrecision)
@@ -1132,7 +1111,7 @@ TEST(FString_WriteUnsigned, HandlesPrecision)
 	fstring_format_status Status  = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				  = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("  00,192,832")) == 0);
+	Assert(String_Cmp(Buffer, STR("  00,192,832")) == 0);
 	Format.Value.Unsigned  = 0;
 	Format.Precision	   = 0;
 	Format.ActualWidth	   = 0;
@@ -1140,7 +1119,7 @@ TEST(FString_WriteUnsigned, HandlesPrecision)
 	Status				   = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length		   = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("            ")) == 0);
+	Assert(String_Cmp(Buffer, STR("            ")) == 0);
 }
 
 TEST(FString_WriteUnsigned, PrintsMax)
@@ -1150,7 +1129,7 @@ TEST(FString_WriteUnsigned, PrintsMax)
 	fstring_format_status Status = FString_WriteUnsigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("18446744073709551615")) == 0);
+	Assert(String_Cmp(Buffer, STR("18446744073709551615")) == 0);
 }
 
 TEST(FString_WritePointer, OnlyAcceptsLeftJustify)
@@ -1166,14 +1145,14 @@ TEST(FString_WritePointer, OnlyAcceptsLeftJustify)
 	fstring_format_status Status  = FString_WritePointer(&Format, Buffer);
 	Buffer.Length				  = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("    0xabcd")) == 0);
+	Assert(String_Cmp(Buffer, STR("    0xabcd")) == 0);
 	Format.Precision	= 0;
 	Format.ActualWidth	= 0;
 	Format.Type		   |= FSTRING_FORMAT_FLAG_LEFT_JUSTIFY;
 	Status				= FString_WritePointer(&Format, Buffer);
 	Buffer.Length		= Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0xabcd    ")) == 0);
+	Assert(String_Cmp(Buffer, STR("0xabcd    ")) == 0);
 }
 
 TEST(FString_WritePointer, PrintsNilForNull)
@@ -1183,7 +1162,7 @@ TEST(FString_WritePointer, PrintsNilForNull)
 	fstring_format_status Status = FString_WritePointer(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("(nil)")) == 0);
+	Assert(String_Cmp(Buffer, STR("(nil)")) == 0);
 }
 
 TEST(FString_WriteSigned, HandlesAlignmentAndPadding)
@@ -1198,14 +1177,14 @@ TEST(FString_WriteSigned, HandlesAlignmentAndPadding)
 	fstring_format_status Status  = FString_WriteSigned(&Format, Buffer);
 	Buffer.Length				  = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("-92,831  ")) == 0);
+	Assert(String_Cmp(Buffer, STR("-92,831  ")) == 0);
 	Format.ActualWidth	= 0;
 	Format.Type		   &= ~FSTRING_FORMAT_FLAG_LEFT_JUSTIFY;
 	Buffer.Length		= 12;
 	Status				= FString_WriteSigned(&Format, Buffer);
 	Buffer.Length		= Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("-0,092,831")) == 0);
+	Assert(String_Cmp(Buffer, STR("-0,092,831")) == 0);
 }
 
 TEST(FString_WriteSigned, HandlesPrecision)
@@ -1217,7 +1196,7 @@ TEST(FString_WriteSigned, HandlesPrecision)
 	fstring_format_status Status = FString_WriteSigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("  00,192,832")) == 0);
+	Assert(String_Cmp(Buffer, STR("  00,192,832")) == 0);
 	Format.Value.Signed	 = 0;
 	Format.Precision	 = 0;
 	Format.ActualWidth	 = 0;
@@ -1225,7 +1204,7 @@ TEST(FString_WriteSigned, HandlesPrecision)
 	Status				 = FString_WriteSigned(&Format, Buffer);
 	Buffer.Length		 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("            ")) == 0);
+	Assert(String_Cmp(Buffer, STR("            ")) == 0);
 }
 
 TEST(FString_WriteSigned, HandlesPrefixSpace)
@@ -1236,14 +1215,14 @@ TEST(FString_WriteSigned, HandlesPrefixSpace)
 	fstring_format_status Status = FString_WriteSigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL(" 192832")) == 0);
+	Assert(String_Cmp(Buffer, STR(" 192832")) == 0);
 	Format.ActualWidth	= 0;
 	Format.Type		   |= FSTRING_FORMAT_FLAG_PREFIX_SIGN;
 	Buffer.Length		= 12;
 	Status				= FString_WriteSigned(&Format, Buffer);
 	Buffer.Length		= Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("+192832")) == 0);
+	Assert(String_Cmp(Buffer, STR("+192832")) == 0);
 }
 
 TEST(FString_WriteSigned, PrintsMax)
@@ -1253,7 +1232,7 @@ TEST(FString_WriteSigned, PrintsMax)
 	fstring_format_status Status = FString_WriteSigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("9223372036854775807")) == 0);
+	Assert(String_Cmp(Buffer, STR("9223372036854775807")) == 0);
 }
 
 TEST(FString_WriteSigned, PrintsMin)
@@ -1263,7 +1242,7 @@ TEST(FString_WriteSigned, PrintsMin)
 	fstring_format_status Status = FString_WriteSigned(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("-9223372036854775808")) == 0);
+	Assert(String_Cmp(Buffer, STR("-9223372036854775808")) == 0);
 }
 
 TEST(FString_WriteHexFloat, PrintsSignExpAndMantissa)
@@ -1276,7 +1255,7 @@ TEST(FString_WriteHexFloat, PrintsSignExpAndMantissa)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("-0x1.8f1d29138cd2fp+1023")) == 0);
+	Assert(String_Cmp(Buffer, STR("-0x1.8f1d29138cd2fp+1023")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesUppercase)
@@ -1290,7 +1269,7 @@ TEST(FString_WriteHexFloat, HandlesUppercase)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("-0X1.123456789ABCDP+0")) == 0);
+	Assert(String_Cmp(Buffer, STR("-0X1.123456789ABCDP+0")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesPrefixSpace)
@@ -1304,7 +1283,7 @@ TEST(FString_WriteHexFloat, HandlesPrefixSpace)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL(" 0x1.123456789abcdp+0")) == 0);
+	Assert(String_Cmp(Buffer, STR(" 0x1.123456789abcdp+0")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesPrefixSign)
@@ -1319,7 +1298,7 @@ TEST(FString_WriteHexFloat, HandlesPrefixSign)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("+0x1.123456789abcdp+0")) == 0);
+	Assert(String_Cmp(Buffer, STR("+0x1.123456789abcdp+0")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesDenormal)
@@ -1332,7 +1311,7 @@ TEST(FString_WriteHexFloat, HandlesDenormal)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x0.8f1d29138cdp-1022")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x0.8f1d29138cdp-1022")) == 0);
 }
 
 TEST(FString_WriteHexFloat, PrecisionExtends)
@@ -1345,7 +1324,7 @@ TEST(FString_WriteHexFloat, PrecisionExtends)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x1.0000p+2")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x1.0000p+2")) == 0);
 }
 
 TEST(FString_WriteHexFloat, PrecisionTruncates)
@@ -1358,7 +1337,7 @@ TEST(FString_WriteHexFloat, PrecisionTruncates)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x1.1234p+2")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x1.1234p+2")) == 0);
 }
 
 TEST(FString_WriteHexFloat, PrecisionCanRoundUp)
@@ -1368,7 +1347,7 @@ TEST(FString_WriteHexFloat, PrecisionCanRoundUp)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x2.0p+0")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x2.0p+0")) == 0);
 }
 
 TEST(FString_WriteHexFloat, PrecisionCanRoundDown)
@@ -1378,7 +1357,7 @@ TEST(FString_WriteHexFloat, PrecisionCanRoundDown)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x1.8p+0")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x1.8p+0")) == 0);
 }
 
 TEST(FString_WriteHexFloat, NoDecimalIfPrecisionZero)
@@ -1391,7 +1370,7 @@ TEST(FString_WriteHexFloat, NoDecimalIfPrecisionZero)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x1p+2")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x1p+2")) == 0);
 }
 
 TEST(FString_WriteHexFloat, NoDecimalIfPrecisionDefaultAndMantissaEmpty)
@@ -1404,7 +1383,7 @@ TEST(FString_WriteHexFloat, NoDecimalIfPrecisionDefaultAndMantissaEmpty)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x1p+2")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x1p+2")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesSpecifyRadix)
@@ -1418,7 +1397,7 @@ TEST(FString_WriteHexFloat, HandlesSpecifyRadix)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x1.p+2")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x1.p+2")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesWidth)
@@ -1432,7 +1411,7 @@ TEST(FString_WriteHexFloat, HandlesWidth)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("  -0x1.123456789abcdp+1023")) == 0);
+	Assert(String_Cmp(Buffer, STR("  -0x1.123456789abcdp+1023")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesPadZero)
@@ -1447,7 +1426,7 @@ TEST(FString_WriteHexFloat, HandlesPadZero)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x0001.123456789abcdp+1023")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x0001.123456789abcdp+1023")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesLeftJustify)
@@ -1463,7 +1442,7 @@ TEST(FString_WriteHexFloat, HandlesLeftJustify)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x1.123456789abcdp+1023   ")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x1.123456789abcdp+1023   ")) == 0);
 }
 
 TEST(FString_WriteHexFloat, HandlesSpecifyGroups)
@@ -1476,7 +1455,7 @@ TEST(FString_WriteHexFloat, HandlesSpecifyGroups)
 	fstring_format_status Status = FString_WriteHexFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x0_0001.8p+0")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x0_0001.8p+0")) == 0);
 }
 
 TEST(FString_WriteFloat, HandlesInfinity)
@@ -1485,17 +1464,17 @@ TEST(FString_WriteFloat, HandlesInfinity)
 	fstring_format		  Format = {.Width = 10, .Value = {.Float = R64_INF}};
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("       inf")) == 0);
+	Assert(String_Cmp(Buffer, STR("       inf")) == 0);
 	Format = (fstring_format){.Width = 10, .Value = {.Float = R64_NINF}};
 	Status = FString_WriteFloat(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("      -inf")) == 0);
+	Assert(String_Cmp(Buffer, STR("      -inf")) == 0);
 	Format = (fstring_format){.Width = 10, .Value = {.Float = R64_INF}};
 	Format.Type =
 		FSTRING_FORMAT_FLAG_PREFIX_SIGN | FSTRING_FORMAT_FLAG_PREFIX_SPACE;
 	Status = FString_WriteFloat(&Format, Buffer);
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("      +inf")) == 0);
+	Assert(String_Cmp(Buffer, STR("      +inf")) == 0);
 	Format		  = (fstring_format){.Width = 10, .Value = {.Float = R64_INF}};
 	Format.Type	  = FSTRING_FORMAT_FLAG_PREFIX_SPACE
 				  | FSTRING_FORMAT_FLAG_UPPERCASE
@@ -1503,7 +1482,7 @@ TEST(FString_WriteFloat, HandlesInfinity)
 	Status		  = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL(" INF      ")) == 0);
+	Assert(String_Cmp(Buffer, STR(" INF      ")) == 0);
 }
 
 TEST(FString_WriteFloat, SpecialHandlesNan)
@@ -1513,7 +1492,7 @@ TEST(FString_WriteFloat, SpecialHandlesNan)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("   nan")) == 0);
+	Assert(String_Cmp(Buffer, STR("   nan")) == 0);
 }
 
 TEST(FString_WriteFloat, SpecialHandlesInf)
@@ -1523,7 +1502,7 @@ TEST(FString_WriteFloat, SpecialHandlesInf)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("   inf")) == 0);
+	Assert(String_Cmp(Buffer, STR("   inf")) == 0);
 }
 
 TEST(FString_WriteFloat, SpecialHandlesUppercaseNan)
@@ -1534,7 +1513,7 @@ TEST(FString_WriteFloat, SpecialHandlesUppercaseNan)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("   NAN")) == 0);
+	Assert(String_Cmp(Buffer, STR("   NAN")) == 0);
 }
 
 TEST(FString_WriteFloat, SpecialHandlesUppercaseInf)
@@ -1545,7 +1524,7 @@ TEST(FString_WriteFloat, SpecialHandlesUppercaseInf)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("   INF")) == 0);
+	Assert(String_Cmp(Buffer, STR("   INF")) == 0);
 }
 
 TEST(FString_WriteFloat, SpecialHandlesNegative)
@@ -1557,7 +1536,7 @@ TEST(FString_WriteFloat, SpecialHandlesNegative)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("  -nan")) == 0);
+	Assert(String_Cmp(Buffer, STR("  -nan")) == 0);
 }
 
 TEST(FString_WriteFloat, SpecialHandlesPrefixSign)
@@ -1569,7 +1548,7 @@ TEST(FString_WriteFloat, SpecialHandlesPrefixSign)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("  +inf")) == 0);
+	Assert(String_Cmp(Buffer, STR("  +inf")) == 0);
 }
 
 TEST(FString_WriteFloat, SpecialHandlesPrefixSpace)
@@ -1580,7 +1559,7 @@ TEST(FString_WriteFloat, SpecialHandlesPrefixSpace)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL(" nan")) == 0);
+	Assert(String_Cmp(Buffer, STR(" nan")) == 0);
 }
 
 TEST(FString_WriteFloat, SpecialHandlesLeftJustify)
@@ -1592,7 +1571,7 @@ TEST(FString_WriteFloat, SpecialHandlesLeftJustify)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL(" inf  ")) == 0);
+	Assert(String_Cmp(Buffer, STR(" inf  ")) == 0);
 }
 
 TEST(FString_WriteFloat, CallsPrintHexFloat)
@@ -1603,7 +1582,7 @@ TEST(FString_WriteFloat, CallsPrintHexFloat)
 	fstring_format_status Status = FString_WriteFloat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0x1.4p+1")) == 0);
+	Assert(String_Cmp(Buffer, STR("0x1.4p+1")) == 0);
 }
 
 TEST(FString_WriteFloat, StdHandlesZeroAndDefaultPrecision)
@@ -2074,14 +2053,14 @@ TEST(FString_WriteFormat, DelegatesByType)
 	fstring_format_status Status = FString_WriteFormat(&Format, Buffer);
 	Buffer.Length				 = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("43981")) == 0);
+	Assert(String_Cmp(Buffer, STR("43981")) == 0);
 	Buffer.Length	   = 10;
 	Format.ActualWidth = 0;
 	Format.Type		   = FSTRING_FORMAT_TYPE_PTR;
 	Status			   = FString_WriteFormat(&Format, Buffer);
 	Buffer.Length	   = Format.ActualWidth;
 	Assert(Status == FSTRING_FORMAT_VALID);
-	Assert(String_Cmp(Buffer, CStringL("0xabcd")) == 0);
+	Assert(String_Cmp(Buffer, STR("0xabcd")) == 0);
 	Buffer.Length	   = 10;
 	Format.ActualWidth = 0;
 	Format.Type		   = FSTRING_FORMAT_TYPE_CHR;
@@ -2122,8 +2101,8 @@ TEST(FString_WriteFormat, ReportsInvalidType)
 TEST(FString_WriteFormats, WritesMultipleFormats)
 {
 	s32	   Num	  = -1;
-	string Str	  = CStringL("Jimmy");
-	string Format = CStringL("Hello, %s! Your lucky number today%n is %d%%!");
+	string Str	  = STR("Jimmy");
+	string Format = STR("Hello, %s! Your lucky number today%n is %d%%!");
 	fstring_format Formats[3] = {
 		{.Value			  = {.String = &Str},
 		 .SpecifierString = {.Text = Format.Text + 7, .Length = 2}},
@@ -2149,7 +2128,7 @@ TEST(FString_WriteFormats, WritesMultipleFormats)
 
 TEST(FString_WriteFormats, PropagatesTypeError)
 {
-	string		   Format	  = CStringL("Hello, %s!");
+	string		   Format	  = STR("Hello, %s!");
 	fstring_format Formats[1] = {
 		{.SpecifierString = {.Text = Format.Text + 7, .Length = 2}}
 	};
@@ -2164,13 +2143,13 @@ TEST(FString_WriteFormats, PropagatesTypeError)
 TEST(FString, TiesEverythingTogether)
 {
 	s32	   Query = -1, Num = -192;
-	string Name	  = CStringL("Jimmy");
-	string Format = CStringL("Hello, %s! Your lucky number today%n is %d%%!");
+	string Name	  = STR("Jimmy");
+	string Format = STR("Hello, %s! Your lucky number today%n is %d%%!");
 	string Result = FString(Format, Name, &Query, Num);
 	Assert(
 		String_Cmp(
 			Result,
-			CStringL("Hello, Jimmy! Your lucky number today is -192%!")
+			STR("Hello, Jimmy! Your lucky number today is -192%!")
 		)
 		== 0
 	);
@@ -2180,12 +2159,10 @@ TEST(FString, TiesEverythingTogether)
 TEST(FString, HandlesEncodedFormatString)
 {
 	s32	   Query = -1, Num = -192;
-	string Name = CStringL("Jimmy");
-	string Format =
-		CStringL_UTF32("Hello, %s! Your lucky number today%n is %d%%!");
-	string Expected =
-		CStringL_UTF32("Hello, Jimmy! Your lucky number today is -192%!");
-	string Result = FString(Format, Name, &Query, Num);
+	string Name		= STR("Jimmy");
+	string Format	= STR32("Hello, %s! Your lucky number today%n is %d%%!");
+	string Expected = STR32("Hello, Jimmy! Your lucky number today is -192%!");
+	string Result	= FString(Format, Name, &Query, Num);
 	Assert(Result.Encoding == STRING_ENCODING_UTF32);
 	Assert(String_Cmp(Result, Expected) == 0);
 	Assert(Query == 148);
@@ -2200,7 +2177,7 @@ TEST(FString, HandlesNullTerminator)
 
 TEST(FString, HandlesNoFormats)
 {
-	string Format = CStringL("Hello! Your have no lucky number today. :(");
+	string Format = STR("Hello! Your have no lucky number today. :(");
 	string Result = FString(Format);
 	Assert(String_Cmp(Result, Format) == 0);
 	Assert(Format.Text != Result.Text);
@@ -2214,22 +2191,22 @@ TEST(FString, HandlesEmptyString)
 
 TEST(FString, HandlesInvalidStrings)
 {
-	string Format = CStringL("Hello, %-y! Today's temperature is %d.");
-	string Result = FString(Format, CStringL("Jimmy"), 35);
+	string Format = STR("Hello, %-y! Today's temperature is %d.");
+	string Result = FString(Format, STR("Jimmy"), 35);
 	Assert(String_Cmp(Result, Format) == 0);
-	Format = CStringL("Hello, %");
-	Result = FString(Format, CStringL("Jimmy"), 35);
+	Format = STR("Hello, %");
+	Result = FString(Format, STR("Jimmy"), 35);
 	Assert(String_Cmp(Result, Format) == 0);
-	Format = CStringL("Hello, %-s! Today's temperature is %2147483648$d.");
-	Result = FString(Format, CStringL("Jimmy"), 35);
+	Format = STR("Hello, %-s! Today's temperature is %2147483648$d.");
+	Result = FString(Format, STR("Jimmy"), 35);
 	Assert(String_Cmp(Result, Format) == 0);
-	Format = CStringL("Hello, %1$s! Today's temperature is %#d.");
-	Result = FString(Format, CStringL("Jimmy"), 35);
+	Format = STR("Hello, %1$s! Today's temperature is %#d.");
+	Result = FString(Format, STR("Jimmy"), 35);
 	Assert(String_Cmp(Result, Format) == 0);
-	Format = CStringL("Hello, %1$s! Today's temperature is %1$d.");
-	Result = FString(Format, CStringL("Jimmy"), 35);
+	Format = STR("Hello, %1$s! Today's temperature is %1$d.");
+	Result = FString(Format, STR("Jimmy"), 35);
 	Assert(String_Cmp(Result, Format) == 0);
-	Format = CStringL("Hello, %1$s! Today's temperature is %3$d %4$c.");
-	Result = FString(Format, CStringL("Jimmy"), 35, 'c');
+	Format = STR("Hello, %1$s! Today's temperature is %3$d %4$c.");
+	Result = FString(Format, STR("Jimmy"), 35, 'c');
 	Assert(String_Cmp(Result, Format) == 0);
 }

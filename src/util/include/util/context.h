@@ -19,6 +19,7 @@
 
 #include <shared.h>
 #include <util/alloc.h>
+#include <util/basic.h>
 
 /**
  * @brief A thread context entry.
@@ -35,6 +36,9 @@ typedef struct context {
 
 	/** The allocator to use when calling TempAlloc(). */
 	allocator TempAllocator;
+
+	/** The assertion handler to use when Assert() fails. */
+	nullable basic_Assert Assert;
 } context;
 
 /**

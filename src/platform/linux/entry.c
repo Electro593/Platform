@@ -17,6 +17,7 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/memory.h>
 #include <util/module.h>
 #include <util/set.h>
@@ -61,7 +62,7 @@ Platform_LoadOpenGL(void)
 		FPrintL("Failed to load libgbm.so!\n");
 		OsExit(-1);
 	}
-	
+
 	if (!LoadEgl()) {
 		FPrintL("Failed to load libEGL.so!\n");
 		OsExit(-1);
@@ -394,7 +395,7 @@ Platform_CEntry()
 	for (usize I = 0; I < _G.ArgCount; I++)
 		if (!String_Cmp(_G.Args[I], STR("-RunTests"))) Platform_RunTests();
 
-	Platform_LoadModule(CStringL("base"));
+	Platform_LoadModule(STR("base"));
 
 	timestamp StartTime = Platform_GetTimestamp();
 
@@ -405,7 +406,7 @@ Platform_CEntry()
 			*Stack_Get() = Stack;
 		}
 
-		Platform_WriteConsole(CStringL("Completed initialization!\n"));
+		Platform_WriteConsole(STR("Completed initialization!\n"));
 	}
 
 	while (_G.ExecutionState == EXECUTION_RUNNING) {

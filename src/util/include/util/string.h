@@ -72,6 +72,7 @@ typedef struct string {
 	/// string.
 	union {
 		c08					  *Text;
+		char8				  *Text8;
 		c16					  *Text16;
 		c32					  *Text32;
 		const u08 * nullable   Data;
@@ -90,66 +91,54 @@ typedef struct string {
 
 /// @brief Constructs a null ASCII string.
 /// @return The newly constructed string.
-#define NString() ((string) {.Text = nullptr})
+#define NString() nullstr
 
 /// @brief Constructs an empty ASCII string.
 /// @return The newly constructed string.
-#define EString() ((string) {.Text = "", .Encoding = STRING_ENCODING_ASCII})
-
-/// @brief Constructs an ASCII string from a literal C string. Preferable over
-/// `CString` since it can determine the string's size via `sizeof`. Note that
-/// this does not include the null terminator.
-/// @param[in] LITERAL The string literal to use. It must be a literal without
-/// any width or encoding modifiers.
-/// @return The newly constructed string.
-#define CStringL(LITERAL)                 \
-	((string) {                           \
-		.Text	  = LITERAL,              \
-		.Length	  = sizeof(LITERAL) - 1,  \
-		.Count	  = sizeof(LITERAL) - 1,  \
-		.Encoding = STRING_ENCODING_ASCII \
+#define EString(...)                                             \
+	((string) {                                                  \
+		.TextC	  = MAC_IF_EMPTY (__VA_ARGS__)("", __VA_ARGS__), \
+		.Encoding = STRING_ENCODING_ASCII                        \
 	})
 
-#define STR	  CStringL
-#define STR8  CStringL_UTF8
-#define STR16 CStringL_UTF16
-#define STR32 CStringL_UTF32
+#define CEStringL(CString, Enc)          \
+	((string) {                          \
+		.Data	  = CString,             \
+		.Length	  = sizeof(CString) - 1, \
+		.Encoding = Enc,                 \
+	})
 
-/// @brief Constructs a Unicode UTF-8 string from a literal C string. Note that
-/// this does not include the null terminator.
-/// @param[in] LITERAL The string literal to use. It must be a literal without
-/// any width or encoding modifiers.
-/// @return The newly constructed string.
-#define CStringL_UTF8(LITERAL)             \
-	CLEString(                             \
-		MAC_CAT2(u8, LITERAL),             \
-		sizeof(MAC_CAT2(u8, LITERAL)) - 1, \
-		STRING_ENCODING_UTF8               \
-	)
+#define STRB(Array)                     \
+	((string) {                         \
+		.Length	  = Array.Size,         \
+		.Data	  = Array.Data,         \
+		.Encoding = STRING_ENCODING_BIN \
+	})
 
-/// @brief Constructs a Unicode UTF-16 string from a literal C string. Note that
-/// this does not include the null terminator.
-/// @param[in] LITERAL The string literal to use. It must be a literal without
-/// any width or encoding modifiers.
-/// @return The newly constructed string.
-#define CStringL_UTF16(LITERAL)           \
-	CLEString(                            \
-		MAC_CAT2(u, LITERAL),             \
-		sizeof(MAC_CAT2(u, LITERAL)) - 2, \
-		STRING_ENCODING_UTF16             \
-	)
-
-/// @brief Constructs a Unicode UTF-32 string from a literal C string. Note that
-/// this does not include the null terminator.
-/// @param[in] LITERAL The string literal to use. It must be a literal without
-/// any width or encoding modifiers.
-/// @return The newly constructed string.
-#define CStringL_UTF32(LITERAL)           \
-	CLEString(                            \
-		MAC_CAT2(U, LITERAL),             \
-		sizeof(MAC_CAT2(U, LITERAL)) - 4, \
-		STRING_ENCODING_UTF32             \
-	)
+#define STR(CString)                       \
+	((string) {                            \
+		.TextC	  = CString,               \
+		.Length	  = sizeof(CString) - 1,   \
+		.Encoding = STRING_ENCODING_ASCII, \
+	})
+#define STR8(CString)                                  \
+	((string) {                                        \
+		.Text8	  = MAC_CAT2(u8, CString),             \
+		.Length	  = sizeof(MAC_CAT2(u8, CString)) - 1, \
+		.Encoding = STRING_ENCODING_UTF8,              \
+	})
+#define STR16(CString)                                \
+	((string) {                                       \
+		.Text16	  = MAC_CAT2(u, CString),             \
+		.Length	  = sizeof(MAC_CAT2(u, CString)) - 1, \
+		.Encoding = STRING_ENCODING_UTF16,            \
+	})
+#define STR32(CString)                                \
+	((string) {                                       \
+		.Text32	  = MAC_CAT2(U, CString),             \
+		.Length	  = sizeof(MAC_CAT2(U, CString)) - 1, \
+		.Encoding = STRING_ENCODING_UTF32,            \
+	})
 
 /// @brief Constructs an ASCII string from a literal C string. Preferable over
 /// `CString` since it can determine the string's size via `sizeof`. Includes
@@ -165,8 +154,7 @@ typedef struct string {
 /// @param[in] LITERAL The literal format string to use.
 /// @param[in] ... The arguments to pass into FString.
 /// @return The resulting formatted string.
-#define FStringL(LITERAL, ...)                            \
-	FString(CStringL(LITERAL) __VA_OPT__(, ) __VA_ARGS__)
+#define FStringL(LITERAL, ...) FString(STR(LITERAL) __VA_OPT__(, ) __VA_ARGS__)
 
 /// @brief Calls FString with a literal format string, including its null
 /// terminator.
@@ -175,15 +163,12 @@ typedef struct string {
 /// @return The resulting formatted string.
 #define FNStringL(LITERAL, ...)                            \
 	FString(CNStringL(LITERAL) __VA_OPT__(, ) __VA_ARGS__)
-#define FStringL(LITERAL, ...)                            \
-	FString(CStringL(LITERAL) __VA_OPT__(, ) __VA_ARGS__)
 
 /// @brief Calls FPrint with a literal format string, including its null
 /// terminator.
 /// @param[in] LITERAL The literal format string to use.
 /// @param[in] ... The arguments to pass into FPrint.
-#define FPrintL(LITERAL, ...)                            \
-	FPrint(CStringL(LITERAL) __VA_OPT__(, ) __VA_ARGS__)
+#define FPrintL(LITERAL, ...) FPrint(STR(LITERAL) __VA_OPT__(, ) __VA_ARGS__)
 
 /// @brief Iterates through the codepoints of a string. Supports continue and
 /// break. Does not iterate by pointer.
@@ -265,6 +250,18 @@ exported usize String_FindCharFromLeft(string Str, c32 Target);
 /// @param Codepoint The codepoint to split at.
 /// @return The first half of the split string.
 exported string String_SplitLeftByCodepoint(string *Str, c32 Codepoint);
+
+/// @brief Find the first instance of Codepoint from the right and and split on
+/// it, returning the second half and writing the first half into Cursor.
+///
+/// The returned strings will be views pointing to the same data.
+///
+/// If the codepoint is not found in the string, the full string will be
+/// returned and Str will be nullstr.
+/// @param Str A pointer to the string to split.
+/// @param Codepoint The codepoint to split at.
+/// @return The first half of the split string.
+exported string String_SplitRightByCodepoint(string *Str, c32 Codepoint);
 
 /// @brief Check whether a string begins with another, respecting encoding.
 /// @param Str The string to check against.

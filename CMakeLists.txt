@@ -30,6 +30,7 @@ set(DOXYGEN_FULL_PATH_NAMES YES)
 set(DOXYGEN_STRIP_FROM_PATH "${CMAKE_SOURCE_DIR}")
 set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_SOURCE_DIR}/README.md")
 set(DOXYGEN_PREDEFINED
+	"_DEBUG"
 	"constructor="
 	"deprecated(...)=[[deprecated(__VA_ARGS__)]]"
 	"destructor="
@@ -180,7 +181,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 
 	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
 	target_link_libraries(${NAME} PRIVATE module)
-	target_compile_definitions(${NAME} PRIVATE "MODULE=\"${NAME}\"")
+	target_compile_definitions(${NAME} PRIVATE MODULE="${DIR}")
 
 	if(SAVE_TEMPS AND UNIX)
 		if(OBJDUMP)

@@ -19,6 +19,7 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/memory.h>
 #include <util/module.h>
 #include <util/scalar.h>
@@ -328,9 +329,7 @@ Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode)
 			CreationDisposition = CREATE_NEW;
 		} break;
 
-		default: {
-			STOP;
-		}
+		default: Assert(false);
 	}
 
 	windows_handle GivenHandle = WindowsCreateFileA(
@@ -836,7 +835,7 @@ Platform_Entry()
 	Platform_SetupArgTable();
 	Platform_SetupEnvTable();
 
-	Platform_LoadModule(CStringL("base"));
+	Platform_LoadModule(STR("base"));
 
 	HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
 		stack Stack = *Stack_Get();

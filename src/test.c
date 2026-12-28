@@ -9,6 +9,7 @@
 
 #include <shared.h>
 #include <test.h>
+#include <util/basic.h>
 #include <util/string.h>
 
 DEFINE_SECTION(test, test_def)
@@ -16,8 +17,12 @@ DEFINE_SECTION(test, test_def)
 static void
 RunTest(test_def Test)
 {
-	string Name =
-		FStringL("%s %s %s", Test.ModuleName, Test.TestName, Test.Description);
+	string Name = FStringL(
+		"In %s: %s %s",
+		LocationToString(Test.Location),
+		Test.TestName,
+		Test.Description
+	);
 
 	if (Test.Before) Test.Before();
 

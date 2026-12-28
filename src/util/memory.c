@@ -11,6 +11,7 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/module.h>
@@ -160,7 +161,7 @@ Heap_Init(vptr MemBase, u64 Size)
 void
 Heap_Defragment(heap *Heap)
 {
-	STOP;  // Hasn't been debugged
+	IntrinBreakpoint();	 // Hasn't been debugged
 
 	Assert(Heap);
 
@@ -407,8 +408,8 @@ Heap_Dump(heap *Heap)
 
 			c08 BorderChar = (Handle->Anchored) ? '=' : '-';
 
-			string PlusStr = IsValid ? CStringL("+") : NoneStr;
-			string PipeStr = IsValid ? CStringL("|") : NoneStr;
+			string PlusStr = IsValid ? STR("+") : NoneStr;
+			string PipeStr = IsValid ? STR("|") : NoneStr;
 			string Seg1	   = FStringL(
 				".%*s%s%2$-*s.",
 				SizeWidth,
@@ -474,22 +475,22 @@ Heap_Dump(heap *Heap)
 
 	Stack_Push();
 	{
-		string NoneStr = CStringL("");
+		string NoneStr = STR("");
 
-		string DataStr	   = CStringL("Data:");
-		string FlagsStr	   = CStringL("Status:");
-		string HandlesStr  = CStringL("Handles:");
-		string SizeStr	   = CStringL("Size:");
-		string OffsetStr   = CStringL("Offset:");
+		string DataStr	   = STR("Data:");
+		string FlagsStr	   = STR("Status:");
+		string HandlesStr  = STR("Handles:");
+		string SizeStr	   = STR("Size:");
+		string OffsetStr   = STR("Offset:");
 		u32	   LabelWidthU = MAX(DataStr.Length, FlagsStr.Length);
 		LabelWidthU		   = MAX(HandlesStr.Length, LabelWidthU);
 		LabelWidthU		   = MAX(SizeStr.Length, LabelWidthU);
 		LabelWidthU		   = MAX(OffsetStr.Length, LabelWidthU);
 		s32 LabelWidth	   = -(s32) LabelWidthU;
 
-		string FreeStr		 = CStringL("Free");
-		string UsedStr		 = CStringL("Used");
-		string IsAnchoredStr = CStringL(", Anchored");
+		string FreeStr		 = STR("Free");
+		string UsedStr		 = STR("Used");
+		string IsAnchoredStr = STR(", Anchored");
 
 		s32 Width = 0;
 		s32 CurrWidth;
