@@ -450,9 +450,9 @@ DTEST(Allocator, StressTest, alloc_ctor, CreateBumpAllocator)
 
 	random Rand = Rand_Init(0x1234);
 
+	alloc_entry Entries[0x3FFF], *LastNew;
 	for (usize I = 0; I < 4; I++) {
-		alloc_entry	 Entries[0x3FFF];
-		alloc_entry *LastNew = nullptr;
+		LastNew = nullptr;
 		for (usize J = 0, E = 0; J < ARRAY_COUNT(Entries); J++) {
 			if (HasStats) {
 				Stats = AllocStats(G_Allocator);
@@ -462,26 +462,16 @@ DTEST(Allocator, StressTest, alloc_ctor, CreateBumpAllocator)
 
 			while (LastNew && !LastNew->Data.Data) LastNew = LastNew->Prev;
 
-			usize RandOp	= S32_RandRange(&Rand, 0, 3);
+			usize RandOp	= S32_RandRange(&Rand, 0, 32 * 3 + 1) / 32;
 			usize RandSize	= S32_RandRange(&Rand, 0, 512);
 			usize RandAlign = 1 << S32_RandRange(&Rand, 0, 10);
 
-			alloc_entry *RandNew = LastNew;
+			alloc_entry **RandNew = &LastNew;
 			if (RandOp) {
-				if (LastNew) {
-					alloc_entry *FirstNew = LastNew;
-					while (
-						RandNew->Prev
-						&& (!RandNew->Data.Data || S32_RandRange(&Rand, 0, 2))
-					)
-					{
-						RandNew = RandNew->Prev;
-						if (RandNew->Data.Data) FirstNew = RandNew;
-					}
-					if (!RandNew->Data.Data) RandNew = FirstNew;
-				} else {
-					RandOp = 0;
-				}
+				if (LastNew)
+					while ((*RandNew)->Prev && S32_RandRange(&Rand, 0, 2))
+						RandNew = &(*RandNew)->Prev;
+				else RandOp = 0;
 			}
 
 			switch (RandOp) {
@@ -506,17 +496,14 @@ DTEST(Allocator, StressTest, alloc_ctor, CreateBumpAllocator)
 				} break;
 
 				case 1: {
-					ssize Delta	  = RandSize - RandNew->Data.Size;
-					RandNew->Data = AllocResize(
-						G_Allocator,
-						RandNew->Data,
-						RandSize,
-						RandAlign
-					);
-					Assert(RandNew->Data.Data);
-					Assert(!((usize) RandNew->Data.Data & (RandAlign - 1)));
-					Assert(RandNew->Data.Size == RandSize);
-					if (HasOwns) Assert(AllocOwns(G_Allocator, RandNew->Data));
+					auto  OldData = (*RandNew)->Data;
+					ssize Delta	  = RandSize - OldData.Size;
+					auto  NewData = (*RandNew)->Data =
+						AllocResize(G_Allocator, OldData, RandSize, RandAlign);
+					Assert(NewData.Data);
+					Assert(!((usize) NewData.Data & (RandAlign - 1)));
+					Assert(NewData.Size == RandSize);
+					if (HasOwns) Assert(AllocOwns(G_Allocator, NewData));
 					if (HasStats) {
 						alloc_stats S = AllocStats(G_Allocator);
 						Assert(
@@ -531,16 +518,21 @@ DTEST(Allocator, StressTest, alloc_ctor, CreateBumpAllocator)
 				} break;
 
 				case 2: {
-					AllocFree(G_Allocator, RandNew->Data);
+					auto OldData = (*RandNew)->Data;
+					AllocFree(G_Allocator, (*RandNew)->Data);
+					*RandNew = (*RandNew)->Prev;
 					if (HasStats) {
 						alloc_stats S = AllocStats(G_Allocator);
 						Assert(
 							Stats.CurrentAllocations - 1 == S.CurrentAllocations
 						);
 						Assert(Stats.TotalAllocations == S.TotalAllocations);
-						Assert(Stats.Used - RandNew->Data.Size == S.Used);
+						Assert(Stats.Used - OldData.Size == S.Used);
 					}
-					RandNew->Data = nullarr;
+				} break;
+
+				case 3: {
+					// TODO
 				} break;
 			}
 
