@@ -461,12 +461,19 @@ R32_RandRange(random *Random, r32 Min, r32 Max)
 	return R32_Random(Random) * (Max - Min) + Min;
 }
 
-#define SCALAR_DEFINE_ALIGN_UP_POW2(P, T)            \
-	T P##AlignUpPow2(T Value)                        \
-	{                                                \
-		if (Value <= 1) return 1;                    \
-		Value = IntrinBitScanReverse(Value - 1) + 1; \
-		return (T) 1 << Value;                       \
+#define SCALAR_DEFINE_U_LOG2(P, T)          \
+	T P##Log2(T Value)                      \
+	{                                       \
+		Assert(Value > 0);                  \
+		return IntrinBitScanReverse(Value); \
+	}
+
+#define SCALAR_DEFINE_U_ALIGN_UP_POW2(P, T) \
+	T P##AlignUpPow2(T Value)               \
+	{                                       \
+		if (Value <= 1) return 1;           \
+		Value = P##Log2(Value - 1) + 1;     \
+		return (T) 1 << Value;              \
 	}
 
 SCALAR_OPS(SCALAR_DEFINE)

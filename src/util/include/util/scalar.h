@@ -162,4 +162,5 @@ exported s32 S32_RandRange(random *Random, s32 Min, s32 Max);
 exported r32 R32_Random(random *Random);
 exported r32 R32_RandRange(random *Random, r32 Min, r32 Max);
 
+#define Log2(Value)		   SCALAR_GENERIC_U1(Log2, Value)
 #define AlignUpPow2(Value) SCALAR_GENERIC_U1(AlignUpPow2, Value)
