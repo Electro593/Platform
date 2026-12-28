@@ -120,6 +120,8 @@ typedef u32			   c32;
 #define ALIGN_DOWN(Value, Size) ((Value) & ~((Size) - 1))
 #define ALIGN_UP(Value, Size)	ALIGN_DOWN((Value) + ((Size) - 1), Size)
 
+#define InitT(Name, ...) ((Name) = (typeof(Name)) {__VA_ARGS__})
+
 #define UNIQUE_NAME(Name) MAC_CAT2(MAC_CAT2(Name, __unique__), __COUNTER__)
 
 #define MASK(Bits) (((usize) 1 << (Bits)) - 1)

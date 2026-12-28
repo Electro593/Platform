@@ -14,17 +14,24 @@
 array
 SliceArray(array Array, usize Offset, usize Size)
 {
-	if (!Array.Data) return (array){};
+	if (!Array.Data) return nullarr;
 	if (Offset > Array.Size) Offset = Array.Size;
 	if (Size > Array.Size - Offset) Size = Array.Size - Offset;
-	return (array){Size, (void *) ((usize) Array.Data + Offset)};
+	return LArray(Size, (void *) ((usize) Array.Data + Offset));
 }
 
 array
-CopyArray(array Dest, array Src)
+ArrayCopy(array Dest, array Src)
 {
 	usize Size = MIN(Dest.Size, Src.Size);
 	if (Size)
 		MemMove(AssertNonnull(Dest.Data), AssertNonnullConst(Src.Data), Size);
 	return Dest;
+}
+
+bool
+ArrayOwns(array Array, void *Data)
+{
+	return (usize) Array.Data <= (usize) Data
+		&& (usize) Data < (usize) Array.Data + Array.Size;
 }

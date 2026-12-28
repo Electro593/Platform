@@ -20,25 +20,33 @@ typedef struct array {
 	void * nullable Data;
 } array;
 
+/**
+ * @brief Creates a new array with size and data
+ *
+ * @param Size The number of bytes in the array.
+ * @param Data A pointer to the array's base.
+ */
+#define LArray(Size, Data) ((array) {(Size), (Data)})
+
 /** A null array (0 size, nullptr data) */
-#define nullarr ((array) {})
+#define nullarr LArray(0, nullptr)
 
 /**
- * @brief Create an empty array from a variable.
+ * @brief Creates an empty array from a variable.
  *
  * @param Data The pointer to use as data.
  */
-#define EArray(Data) ((array) {0, (Data)})
+#define EArray(Data) LArray(0, (Data))
 
 /**
- * @brief Create an array from a variable.
+ * @brief Creates an array from a variable.
  *
  * @param Data The pointer to use as data. Must not be void*.
  */
-#define ArrayT(Data) ((array) {sizeof(*(Data)), (Data)})
+#define ArrayT(Data) LArray(sizeof(*(Data)), (Data))
 
 /**
- * @brief Create a slice of an array.
+ * @brief Creates a slice of an array.
  *
  * @param Array The array to slice.
  * @param Offset The number of bytes from Array.Data to start, clamped to
@@ -49,10 +57,19 @@ typedef struct array {
 nodiscard() exported array SliceArray(array Array, usize Offset, usize Size);
 
 /**
- * @brief Copy one array's data into another.
+ * @brief Copies one array's data into another.
  *
  * @param Dest The array to copy into.
  * @param Src The array to copy from.
  * @return The copied array (Dest).
  */
-exported array CopyArray(array Dest, array Src);
+exported array ArrayCopy(array Dest, array Src);
+
+/**
+ * @brief Tests whether a pointer is within an array.
+ *
+ * @param Array The array to test against.
+ * @param Data The pointer to check ownership of.
+ * @return Whether Data is owned by Array.
+ */
+exported bool ArrayOwns(array Array, void *Data);

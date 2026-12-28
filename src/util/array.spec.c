@@ -12,6 +12,13 @@
 #include <util/array.h>
 #include <util/intrin.h>
 
+TEST(LArray, CreatesSizedArray)
+{
+	array Array = LArray(12, (void *) 0x2345);
+	Assert(Array.Size == 12);
+	Assert((usize) Array.Data == 0x2345);
+}
+
 TEST(nullarr, IsNullArray)
 {
 	array Array = nullarr;
@@ -66,36 +73,51 @@ TEST(SliceArray, ClampsOffset)
 	Assert(!Sliced.Size);
 }
 
-TEST(CopyArray, CopiesSrcIntoDestAndReturnsDest)
+TEST(ArrayCopy, CopiesSrcIntoDestAndReturnsDest)
 {
 	u08 Bytes[8] = {};
 	MemSet(Bytes + 4, 0xC3, 4);
 	array A		 = {4, Bytes};
 	array B		 = {4, Bytes + 4};
-	array Result = CopyArray(A, B);
+	array Result = ArrayCopy(A, B);
 	Assert(Result.Size == A.Size);
 	Assert(Result.Data == A.Data);
 	for (usize I = 0; I < 8; I++) Assert(Bytes[I] == 0xC3);
 }
 
-TEST(CopyArray, HandlesLargerSrc)
+TEST(ArrayCopy, HandlesLargerSrc)
 {
 	u08 Bytes[8] = {};
 	MemSet(Bytes + 4, 0xC3, 4);
 	array A = {2, Bytes};
 	array B = {4, Bytes + 4};
-	CopyArray(A, B);
+	ArrayCopy(A, B);
 	for (usize I = 0; I < 2; I++) Assert(Bytes[I] == 0xC3);
 	for (usize I = 2; I < 4; I++) Assert(!Bytes[I]);
 }
 
-TEST(CopyArray, HandlesLargerDest)
+TEST(ArrayCopy, HandlesLargerDest)
 {
 	u08 Bytes[8] = {};
 	MemSet(Bytes + 4, 0xC3, 4);
 	array A = {4, Bytes};
 	array B = {2, Bytes + 4};
-	CopyArray(A, B);
+	ArrayCopy(A, B);
 	for (usize I = 0; I < 2; I++) Assert(Bytes[I] == 0xC3);
 	for (usize I = 2; I < 4; I++) Assert(!Bytes[I]);
+}
+
+TEST(ArrayOwns, HandlesNullarr)
+{
+	Assert(!ArrayOwns(nullarr, (void *) 0x1234));
+}
+
+TEST(ArrayOwns, TrueIfArrayOwns)
+{
+	Assert(ArrayOwns(LArray(50, (void *) 0x1230), (void *) 0x1234));
+}
+
+TEST(ArrayOwns, FalseIfArrayDoesNotOwn)
+{
+	Assert(!ArrayOwns(LArray(50, (void *) 0x1234), (void *) (0x1234 + 50)));
 }
