@@ -22,7 +22,7 @@ static thread_local context			  G_ContextBase;
 static void
 BeforeEach()
 {
-	if (!G_InitialContext) G_InitialContext = AssertNonnull(G_Context);
+	G_InitialContext = AssertNonnull(G_Context);
 	PushContext(&G_ContextBase);
 }
 

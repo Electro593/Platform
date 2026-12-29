@@ -23,6 +23,3 @@ struct thread {
 	s32 (*Callback)(void *UserData);
 	void *UserData;
 };
-
-void InitContext();
-void DestroyContext();

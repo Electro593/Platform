@@ -16,9 +16,7 @@
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/alloc.h>
-#include <util/basic.h>
 #include <util/context.h>
-#include <util/intrin.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
@@ -157,41 +155,6 @@ Platform_SetEnvParam(string Key, string Value)
 	}
 
 	Platform_SetProcEnvParam(Key, Value);
-}
-
-static void
-DefaultAssert(
-	s32		 ExitCode,
-	location Location,
-	string	 Expression,
-	string	 Message,
-	va_list	 Args
-)
-{
-	Platform_WriteError(
-		FormatAssert(Location, Expression, Message, Args),
-		ExitCode
-	);
-}
-
-void
-InitContext()
-{
-	PushContext(&_G.Context);
-	_G.Context.Allocator	 = CreateBlockAllocator(64 * 1024 * 1024, 0);
-	_G.Context.TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
-	_G.Context.Assert		 = DefaultAssert;
-}
-
-void
-DestroyContext()
-{
-	Assert(GetContext() == &_G.Context);
-	Assert(!AllocStats(_G.Context.Allocator).Used);
-	Assert(!AllocStats(_G.Context.TempAllocator).Used);
-	AllocDestroy(_G.Context.Allocator);
-	AllocDestroy(_G.Context.TempAllocator);
-	PopContext(&_G.Context);
 }
 
 static s32

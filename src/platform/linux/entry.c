@@ -365,7 +365,6 @@ Platform_CEntry()
 	while (Init < __init_array_end) (*Init++)();
 
 	OsInit();
-	InitContext();
 
 	usize HeapSize	 = 8 * 1024 * 1024;
 	vptr  Mem		 = OsAlloc(HeapSize);
@@ -446,8 +445,6 @@ Platform_CEntry()
 	HashMap_Free(&_G.EnvTable);
 
 	Stack_Pop();
-
-	DestroyContext();
 #endif
 
 	OsExit(0);

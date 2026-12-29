@@ -1,6 +1,6 @@
 {
-  "Header Header": {
-    "prefix": ["Header Header"],
+  "Include Header": {
+    "prefix": ["Include Header"],
     "body": [
       "/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *\\",
       "*                                                                             *",
@@ -27,6 +27,25 @@
       "",
       "/** @} */",
       ""
+    ],
+  },
+  "Header Header": {
+    "prefix": ["Header Header"],
+    "body": [
+      "/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *\\",
+      "*                                                                             *",
+      "*  Author: Aria Seiler                                                        *",
+      "*                                                                             *",
+      "*  This program is in the public domain. There is no implied warranty, so     *",
+      "*  use it at your own risk.                                                   *",
+      "*                                                                             *",
+      "\\* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */",
+      "",
+      "#pragma once",
+      "",
+      "#include <shared.h>",
+      "",
+      "$0",
     ],
   },
   "Source Header": {

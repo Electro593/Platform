@@ -807,7 +807,6 @@ exported void
 Platform_Entry()
 {
 	OsInit();
-	InitContext();
 
 	usize HeapSize	 = 8 * 1024 * 1024;
 	vptr  Mem		 = OsAlloc(HeapSize);
@@ -918,8 +917,6 @@ Platform_Entry()
 	HashMap_Free(&_G.EnvTable);
 
 	Stack_Pop();
-
-	DestroyContext();
 #endif
 
 	OsExit(0);

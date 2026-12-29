@@ -236,6 +236,12 @@ BumpAllocReset(bump_alloc * nonnull BumpAlloc)
 static void
 BumpAllocDestroy(bump_alloc * nonnull BumpAlloc)
 {
+#ifdef _DEBUG
+	bump_alloc_frame * nullable Frame = BumpAlloc->Last->LastFrame;
+	Assert(Frame == &BumpAlloc->FirstFrame);
+	Assert(!Frame->Used);
+#endif
+
 	while (BumpAlloc->Last->Prev) FreeLastBlock(BumpAlloc);
 	auto Block = BumpAlloc->Last;
 	OsFree(Block->Data, Block->Capacity + sizeof(*BumpAlloc));

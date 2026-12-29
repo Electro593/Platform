@@ -10,10 +10,31 @@
 #include "context.h"
 
 #include <shared.h>
+#include <util/alloc.h>
 #include <util/basic.h>
 #include <util/context.h>
 
+static context G_ContextBase;
+
 thread_local context * nullable G_Context;
+
+constructor static void
+Init()
+{
+	PushContext(&G_ContextBase);
+	G_Context->Assert		 = HandleDefaultAssert;
+	G_Context->TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
+	G_Context->Allocator	 = CreateBlockAllocator(64 * 1024 * 1024, 0);
+}
+
+destructor static void
+Fini()
+{
+	Assert(GetContext() == &G_ContextBase);
+	AllocDestroy(G_Context->Allocator);
+	AllocDestroy(G_Context->TempAllocator);
+	PopContext(G_Context);
+}
 
 pure context * nonnull
 GetContext()
