@@ -7,7 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "../platform.h"
 #include "egl.h"
 #include "gbm.h"
 #include "wayland.h"

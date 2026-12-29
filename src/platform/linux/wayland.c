@@ -22,6 +22,7 @@
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
+#include <util/thread.h>
 #include <util/vector.h>
 #include <wayland/polyfill/core.h>
 #include <wayland/polyfill/stable_linux_dmabuf_v1.h>
@@ -718,7 +719,7 @@ CreateWaylandDisplay(heap * nonnull Heap)
 	ReleaseZwpLinuxDmabufFeedbackV1State(AssertNonnull(State->DefaultFeedback));
 
 	if (!State->Egl
-		|| !(State->EventThread = CreateThread(HandleEvents, Display)))
+		|| !(State->EventThread = CreateThread(_G.Heap, HandleEvents, Display)))
 	{
 		DestroyWaylandDisplay(Display);
 		return nullptr;

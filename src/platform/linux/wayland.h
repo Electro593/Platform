@@ -13,11 +13,11 @@
 #include "gbm.h"
 
 #include <os.h>
-#include <platform/platform.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <util/string.h>
+#include <util/thread.h>
 #include <util/vector.h>
 #include <wayland/polyfill/stable_linux_dmabuf_v1.h>
 #include <wayland/protocol/core.h>
