@@ -68,7 +68,7 @@ typedef enum alloc_op : u08 {
 	 *
 	 * Data is the frame to pop. Returns nullarr.
 	 */
-	ALLOC_POP  = ALLOC_FRAME | ALLOC_FREE,
+	ALLOC_POP = ALLOC_FRAME | ALLOC_FREE,
 
 	/** Free all memory allocated by this allocator. */
 	ALLOC_RESET = 0x10,
@@ -272,7 +272,7 @@ nodiscard() exported alloc_frame * nullable AllocPush(allocator Allocator);
  * @brief Frees a frame from the allocator's stack.
  *
  * See AllocPush() for details.
- * 
+ *
  * @see #ALLOC_POP
  *
  * @param Allocator The allocator to pop from.
@@ -455,12 +455,11 @@ exported void ResetTemp();
 #define TEMP_FRAME(...)                                            \
 	TEMP_FRAME_(__VA_OPT__(__VA_ARGS__, ) UNIQUE_NAME(TEMP_FRAME))
 #define TEMP_FRAME_(Name, ...) TEMP_FRAME__(Name)
-#define TEMP_FRAME__(Name)                                           \
-	for (                                                            \
-		[[gnu::cleanup(PopTemp)]] alloc_frame *Name	   = PushTemp(), \
-											  *Name##_ = Name;       \
-		Name##_;                                                     \
-		Name##_ = nullptr                                            \
+#define TEMP_FRAME__(Name)                                                 \
+	for (                                                                  \
+		alloc_frame * Name cleanup(PopTemp) = PushTemp(), *Name##_ = Name; \
+		Name##_;                                                           \
+		Name##_ = nullptr                                                  \
 	)
 
 /**

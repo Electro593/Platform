@@ -22,6 +22,13 @@ SliceArray(array Array, usize Offset, usize Size)
 }
 
 array
+ArrayFill(array Dest, u08 Byte)
+{
+	MemSet(AssertNonnull(Dest.Data), Byte, Dest.Size);
+	return Dest;
+}
+
+array
 ArrayCopy(array Dest, array Src)
 {
 	usize Size = MIN(Dest.Size, Src.Size);

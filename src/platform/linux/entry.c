@@ -17,6 +17,7 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/alloc.h>
 #include <util/basic.h>
 #include <util/memory.h>
 #include <util/module.h>
@@ -417,6 +418,8 @@ Platform_CEntry()
 		}
 
 		if (_G.Surface) SwapWaylandBuffers(_G.Surface);
+
+		ResetTemp();
 
 		timestamp EndTime = Platform_GetTimestamp();
 		r64		  Elapsed = Platform_GetSecondsElapsed(StartTime, EndTime);

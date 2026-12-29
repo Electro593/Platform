@@ -17,6 +17,7 @@
 #define nullable	_Nullable
 #define pragma(...) _Pragma(__VA_ARGS__)
 
+#define cleanup(Func)	[[gnu::cleanup(Func)]]
 #define constructor		[[gnu::__constructor__]]
 #define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
 #define destructor		[[gnu::__destructor__]]

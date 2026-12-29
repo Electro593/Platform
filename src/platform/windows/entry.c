@@ -19,6 +19,7 @@
 #include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/alloc.h>
 #include <util/basic.h>
 #include <util/memory.h>
 #include <util/module.h>
@@ -893,6 +894,8 @@ Platform_Entry()
 		}
 
 		WindowsSwapBuffers(DeviceContext);
+
+		ResetTemp();
 
 		s64 EndTime;
 		WindowsQueryPerformanceCounter(&EndTime);

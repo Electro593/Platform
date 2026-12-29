@@ -260,8 +260,7 @@ DefaultAssert(
 	// TODO: String builder
 	string Result;
 	TMP {
-		Result =
-			FStringL("In %s: assertion failed", LocationToString(Location));
+		Result = FStringL("Assertion failed at %s", LocationToString(Location));
 		if (Message.Text)
 			Result = FStringL("%s: %s", Result, FVString(Message, Args));
 

@@ -42,6 +42,7 @@ AllowShortLoopsOnASingleLine: true
 AlwaysBreakBeforeMultilineStrings: true
 AttributeMacros:
   - atomic
+  - cleanup
   - constructor
   - deprecated
   - destructor

@@ -68,18 +68,19 @@ BumpAllocNew(bump_alloc * nonnull BumpAlloc, usize Size, usize Align)
 		BlockData = (usize) OsAlloc(Capacity);
 		if (!BlockData) return nullarr;
 
-#ifdef _DEBUG
-		BumpAlloc->Reserved += Capacity;
-#endif
-
-		Block  = (void *) (BlockData + Capacity) - 1;
+		Block  = (bump_alloc_block *) (BlockData + Capacity) - 1;
 		*Block = (bump_alloc_block){
 			.Data	  = (void *) BlockData,
 			.Prev	  = BumpAlloc->Last,
 			.Capacity = (usize) Block - (usize) BlockData
 		};
 		BumpAlloc->Last = Block;
-		Result.Data		= Block->Data;
+		Result.Data		= (void *) ALIGN_UP(BlockData, Align);
+
+#ifdef _DEBUG
+		BumpAlloc->Reserved += Capacity;
+		Block->LastFrame	 = Block->Prev->LastFrame;
+#endif
 	}
 
 	Block->Size = (usize) Result.Data + Result.Size - BlockData;
@@ -154,21 +155,19 @@ BumpAllocResize(
 static array
 BumpAllocPush(bump_alloc * nonnull BumpAlloc)
 {
-	auto Block = BumpAlloc->Last;
-
 #ifdef _DEBUG
-	bump_alloc_frame Frame = {.Prev = Block->LastFrame};
+	bump_alloc_frame Frame = {.Prev = BumpAlloc->Last->LastFrame};
 
-	Block->LastFrame = &Frame;
+	BumpAlloc->Last->LastFrame = &Frame;
 	array Result =
 		BumpAllocNew(BumpAlloc, sizeof(Frame), alignof(typeof(Frame)));
 	if (!Result.Data) {
-		Block->LastFrame = AssertNonnull(Frame.Prev);
+		BumpAlloc->Last = AssertNonnull(Frame.Prev);
 		return nullarr;
 	}
 
 	ArrayCopy(Result, ArrayT(&Frame));
-	Block->LastFrame = AssertNonnull(Result.Data);
+	BumpAlloc->Last->LastFrame = AssertNonnull(Result.Data);
 	BumpAlloc->TotalFrames++;
 	return Result;
 #else
@@ -276,11 +275,6 @@ BumpAllocStats(bump_alloc * nonnull BumpAlloc, array StatsOut)
 		.TotalFrames	  = BumpAlloc->TotalFrames,
 	};
 
-	while (Block) {
-		Stats.Reserved += Block->Capacity + sizeof(*Block);
-		Block			= Block->Prev;
-	}
-
 	while (Frame) {
 		Stats.Used				 += Frame->Used;
 		Stats.CurrentAllocations += Frame->Allocations;
@@ -291,7 +285,7 @@ BumpAllocStats(bump_alloc * nonnull BumpAlloc, array StatsOut)
 
 	ArrayCopy(StatsOut, ArrayT(&Stats));
 #else
-	MemSet(AssertNonnull(Data.Data), -1, Data.Size);
+	MemSet(AssertNonnull(StatsOut.Data), -1, StatsOut.Size);
 #endif
 }
 

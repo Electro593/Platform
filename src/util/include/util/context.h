@@ -89,7 +89,7 @@ exported void PopContext(const context * restrict nonnull Context);
  */
 #define CTX(Context, ...)                                                \
 	for (                                                                \
-		context Context [[gnu::cleanup(PopContext)]],                    \
+		context Context cleanup(PopContext),                             \
 		*Context##_ =                                                    \
 			(PushContext(&Context) __VA_OPT__(, __VA_ARGS__), &Context); \
 		Context##_;                                                      \

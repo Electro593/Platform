@@ -74,6 +74,26 @@ TEST(SliceArray, ClampsOffset)
 	Assert(!Sliced.Size);
 }
 
+TEST(ArrayFill, FillsTheArrayWithByte)
+{
+	u08	  Bytes[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+	array Arr	   = LArray(ARRAY_COUNT(Bytes), Bytes);
+	array Result   = ArrayFill(Arr, 0x8D);
+	Assert(Result.Size == Arr.Size);
+	Assert(Result.Data == Arr.Data);
+	for (usize I = 0; I < 8; I++) Assert(Bytes[I] == 0x8D);
+}
+
+TEST(ArrayClear, ClearsTheArrayToZero)
+{
+	u08	  Bytes[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+	array Arr	   = LArray(ARRAY_COUNT(Bytes), Bytes);
+	array Result   = ArrayClear(Arr);
+	Assert(Result.Size == Arr.Size);
+	Assert(Result.Data == Arr.Data);
+	for (usize I = 0; I < 8; I++) Assert(!Bytes[I]);
+}
+
 TEST(ArrayCopy, CopiesSrcIntoDestAndReturnsDest)
 {
 	u08 Bytes[8] = {};

@@ -65,6 +65,23 @@ typedef struct array {
 nodiscard() exported array SliceArray(array Array, usize Offset, usize Size);
 
 /**
+ * @brief Fills an array's contents with the given byte.
+ *
+ * @param Dest The array to fill.
+ * @param Byte The byte to fill with.
+ * @return The filled array (Dest).
+ */
+array ArrayFill(array Dest, u08 Byte);
+
+/**
+ * @brief Clears an array's contents to zero.
+ *
+ * @param Dest The array to clear.
+ * @return The cleared array (Dest).
+ */
+#define ArrayClear(Dest) ArrayFill(Dest, 0)
+
+/**
  * @brief Copies one array's data into another.
  *
  * @param Dest The array to copy into.
