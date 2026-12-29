@@ -21,14 +21,15 @@ static bump_alloc_frame * nonnull
 GetFrame(bump_alloc * nonnull BumpAlloc, void * nonnull Data)
 {
 	auto Block = BumpAlloc->Last;
-	while (
-		(usize) Data < (usize) Block->Data
-		|| (usize) Block->Data + Block->Capacity < (usize) Data
-	)
+	while (!ArrayOwns(LArray(Block->Capacity, Block->Data), Data))
 		Block = AssertNonnull(Block->Prev);
 
 	auto Frame = Block->LastFrame;
-	while (Frame->Prev && (usize) Data < (usize) Frame)
+	while (
+		Frame->Prev
+		&& ArrayOwns(LArray(Block->Size, Block->Data), Frame)
+		&& (usize) Data < (usize) Frame
+	)
 		Frame = AssertNonnull(Frame->Prev);
 
 	return Frame;
@@ -59,9 +60,9 @@ BumpAllocNew(bump_alloc * nonnull BumpAlloc, usize Size, usize Align)
 	array Result = {Size, (void *) ALIGN_UP(BlockData + Block->Size, Align)};
 
 	if (BlockData + Block->Capacity < (usize) Result.Data + Size) {
-		usize MetaSize = ALIGN_UP(sizeof(*Block), Align);
 		usize Capacity = AlignOsAllocSize(
-			MAX(Size + MetaSize, BumpAlloc->Last->Capacity),
+			MAX(ALIGN_UP(Size, alignof(typeof(*Block))) + sizeof(*Block),
+				BumpAlloc->Last->Capacity),
 			Align
 		);
 
@@ -176,26 +177,39 @@ BumpAllocPush(bump_alloc * nonnull BumpAlloc)
 }
 
 static void
+FreeLastBlock(bump_alloc * nonnull BumpAlloc)
+{
+	auto  Block		= BumpAlloc->Last;
+	usize BlockSize = Block->Capacity + sizeof(*Block);
+
+#ifdef _DEBUG
+	BumpAlloc->Reserved -= BlockSize;
+#endif
+
+	auto Prev = Block->Prev;
+	OsFree(Block->Data, BlockSize);
+	BumpAlloc->Last = AssertNonnull(Prev);
+}
+
+static void
 BumpAllocPop(bump_alloc * nonnull BumpAlloc, array Data)
 {
 	Assert(!Data.Size);
 	bump_alloc_frame * nonnull Frame = AssertNonnull(Data.Data);
 
-	auto Block = BumpAlloc->Last;
-
 #ifdef _DEBUG
 	BumpAllocFree(BumpAlloc, ArrayT(Frame));
 #endif
 
-	while (Block->Prev) {
-		usize Base = (usize) Block->Data;
-		if (Base <= (usize) Frame && (usize) Frame <= Base + Block->Size) break;
-
-		auto Prev = Block->Prev;
-		OsFree(Block->Data, Block->Capacity + sizeof(*Block));
-		BumpAlloc->Last = Block = AssertNonnull(Prev);
+	while (BumpAlloc->Last->Prev) {
+		usize Base		= (usize) BumpAlloc->Last->Data;
+		usize BlockSize = BumpAlloc->Last->Size;
+		if (Base <= (usize) Frame && (usize) Frame <= Base + BlockSize) break;
+		FreeLastBlock(BumpAlloc);
 	}
-	usize Base = (usize) Block->Data;
+
+	auto  Block = BumpAlloc->Last;
+	usize Base	= (usize) Block->Data;
 	Assert(Base <= (usize) Frame && (usize) Frame <= Base + Block->Size);
 	Block->Size = (usize) Frame - Base;
 
@@ -207,18 +221,8 @@ BumpAllocPop(bump_alloc * nonnull BumpAlloc, array Data)
 static void
 BumpAllocReset(bump_alloc * nonnull BumpAlloc)
 {
+	while (BumpAlloc->Last->Prev) FreeLastBlock(BumpAlloc);
 	auto Block = BumpAlloc->Last;
-	while (Block->Prev) {
-		auto  Prev	   = Block->Prev;
-		usize DataSize = Block->Capacity + sizeof(*Block);
-		OsFree(Block->Data, DataSize);
-
-#ifdef _DEBUG
-		BumpAlloc->Reserved -= DataSize;
-#endif
-
-		Block = AssertNonnull(Prev);
-	}
 	Assert(Block == &BumpAlloc->FirstBlock);
 
 	Block->Size		= 0;
@@ -233,14 +237,8 @@ BumpAllocReset(bump_alloc * nonnull BumpAlloc)
 static void
 BumpAllocDestroy(bump_alloc * nonnull BumpAlloc)
 {
+	while (BumpAlloc->Last->Prev) FreeLastBlock(BumpAlloc);
 	auto Block = BumpAlloc->Last;
-	while (Block->Prev) {
-		auto Prev = Block->Prev;
-		OsFree(Block->Data, Block->Capacity + sizeof(*Block));
-		Block = AssertNonnull(Prev);
-	}
-	Assert(Block == &BumpAlloc->FirstBlock);
-
 	OsFree(Block->Data, Block->Capacity + sizeof(*BumpAlloc));
 }
 

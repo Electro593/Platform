@@ -13,21 +13,22 @@
 #include <util/alloc.h>
 #include <util/array.h>
 
+typedef struct bump_alloc_frame bump_alloc_frame;
+typedef struct bump_alloc_block bump_alloc_block;
+
 #ifdef _DEBUG
-typedef struct bump_alloc_frame {
-	struct bump_alloc_frame * nullable Prev;
+struct bump_alloc_frame {
+	bump_alloc_frame * nullable Prev;
 
 	usize Used;
 	usize Allocations;
-} bump_alloc_frame;
-#else
-typedef struct bump_alloc_frame bump_alloc_frame;
+};
 #endif
 
 /** A single contiguous memory block in a bump allocator. */
-typedef struct bump_alloc_block {
+struct bump_alloc_block {
 	/** The previous block in the stack. */
-	struct bump_alloc_block * nullable Prev;
+	bump_alloc_block * nullable Prev;
 
 	/** The base address of the block. */
 	void * nonnull Data;
@@ -41,7 +42,7 @@ typedef struct bump_alloc_block {
 #ifdef _DEBUG
 	bump_alloc_frame * nonnull LastFrame;
 #endif
-} bump_alloc_block;
+};
 
 /** A bump allocator's metadata. */
 typedef struct bump_alloc {
