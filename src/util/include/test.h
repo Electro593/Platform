@@ -11,12 +11,18 @@
 
 #include <shared.h>
 #include <util/basic.h>
+#include <util/intrin.h>
 #include <util/string.h>
 
 typedef enum test_type {
 	TEST_UNIT,
 	TEST_DATA,
 } test_type;
+
+typedef struct test_result {
+	s32	   ExitCode;
+	string FormattedAssert;
+} test_result;
 
 typedef struct test_def {
 	location Location;
@@ -26,6 +32,8 @@ typedef struct test_def {
 	void (* nullable Before)();
 	void (* nullable After)();
 
+	test_result * nonnull Results;
+
 	test_type Type;
 	union {
 		struct {
@@ -34,8 +42,8 @@ typedef struct test_def {
 		struct {
 			void (* nonnull Test)(const void * nonnull Data);
 			const void * nonnull Data;
+			usize				 Count;
 			usize				 Stride;
-			usize				 Size;
 		} Data;
 	};
 } test_def;
@@ -51,6 +59,7 @@ typedef struct test_def {
 		.Description = STR(#Name),                                      \
 		.Before		 = BEFORE_EACH,                                     \
 		.After		 = AFTER_EACH,                                      \
+		.Results	 = (test_result[1]) {},                             \
 		.Type		 = TEST_UNIT,                                       \
 		.Unit		 = {.Test = Test_##Function##_##Name}               \
 	};                                                                  \
@@ -65,12 +74,25 @@ typedef struct test_def {
 		.Description = STR(#Name),                                        \
 		.Before		 = BEFORE_EACH,                                       \
 		.After		 = AFTER_EACH,                                        \
-		.Type		 = TEST_DATA,                                         \
-		.Data		 = {                                                  \
+		.Results =                                                        \
+			(test_result[ARRAY_COUNT(TestData_##Function##_##Name)]) {},  \
+		.Type = TEST_DATA,                                                \
+		.Data = {                                                         \
 			.Test	= (void *) Test_##Function##_##Name,                  \
 			.Data	= &TestData_##Function##_##Name,                      \
-			.Stride = sizeof(DataType),                                   \
-			.Size	= sizeof(TestData_##Function##_##Name)                \
+			.Count	= ARRAY_COUNT(TestData_##Function##_##Name),          \
+			.Stride = sizeof(DataType)                                    \
 		}                                                                 \
 	};                                                                    \
 	static void Test_##Function##_##Name(const DataType * nonnull Data)
+
+#undef Assert
+#define Assert(Expression, ...)                 \
+	((Expression) ? (void) 0                    \
+				  : (ASSERT_(                   \
+						 0,                     \
+						 STR8(#Expression),     \
+						 MAC_HEAD(__VA_ARGS__), \
+						 MAC_REST(__VA_ARGS__)  \
+					 ),                         \
+					 IntrinBreakpoint()))

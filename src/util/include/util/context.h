@@ -52,7 +52,7 @@ typedef struct context {
  *
  * @return A pointer to the current context.
  */
-pure nodiscard() exported const context * nonnull GetContext();
+pure nodiscard() exported context * nonnull GetContext();
 
 /**
  * @brief Pushes a new thread context entry.
@@ -107,23 +107,34 @@ exported void PopContext(const context * restrict nonnull Context);
  */
 #define TMP CTX (TMP, TMP.Allocator = TMP.TempAllocator)
 
-/**
- * @brief Get the value of the context extension slot at index I.
- *
- * @param I The index of the extension slot. Must not be greater than the max
- * number of extensions.
- * @return The stored extension value.
- */
-exported void * nullable GetContextExtension(usize I);
+DEFINE_SECTION(ctxext, u08)
 
 /**
- * @brief Set the value of the context extension slot at index I.
+ * @brief The total number of registered extensions so far.
  *
- * @param I The index of the extension slot. Must not be greater than the max
- * number of extensions.
- * @param Value The new value to store.
- * @return The previously stored extension value.
+ * @code{.c}
+ * #define MY_EXTENSION_ID CONTEXT_EXTENSION_COUNT
+ * @endcode
  */
-exported void * nullable SetContextExtension(usize I, void * nullable Value);
+#define REGISTER_EXTENSION(Type, Name)                                  \
+	section(ctxext) alignas(1) u08 G_Context##Name##_;                  \
+	static_assert(sizeof(Type) <= sizeof(void *));                      \
+	static inline Type GetContext##Name()                               \
+	{                                                                   \
+		Assert(                                                         \
+			(usize) (&G_Context##Name##_ - SECTION_START(ctxext))       \
+			< ARRAY_COUNT((context) {}.Extensions)                      \
+		);                                                              \
+		return (Type) GetContext()                                      \
+			->Extensions[&G_Context##Name##_ - SECTION_START(ctxext)];  \
+	}                                                                   \
+	static inline Type SetContext##Name(Type Value)                     \
+	{                                                                   \
+		Type Prev = GetContext##Name();                                 \
+		GetContext()                                                    \
+			->Extensions[&G_Context##Name##_ - SECTION_START(ctxext)] = \
+			(void *) Value;                                             \
+		return Prev;                                                    \
+	}
 
 /** @} */

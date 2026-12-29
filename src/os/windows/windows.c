@@ -86,6 +86,13 @@ JoinOsThread(os_thread_handle * nonnull Thread)
 	return (s32) Result;
 }
 
+void
+ExitOsThread(s32 Code)
+{
+	WindowsExitThread(Code);
+	while (1);
+}
+
 extern usize __readgsqword(unsigned long Offset);
 
 void

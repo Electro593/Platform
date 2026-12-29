@@ -30,6 +30,7 @@ extern s32 pthread_create(
 	void * restrict Arg
 );
 extern s32 pthread_join(linux_pthread Thread, void **Retval);
+noreturn extern void pthread_exit(void *Retval);
 #endif
 
 #define X(Id, N, R, ...) exported R Linux##N(__VA_ARGS__);

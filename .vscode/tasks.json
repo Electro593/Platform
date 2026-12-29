@@ -2,26 +2,12 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Configure",
-            "type": "shell",
-            "command": "cmake",
-            "args": [
-                "-B",
-                "build",
-                "-G",
-                "Ninja",
-                "-DCMAKE_C_COMPILER=clang",
-                "-DCMAKE_BUILD_TYPE=Debug"
-            ],
-            "problemMatcher": []
-        },
-        {
-            "label": "Build",
+            "label": "Build Debug",
             "type": "shell",
             "command": "cmake",
             "args": [
                 "--build",
-                "build"
+                "build/debug"
             ],
             "group": {
                 "kind": "build",
@@ -30,12 +16,12 @@
             "problemMatcher": "$gcc"
         },
         {
-            "label": "Build Module",
+            "label": "Build Debug Module",
             "type": "shell",
             "command": "cmake",
             "args": [
                 "--build",
-                "build",
+                "build/debug",
                 "--target",
                 "${input:moduleName}"
             ],
@@ -43,24 +29,28 @@
             "problemMatcher": "$gcc"
         },
         {
+            "label": "Build Release",
             "type": "shell",
-            "label": "Run Program (MS)",
-            "command": ".\\build\\platform.exe",
-            "group": "test"
-        },
-        {
-            "type": "shell",
-            "label": "Run Program (SH)",
-            "command": "chmod +rwx ./build/platform && ./build/platform",
-            "group": "test"
-        },
+            "command": "cmake",
+            "args": [
+                "--build",
+                "build/release"
+            ],
+            "group": "build",
+            "problemMatcher": "$gcc"
+        }
     ],
     "inputs": [
         {
             "id": "moduleName",
             "type": "pickString",
             "description": "Module to build",
-            "options": ["base", "platform", "util", "wayland"]
+            "options": [
+                "base",
+                "platform",
+                "util",
+                "wayland"
+            ]
         }
     ]
 }

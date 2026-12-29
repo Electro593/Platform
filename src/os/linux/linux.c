@@ -94,6 +94,10 @@ JoinOsThread(os_thread_handle * nonnull Thread)
 }
 
 void
+ExitOsThread(s32 Code)
+{ pthread_exit((void *) (usize) Code); }
+
+void
 OsInit()
 { }
 

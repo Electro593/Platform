@@ -65,6 +65,7 @@ exported os_thread_handle * nullable
 CreateOsThread(s32 (*Callback)(void * nullable Data), void * nullable Data);
 pure exported s32 GetOsThreadId();
 exported s32 JoinOsThread(os_thread_handle * nonnull Thread);
+noreturn exported void ExitOsThread(s32 Code);
 
 exported void OsInit();
 noreturn exported void OsExit(s32 Code);

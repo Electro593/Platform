@@ -152,22 +152,24 @@ TEST(CTX, AllowsBreakAndNesting)
 TEST(TMP, SetsAllocatorToTemp)
 {
 	const context *C0 = GetContext();
-	TMP Assert(GetContext()->Allocator.Proc == C0->TempAllocator.Proc);
+	TMP
+		Assert(GetContext()->Allocator.Proc == C0->TempAllocator.Proc);
 	TMP { Assert(GetContext()->Allocator.Data == C0->TempAllocator.Data); }
 	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);
 }
 
+REGISTER_EXTENSION(usize, TestExtension)
+
 TEST(GetContextExtension, GetsTheValueInTheSlot)
 {
-	G_Context->Extensions[1] = (void *) 0x1234;
-	Assert(GetContextExtension(1) == (void *) 0x1234);
+	G_Context->Extensions[0] = (void *) 0x1234;
+	Assert(GetContextTestExtension() == 0x1234);
 }
 
 TEST(SetContextExtension, ReplacesTheValueInTheSlot)
 {
-	G_Context->Extensions[1] = (void *) 0x1234;
+	G_Context->Extensions[0] = (void *) 0x1234;
 
-	auto Prev = SetContextExtension(1, (void *) 0x2345);
-	Assert(Prev == (void *) 0x1234);
-	Assert(GetContextExtension(1) == (void *) 0x2345);
+	Assert(SetContextTestExtension(0x2345) == 0x1234);
+	Assert(GetContextTestExtension() == 0x2345);
 }

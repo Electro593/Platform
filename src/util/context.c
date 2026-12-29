@@ -15,7 +15,7 @@
 
 thread_local context * nullable G_Context;
 
-pure const context * nonnull
+pure context * nonnull
 GetContext()
 { return AssertNonnull(G_Context); }
 
@@ -48,20 +48,4 @@ PopContext(const context * restrict nonnull Context)
 #endif
 
 	G_Context = Context->Parent;
-}
-
-void * nullable
-GetContextExtension(usize I)
-{
-	Assert(I < ARRAY_COUNT(G_Context->Extensions));
-	return G_Context->Extensions[I];
-}
-
-void * nullable
-SetContextExtension(usize I, void * nullable Value)
-{
-	auto Prev = GetContextExtension(I);
-
-	G_Context->Extensions[I] = Value;
-	return Prev;
 }

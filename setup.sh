@@ -7,9 +7,14 @@ ln -snf "$DIR/.clang-format" .clang-format
 ln -snf "$DIR/.clangd" .clangd
 ln -snf "$DIR/CMakeLists.txt" CMakeLists.txt
 
-cmake -B build -G Ninja \
+cmake -B build/debug -G Ninja \
 	-DCMAKE_C_COMPILER=clang \
 	-DCMAKE_BUILD_TYPE=Debug \
 	-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
 
-ln -snf build/compile_commands.json compile_commands.json
+cmake -B build/release -G Ninja \
+	-DCMAKE_C_COMPILER=clang \
+	-DCMAKE_BUILD_TYPE=Release \
+	-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
+
+ln -snf build/debug/compile_commands.json compile_commands.json

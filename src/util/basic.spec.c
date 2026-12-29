@@ -93,10 +93,10 @@ TEST(LocationToString, HandlesTrailingSlashes)
 	Assert(!String_Cmp(Result, STR("module:buzz/file.c:123")));
 }
 
-TEST(HandleAssert, HandlesNoAssert)
+TEST(DispatchAssert, HandlesNoAssert)
 {
 	CTX (Ctx, Ctx.Assert = nullptr)
-		HandleAssert(0, CurrentLocation(), nullstr, nullstr);
+		DispatchAssert(0, CurrentLocation(), nullstr, nullstr);
 }
 
 // TODO: Improve this by redefining Assert to not create a breakpoint
@@ -120,10 +120,10 @@ MockAssert(
 	}
 }
 
-TEST(HandleAssert, CallsAssertWithArgs)
+TEST(DispatchAssert, CallsAssertWithArgs)
 {
 	CTX (Ctx, Ctx.Assert = MockAssert)
-		HandleAssert(
+		DispatchAssert(
 			0,
 			CurrentLocation(),
 			STR8("0 != 1 - 1"),

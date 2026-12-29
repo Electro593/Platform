@@ -1131,6 +1131,7 @@ typedef struct windows_find_data_a {
 
 WINDOWS_DECLARE_HANDLE(windows_hinstance);
 
+typedef void		 windows_void;
 typedef s32			 windows_bool;
 typedef u32			 windows_dword, *windows_lpdword;
 typedef uptr		 windows_ulong_ptr, windows_size_t;
@@ -1170,6 +1171,7 @@ typedef windows_dword (*windows_lpthread_start_routine)(nullable windows_lpvoid
 	X(CloseHandle,			windows_bool,				nonnull windows_handle Object) \
 	X(CreateMutexW,			nullable windows_handle,	nullable windows_lpsecurity_attributes MutexAttributes, windows_bool InitialOwner, nullable windows_lpcwstr Name) \
 	X(CreateThread,			nullable windows_handle,	nullable windows_lpsecurity_attributes ThreadAttributes, windows_size_t StackSize, nonnull windows_lpthread_start_routine StartAddress, nullable windows_lpvoid Parameter, windows_create_thread_flags CreationFlags, nullable windows_lpdword ThreadIdOut) \
+	X(ExitThread,			windows_void,				windows_dword ExitCode) \
 	X(GetCurrentThreadId,	windows_dword) \
 	X(GetExitCodeThread,	windows_bool,				nonnull windows_handle Thread, nonnull windows_lpdword ExitCode) \
 	X(GetProcAddress,		nullable windows_farproc,	nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \

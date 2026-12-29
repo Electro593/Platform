@@ -7,6 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <os.h>
 #include <shared.h>
 #include <test.h>
 #include <util/basic.h>
@@ -16,46 +17,83 @@
 
 DEFINE_SECTION(test, test_def)
 
-static void
-RunTest(test_def Test)
-{
-	auto InitialContext = GetContext();
-	auto Ctx			= *InitialContext;
+REGISTER_EXTENSION(test_result * nonnull, TestResults);
 
+static void
+HandleAssert(
+	s32		 ExitCode,
+	location Location,
+	string	 Expression,
+	string	 Message,
+	va_list	 Args
+)
+{
+	*GetContextTestResults() = (test_result){
+		ExitCode,
+		FormatAssert(Location, Expression, Message, Args)
+	};
+	if (ExitCode) ExitOsThread(ExitCode);
+}
+
+static void
+RunTest(test_def Test, usize I)
+{
 	// TODO: Split description into words
-	string Name = FStringL(
-		"In %s, %s%s",
+	string Description = FStringL(
+		"Testing %s, %s%s",
 		LocationToString(Test.Location),
 		Test.TestName,
 		Test.Description
 	);
+	if (Test.Type == TEST_DATA) FPrintL("%s #%zu...\n", Description, I + 1);
+	else FPrintL("%s...\n", Description);
+
+	SetContextTestResults(&Test.Results[I]);
+
+	if (Test.Before) Test.Before();
 
 	switch (Test.Type) {
-		case TEST_UNIT: {
-			FPrintL("%s...\n", Name);
-			if (Test.Before) Test.Before();
-			Test.Unit.Test();
-			if (Test.After) Test.After();
-		} break;
-
-		case TEST_DATA: {
-			auto Data = Test.Data;
-			for (usize I = 0, O = 0; O < Data.Size; I++, O += Data.Stride) {
-				FPrintL("%s #%zu...\n", Name, I + 1);
-				if (Test.Before) Test.Before();
-				Data.Test((u08 *) Data.Data + O);
-				if (Test.After) Test.After();
-			};
-		} break;
+		case TEST_UNIT: Test.Unit.Test(); break;
+		case TEST_DATA:
+			Test.Data.Test((u08 *) Test.Data.Data + Test.Data.Stride * I);
+			break;
 	}
 
-	Assert(GetContext() == InitialContext);
-	Assert(!MemCmpT(GetContext(), &Ctx));
+	if (Test.After) Test.After();
 }
 
 exported void
 Test()
 {
-	const test_def *Defn = SECTION_START(test);
-	while (Defn < SECTION_END(test)) RunTest(*Defn++);
+	for (auto Test = SECTION_START(test); Test < SECTION_END(test); Test++) {
+		CTX (Ctx, Ctx.Assert = HandleAssert) {
+			// TODO: Multithreaded, 5s timeout
+
+			switch (Test->Type) {
+				case TEST_UNIT: RunTest(*Test, 0); break;
+				case TEST_DATA:
+					for (usize I = 0; I < Test->Data.Count; I++)
+						RunTest(*Test, I);
+					break;
+			}
+
+			Assert(GetContext() == &Ctx);
+		}
+	}
+
+	for (auto Test = SECTION_START(test); Test < SECTION_END(test); Test++) {
+		CTX (Ctx, Ctx.Assert = HandleAssert) {
+			// TODO: Multithreaded, 5s timeout
+
+			switch (Test->Type) {
+				case TEST_UNIT: RunTest(*Test, 0); break;
+				case TEST_DATA:
+					for (usize I = 0; I < Test->Data.Count; I++)
+						RunTest(*Test, I);
+					break;
+			}
+
+			Assert(GetContext() == &Ctx);
+		}
+	}
 }

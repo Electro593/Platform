@@ -27,95 +27,6 @@ static void
 Platform_Stub(void)
 { }
 
-// These are simple implementations of various util functions that we need
-// to have access to before we load the util module.
-
-typedef struct _platform_buf {
-	usize Size;
-	usize Capacity;
-	c08	 *Data;
-} _platform_buf;
-
-#define _BufInit(BUF, SIZE)                                                    \
-	c08			  _##BUF##Data[SIZE];                                          \
-	_platform_buf BUF = {.Size = 0, .Capacity = (SIZE), .Data = _##BUF##Data};
-
-string
-_BufToStr(_platform_buf *Buf)
-{
-	if (!Buf || !Buf->Data) return EString();
-
-	return (string){
-		.Text	  = Buf->Data,
-		.Encoding = STRING_ENCODING_ASCII,
-		.Length	  = Buf->Size,
-	};
-}
-
-void
-_ChrToBuf(_platform_buf *Buf, char Char)
-{
-	if (!Buf || !Buf->Data) return;
-	if (Buf->Size < Buf->Capacity) Buf->Data[Buf->Size++] = Char;
-}
-
-void
-_StrToBuf(_platform_buf *Buf, const char *Str)
-{
-	if (!Buf || !Buf->Data) return;
-	while (*Str && Buf->Size < Buf->Capacity) _ChrToBuf(Buf, *Str++);
-}
-
-void
-_IntToBuf(_platform_buf *Buf, usize Value, u08 Radix)
-{
-	if (!Buf || !Buf->Data) return;
-	if (!Radix || Radix > 16) return;
-
-	static const char *Encoding = "0123456789abcdef";
-
-	if (Radix == 16) _StrToBuf(Buf, "0x");
-	else if (Radix == 8) _StrToBuf(Buf, "0");
-	else if (Radix == 2) _StrToBuf(Buf, "0b");
-
-	usize ValueCpy = Value;
-	usize Len	   = 0;
-	do {
-		ValueCpy /= Radix;
-		Len++;
-	} while (ValueCpy);
-
-	usize NewSize = Buf->Size;
-	for (usize I = 0; I < Len; I++) {
-		usize Idx = Buf->Size + Len - I - 1;
-		if (Idx < Buf->Capacity) {
-			Buf->Data[Idx] = Encoding[Value % Radix];
-			NewSize++;
-		}
-		Value /= Radix;
-	}
-
-	Buf->Size = NewSize;
-}
-
-vptr
-memset(vptr D, u08 B, usize Bytes)
-{
-	Mem_Set(D, B, Bytes);
-	return D;
-}
-
-vptr
-memcpy(vptr D, vptr S, usize Bytes)
-{
-	Mem_Cpy(D, S, Bytes);
-	return D;
-}
-
-s08
-memcmp(vptr A, vptr B, usize Bytes)
-{ return Mem_Cmp(A, B, Bytes); }
-
 void
 Platform_UnloadModule(platform_module *Module)
 {
@@ -257,28 +168,10 @@ DefaultAssert(
 	va_list	 Args
 )
 {
-	// TODO: String builder
-	string Result;
-	TMP {
-		Result = FStringL("Assertion failed at %s", LocationToString(Location));
-		if (Message.Text)
-			Result = FStringL("%s: %s", Result, FVString(Message, Args));
-
-		if (Expression.Text) {
-			auto Carets = AllocTemp(String_GetCount(&Expression));
-			MemSet(AssertNonnull(Carets.Data), '^', Carets.Size);
-			Result = FStringL(
-				"%s\n\n\t%s\n\t%s\n",
-				Result,
-				Expression,
-				STRB(Carets)
-			);
-		}
-
-		Result = FStringL("%s\n", Result);
-	}
-
-	Platform_WriteError(Result, ExitCode);
+	Platform_WriteError(
+		FormatAssert(Location, Expression, Message, Args),
+		ExitCode
+	);
 }
 
 void

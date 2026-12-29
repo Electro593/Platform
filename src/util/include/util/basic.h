@@ -35,7 +35,7 @@ typedef struct location {
 
 /**
  * @brief Triggers an assertion.
- * @see HandleAssert()
+ * @see DispatchAssert()
  */
 typedef void (*basic_Assert)(
 	s32		 ExitCode,
@@ -57,6 +57,21 @@ typedef void (*basic_Assert)(
 exported string LocationToString(location Location);
 
 /**
+ * @brief Makes a simple string describing the assertion.
+ *
+ * @param Location The location where the assertion failed.
+ * @param Expression The failed expression which triggered the assertion.
+ * @param Message The reason for the assertion.
+ * @param Args Variadic arguments to be formatted by Message.
+ */
+exported string FormatAssert(
+	location Location,
+	string	 Expression,
+	string	 Message,
+	va_list	 Args
+);
+
+/**
  * @brief Calls the current assertion handler, if applicable.
  *
  * This assumes any asserted check has already failed.
@@ -65,9 +80,9 @@ exported string LocationToString(location Location);
  * @param Location The location where the assertion failed.
  * @param Expression The failed expression which triggered the assertion.
  * @param Message The reason for the assertion.
- * @param Args Variadic arguments to be formatted by Message.
+ * @param ... Variadic arguments to be formatted by Message.
  */
-exported void HandleAssert(
+exported void DispatchAssert(
 	s32		 ExitCode,
 	location Location,
 	string	 Expression,
@@ -76,7 +91,7 @@ exported void HandleAssert(
 );
 
 #define ASSERT_(X, E, M, ...)                                        \
-	HandleAssert(                                                    \
+	DispatchAssert(                                                  \
 		X,                                                           \
 		CurrentLocation(),                                           \
 		E,                                                           \

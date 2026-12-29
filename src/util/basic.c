@@ -8,6 +8,7 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include <shared.h>
+#include <util/alloc.h>
 #include <util/basic.h>
 #include <util/context.h>
 #include <util/intrin.h>
@@ -49,6 +50,31 @@ LocationToString(location Location)
 	return FStringL("%s", Result);
 }
 
+string
+FormatAssert(location Location, string Expression, string Message, va_list Args)
+{
+	// TODO: String builder
+	string Result;
+	TMP {
+		Result = FStringL("Assertion failed at %s", LocationToString(Location));
+		if (Message.Text)
+			Result = FStringL("%s: %s", Result, FVString(Message, Args));
+
+		if (Expression.Text) {
+			auto Carets = AllocTemp(String_GetCount(&Expression));
+			MemSet(AssertNonnull(Carets.Data), '^', Carets.Size);
+			Result = FStringL(
+				"%s\n\n\t%s\n\t%s\n",
+				Result,
+				Expression,
+				STRB(Carets)
+			);
+		}
+	}
+
+	return FStringL("%s\n", Result);
+}
+
 static void
 HandleNestedAssert(
 	unused s32		ExitCode,
@@ -60,7 +86,7 @@ HandleNestedAssert(
 { IntrinBreakpoint(); }
 
 void
-HandleAssert(
+DispatchAssert(
 	s32		 ExitCode,
 	location Location,
 	string	 Expression,
