@@ -30,24 +30,24 @@ RunTest(test_def Test)
 		Test.Description
 	);
 
-	if (Test.Before) Test.Before();
-
 	switch (Test.Type) {
 		case TEST_UNIT: {
 			FPrintL("%s...\n", Name);
+			if (Test.Before) Test.Before();
 			Test.Unit.Test();
+			if (Test.After) Test.After();
 		} break;
 
 		case TEST_DATA: {
 			auto Data = Test.Data;
 			for (usize I = 0, O = 0; O < Data.Size; I++, O += Data.Stride) {
 				FPrintL("%s #%zu...\n", Name, I + 1);
+				if (Test.Before) Test.Before();
 				Data.Test((u08 *) Data.Data + O);
+				if (Test.After) Test.After();
 			};
 		} break;
 	}
-
-	if (Test.After) Test.After();
 
 	Assert(GetContext() == InitialContext);
 	Assert(!MemCmpT(GetContext(), &Ctx));

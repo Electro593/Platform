@@ -19,18 +19,25 @@ alloc_caps
 AllocCaps(allocator Allocator)
 {
 	alloc_caps Caps = {};
-	array	   Arr	= {sizeof(Caps), (u08 *) &Caps};
+	if (!Allocator.Proc) return Caps;
+	array Arr = {sizeof(Caps), (u08 *) &Caps};
 	Allocator.Proc(Allocator.Data, ALLOC_CAPS, Arr, 0, 0);
 	return Caps;
 }
 
 array
 AllocNew(allocator Allocator, usize Size, usize Align)
-{ return Allocator.Proc(Allocator.Data, ALLOC_NEW, nullarr, Size, Align); }
+{
+	if (!Allocator.Proc) return nullarr;
+	return Allocator.Proc(Allocator.Data, ALLOC_NEW, nullarr, Size, Align);
+}
 
 array
 AllocResize(allocator Allocator, array Data, usize Size, usize Align)
 {
+	if (!Allocator.Proc) return nullarr;
+	Assert(AllocOwns(Allocator, Data));
+
 	array New = Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align);
 	if (New.Data) return New;
 
@@ -42,15 +49,23 @@ AllocResize(allocator Allocator, array Data, usize Size, usize Align)
 
 void
 AllocFree(allocator Allocator, array Data)
-{ Allocator.Proc(Allocator.Data, ALLOC_FREE, Data, 0, 0); }
+{
+	if (!Allocator.Proc) return;
+	Assert(AllocOwns(Allocator, Data));
+	Allocator.Proc(Allocator.Data, ALLOC_FREE, Data, 0, 0);
+}
 
 alloc_frame * nullable
 AllocPush(allocator Allocator)
-{ return Allocator.Proc(Allocator.Data, ALLOC_PUSH, nullarr, 0, 0).Data; }
+{
+	if (!Allocator.Proc) return nullptr;
+	return Allocator.Proc(Allocator.Data, ALLOC_PUSH, nullarr, 0, 0).Data;
+}
 
 void
 AllocPop(allocator Allocator, alloc_frame * nullable Frame)
 {
+	if (!Allocator.Proc) return;
 	if (!Frame) return;
 	array Arr = EArray(Frame);
 	Allocator.Proc(Allocator.Data, ALLOC_POP, Arr, 0, 0);
@@ -58,21 +73,31 @@ AllocPop(allocator Allocator, alloc_frame * nullable Frame)
 
 void
 AllocReset(allocator Allocator)
-{ Allocator.Proc(Allocator.Data, ALLOC_RESET, nullarr, 0, 0); }
+{
+	if (!Allocator.Proc) return;
+	Allocator.Proc(Allocator.Data, ALLOC_RESET, nullarr, 0, 0);
+}
 
 void
 AllocDestroy(allocator Allocator)
-{ Allocator.Proc(Allocator.Data, ALLOC_DESTROY, nullarr, 0, 0); }
+{
+	if (!Allocator.Proc) return;
+	Allocator.Proc(Allocator.Data, ALLOC_DESTROY, nullarr, 0, 0);
+}
 
 pure bool
 AllocOwns(allocator Allocator, array Data)
-{ return Allocator.Proc(Allocator.Data, ALLOC_OWNS, Data, 0, 0).Data; }
+{
+	if (!Allocator.Proc) return false;
+	return Allocator.Proc(Allocator.Data, ALLOC_OWNS, Data, 0, 0).Data;
+}
 
 pure alloc_stats
 AllocStats(allocator Allocator)
 {
 	alloc_stats Stats = {};
-	array		Arr	  = {sizeof(Stats), (u08 *) &Stats};
+	if (!Allocator.Proc) return Stats;
+	array Arr = {sizeof(Stats), (u08 *) &Stats};
 	Allocator.Proc(Allocator.Data, ALLOC_STATS, Arr, 0, 0);
 	return Stats;
 }

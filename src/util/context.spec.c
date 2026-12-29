@@ -157,15 +157,6 @@ TEST(TMP, SetsAllocatorToTemp)
 	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);
 }
 
-TEST(NOTMP, SetsTempToAllocator)
-{
-	const context *C0 = GetContext();
-	NOTMP
-	Assert(C0->Allocator.Proc == GetContext()->TempAllocator.Proc);
-	NOTMP { Assert(C0->Allocator.Data == GetContext()->TempAllocator.Data); }
-	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);
-}
-
 TEST(GetContextExtension, GetsTheValueInTheSlot)
 {
 	G_Context->Extensions[1] = (void *) 0x1234;

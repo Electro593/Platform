@@ -103,20 +103,9 @@ exported void PopContext(const context * restrict nonnull Context);
  * Useful for having library functions allocate onto the temporary allocator
  * even if they call Alloc().
  *
- * Due to variable shadowing, avoid nesting TMP or NOTMP.
+ * Due to variable shadowing, avoid nesting TMP.
  */
 #define TMP CTX (TMP, TMP.Allocator = TMP.TempAllocator)
-
-/**
- * @brief Sets the temp allocator to the default allocator for the following
- * block.
- *
- * Useful for having temporary library allocations, such as string.c functions,
- * use the default allocator instead.
- *
- * Due to variable shadowing, avoid nesting #TMP or #NOTMP.
- */
-#define NOTMP CTX (NOTMP, NOTMP.TempAllocator = NOTMP.Allocator)
 
 /**
  * @brief Get the value of the context extension slot at index I.

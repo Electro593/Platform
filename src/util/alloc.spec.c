@@ -118,10 +118,50 @@ AssertAllocState(array Data, usize Size, usize Align, array Result)
 	Assert(G_TestAlloc.Result.Size == Result.Size);
 }
 
-#undef BEFORE_EACH
-#define BEFORE_EACH InitAlloc
+TEST(AllocProc, HandlesNull)
+{
+	allocator Allocator = {};
+
+	auto Caps = AllocCaps(Allocator);
+	Assert(!Caps.Multithreaded);
+	Assert(!Caps.Resizeable);
+	Assert(!Caps.SupportedOps);
+	Assert(!Caps.DefaultAlign);
+
+	auto Stats = AllocStats(Allocator);
+	Assert(!MemCmpT(&Stats, &(alloc_stats){}));
+
+	array Arr = AllocNew(Allocator, 64, 0);
+	Assert(!Arr.Data);
+	Assert(!Arr.Size);
+
+	Arr = AllocResize(Allocator, Arr, 128, 0);
+	Assert(!Arr.Data);
+	Assert(!Arr.Size);
+
+	Assert(!AllocOwns(Allocator, Arr));
+
+	AllocFree(Allocator, Arr);
+
+	auto Frame = AllocPush(Allocator);
+	Assert(!Frame);
+
+	AllocPop(Allocator, Frame);
+
+	AllocReset(Allocator);
+
+	AllocDestroy(Allocator);
+}
+
 #undef AFTER_EACH
 #define AFTER_EACH ResetAlloc
+
+static void
+ResetAlloc()
+{ PopContext(&G_ContextBase); }
+
+#undef BEFORE_EACH
+#define BEFORE_EACH InitAlloc
 
 static void
 InitAlloc()
@@ -131,10 +171,6 @@ InitAlloc()
 	G_Allocator				= (allocator){&G_TestAlloc, TestAllocProc};
 	G_ContextBase.Allocator = G_Allocator;
 }
-
-static void
-ResetAlloc()
-{ PopContext(&G_ContextBase); }
 
 TEST(AllocCaps, CallsCaps)
 {
