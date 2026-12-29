@@ -139,7 +139,7 @@ Heap_Init(vptr MemBase, u64 Size)
 	Assert(Size - HeaderSize < (1ull << 46));
 
 	heap *Heap = MemBase;
-	CreateMutex(&Heap->Mutex);
+	CreateOsMutex(&Heap->Mutex);
 
 	heap_handle *NullUsedHandle = Heap->Handles;
 	NullUsedHandle->Data		= (u08 *) NullUsedHandle;
@@ -226,7 +226,7 @@ heap_handle *
 _Heap_Allocate(heap *Heap, u32 Size, b08 Anchored)
 {
 	Assert(Heap);
-	LockMutex(&Heap->Mutex);
+	LockOsMutex(&Heap->Mutex);
 
 	heap_handle *Handles = Heap->Handles;
 	heap_handle *Handle	 = NULL;
@@ -268,7 +268,7 @@ _Heap_Allocate(heap *Heap, u32 Size, b08 Anchored)
 
 	Heap_AllocateBlock(Heap, Handle, Size);
 
-	UnlockMutex(&Heap->Mutex);
+	UnlockOsMutex(&Heap->Mutex);
 	return Handle;
 }
 
@@ -293,7 +293,7 @@ Heap_Resize(heap_handle *Handle, u32 NewSize)
 	Assert(Handle);
 
 	heap *Heap = Heap_GetHeap(Handle);
-	LockMutex(&Heap->Mutex);
+	LockOsMutex(&Heap->Mutex);
 
 	if (NewSize <= Handle->Size + Handle->Offset) {
 		Handle->Offset += (s64) Handle->Size - (s64) NewSize;
@@ -306,7 +306,7 @@ Heap_Resize(heap_handle *Handle, u32 NewSize)
 		Mem_Cpy(Handle->Data, PrevData, PrevSize);
 	}
 
-	UnlockMutex(&Heap->Mutex);
+	UnlockOsMutex(&Heap->Mutex);
 }
 
 void
@@ -324,7 +324,7 @@ Heap_Free(heap_handle *Handle)
 
 	heap		*Heap	 = Heap_GetHeap(Handle);
 	heap_handle *Handles = Heap->Handles;
-	LockMutex(&Heap->Mutex);
+	LockOsMutex(&Heap->Mutex);
 
 	Heap_FreeBlock(Heap, Handle);
 
@@ -362,7 +362,7 @@ Heap_Free(heap_handle *Handle)
 		Handles[Handle->PrevFree].NextFree = Handle->Index;
 	}
 
-	UnlockMutex(&Heap->Mutex);
+	UnlockOsMutex(&Heap->Mutex);
 }
 
 void
@@ -374,7 +374,7 @@ Heap_FreeA(vptr Data)
 void
 Heap_Dump(heap *Heap)
 {
-	LockMutex(&Heap->Mutex);
+	LockOsMutex(&Heap->Mutex);
 
 	file_handle FileHandle;
 	Platform_OpenFile(&FileHandle, "heap_dump.txt", FILE_WRITE);
@@ -601,7 +601,7 @@ Heap_Dump(heap *Heap)
 	}
 	Stack_Pop();
 
-	UnlockMutex(&Heap->Mutex);
+	UnlockOsMutex(&Heap->Mutex);
 }
 
 stack *
@@ -613,7 +613,7 @@ Stack_Init(vptr Mem, usize Size)
 	Result->Size		= Size - sizeof(stack);
 	Result->FirstMarker = NULL;
 	Result->Cursor		= (u08 *) Mem + sizeof(stack);
-	CreateMutex(&Result->Mutex);
+	CreateOsMutex(&Result->Mutex);
 
 	return Result;
 }

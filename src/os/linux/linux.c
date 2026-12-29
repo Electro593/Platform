@@ -37,14 +37,14 @@ GetPageSize()
 { return G_Os.PageSize; }
 
 bool
-CreateMutex(mutex_handle * nonnull MutexOut)
+CreateOsMutex(os_mutex_handle * nonnull MutexOut)
 {
-	*MutexOut = (mutex_handle){};
+	*MutexOut = (os_mutex_handle){};
 	return true;
 }
 
 void
-LockMutex(mutex_handle * nonnull Mutex)
+LockOsMutex(os_mutex_handle * nonnull Mutex)
 {
 	atomic u32 *Value = &Mutex->Value;
 
@@ -61,7 +61,7 @@ LockMutex(mutex_handle * nonnull Mutex)
 }
 
 void
-UnlockMutex(mutex_handle * nonnull Mutex)
+UnlockOsMutex(os_mutex_handle * nonnull Mutex)
 {
 	atomic u32 *Value = &Mutex->Value;
 	if (AtomicExchange(Value, 0) == 2)
@@ -69,7 +69,7 @@ UnlockMutex(mutex_handle * nonnull Mutex)
 }
 
 void
-DestroyMutex(unused mutex_handle * nonnull Mutex)
+DestroyOsMutex(unused os_mutex_handle * nonnull Mutex)
 { Mutex->Value = 0; }
 
 os_thread_handle * nullable

@@ -461,7 +461,7 @@ AcquireZwpLinuxDmabufFeedbackV1State(
 	zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker
 )
 {
-	LockMutex(&Tracker->Lock);
+	LockOsMutex(&Tracker->Lock);
 	return &Tracker->State;
 }
 
@@ -469,7 +469,7 @@ void
 ReleaseZwpLinuxDmabufFeedbackV1State(
 	zwp_linux_dmabuf_v1_feedback_tracker * nonnull Tracker
 )
-{ UnlockMutex(&Tracker->Lock); }
+{ UnlockOsMutex(&Tracker->Lock); }
 
 zwp_linux_buffer_params_v1 * nullable
 CreateZwpLinuxDmabufV1BufferParams(

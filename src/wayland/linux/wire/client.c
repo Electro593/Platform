@@ -389,9 +389,8 @@ CreateRingBuffer(void *Data, usize PageSize, usize PageCount)
 	LinuxClose(Fd);
 	return Buffer1;
 
-cleanup:
-	if (Buffer2 && (usize) Buffer2 < (usize) -LINUX_MAX_ERRNO)
-		LinuxMUnmap(Buffer2, BufferSize);
+	cleanup : if (Buffer2 && (usize) Buffer2 < (usize) -LINUX_MAX_ERRNO)
+				  LinuxMUnmap(Buffer2, BufferSize);
 	if (Buffer1 && (usize) Buffer1 < (usize) -LINUX_MAX_ERRNO)
 		LinuxMUnmap(Buffer1, BufferSize);
 	LinuxClose(Fd);
@@ -673,13 +672,13 @@ DestroyClient(client *Client)
 	}
 	UnlockIn(Client);
 
-	LockMutex(&Client->OutLock);
+	LockOsMutex(&Client->OutLock);
 	Assert(Client->OutFilesBase % sizeof(linux_fd) == 0);
 	Assert(Client->OutFilesSize % sizeof(linux_fd) == 0);
 	for (usize I = 0; I < Client->OutFilesSize / sizeof(linux_fd); I++)
 		LinuxClose(((linux_fd *) (Client->OutFiles + Client->OutFilesBase))[I]);
 	Client->OutFilesSize = 0;
-	UnlockMutex(&Client->OutLock);
+	UnlockOsMutex(&Client->OutLock);
 
 	ReleaseQueue(Client->DefaultQueue, true);
 }
@@ -703,10 +702,10 @@ void
 RegisterInterface(client *Client, const wl_interface *Interface)
 {
 	Assert(Interface);
-	LockMutex(&Client->RegistrationLock);
+	LockOsMutex(&Client->RegistrationLock);
 
 	if (FindInterface(Client, Interface->Name)) {
-		UnlockMutex(&Client->RegistrationLock);
+		UnlockOsMutex(&Client->RegistrationLock);
 		return;
 	}
 
@@ -721,14 +720,14 @@ RegisterInterface(client *Client, const wl_interface *Interface)
 			"cannot register more than %zu custom interfaces",
 			MaxInterfaces
 		);
-		UnlockMutex(&Client->RegistrationLock);
+		UnlockOsMutex(&Client->RegistrationLock);
 		return;
 	}
 
 	Client->RegisteredInterfaces[Count] = Interface;
 	AtomicFetchAdd(&Client->RegisteredInterfaceCount, 1, ATOMIC_FENCE_STORE);
 
-	UnlockMutex(&Client->RegistrationLock);
+	UnlockOsMutex(&Client->RegistrationLock);
 }
 
 const wl_interface *
@@ -871,9 +870,9 @@ bool
 Flush(client *Client, timeout Timeout)
 {
 	Assert(Client);
-	LockMutex(&Client->OutLock);
+	LockOsMutex(&Client->OutLock);
 	s32 Result = 0;
 	if (Client->OutWordsSize) Result = FlushInternal(Client, Timeout);
-	UnlockMutex(&Client->OutLock);
+	UnlockOsMutex(&Client->OutLock);
 	return Result == 0;
 }

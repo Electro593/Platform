@@ -12,8 +12,8 @@
 #include "event.h"
 #include "timeout.h"
 
-#include <os.h>
 #include <shared.h>
+#include <util/thread.h>
 #include <wayland/wire.h>
 
 struct client;

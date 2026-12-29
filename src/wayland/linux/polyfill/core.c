@@ -170,10 +170,10 @@ DestroyWlOutputTracker(wl_output_tracker * nullable Tracker)
 const wl_output_state * nonnull
 AcquireWlOutputState(wl_output_tracker * nonnull Tracker)
 {
-	LockMutex(&Tracker->Lock);
+	LockOsMutex(&Tracker->Lock);
 	return &Tracker->State;
 }
 
 void
 ReleaseWlOutputState(wl_output_tracker * nonnull Tracker)
-{ UnlockMutex(&Tracker->Lock); }
+{ UnlockOsMutex(&Tracker->Lock); }

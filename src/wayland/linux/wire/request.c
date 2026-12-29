@@ -407,7 +407,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 	Assert(Opcode < Object->Wl.Interface->RequestCount);
 
 	client *Client = ObjectClient(Object);
-	LockMutex(&Client->OutLock);
+	LockOsMutex(&Client->OutLock);
 
 	request Request = {
 		.Client	  = Client,
@@ -554,7 +554,7 @@ HandleRequestV(const object *Object, u16 Opcode, va_list List)
 	}
 	VA_End(Args);
 
-	UnlockMutex(&Client->OutLock);
+	UnlockOsMutex(&Client->OutLock);
 
 	VA_Copy(Args, List);
 	DebugRequest(Client, WL_DEBUG_REQUEST_QUEUED, &Request, Args);

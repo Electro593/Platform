@@ -14,6 +14,7 @@
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>
+#include <util/thread.h>
 #include <wayland/polyfill/stable_linux_dmabuf_v1.h>
 #include <wayland/protocol/core.h>
 #include <wayland/protocol/stable_linux_dmabuf_v1.h>

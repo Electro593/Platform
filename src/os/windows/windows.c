@@ -47,7 +47,7 @@ GetPageSize()
 { return 4096; }
 
 bool
-CreateMutex(mutex_handle * nonnull MutexOut)
+CreateOsMutex(os_mutex_handle * nonnull MutexOut)
 {
 	auto Handle = WindowsCreateMutexW(nullptr, false, nullptr);
 	if (Handle) MutexOut->Handle = (void *) Handle;
@@ -55,15 +55,15 @@ CreateMutex(mutex_handle * nonnull MutexOut)
 }
 
 void
-LockMutex(mutex_handle * nonnull Mutex)
+LockOsMutex(os_mutex_handle * nonnull Mutex)
 { WindowsWaitForSingleObject(Mutex->Handle, WINDOWS_INFINITE); }
 
 void
-UnlockMutex(mutex_handle * nonnull Mutex)
+UnlockOsMutex(os_mutex_handle * nonnull Mutex)
 { WindowsReleaseMutex(Mutex->Handle); }
 
 void
-DestroyMutex(mutex_handle * nonnull Mutex)
+DestroyOsMutex(os_mutex_handle * nonnull Mutex)
 { WindowsCloseHandle(Mutex->Handle); }
 
 os_thread_handle * nullable

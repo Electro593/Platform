@@ -9,9 +9,9 @@
 
 #pragma once
 
-#include <os.h>
 #include <shared.h>
 #include <util/memory.h>
+#include <util/thread.h>
 #include <wayland/polyfill/core.h>
 #include <wayland/protocol/core.h>
 

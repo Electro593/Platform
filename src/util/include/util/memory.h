@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include <platform/shared.h>
+#include <os.h>
 #include <shared.h>
 
 #define ALLOC_ALIGN_EXP (SIZE_ALIGN_EXP + 1)
@@ -32,16 +32,16 @@ typedef struct heap_handle {
 } heap_handle;
 
 typedef struct {
-	mutex_handle Mutex;
+	os_mutex_handle Mutex;
 
 	heap_handle Handles[];
 } heap;
 
 typedef struct stack {
-	mutex_handle Mutex;
-	usize		 Size;
-	u08			*Cursor;
-	vptr		*FirstMarker;
+	os_mutex_handle Mutex;
+	usize			Size;
+	u08			   *Cursor;
+	vptr		   *FirstMarker;
 } stack;
 
 exported vptr Mem_Set(vptr Dest, s32 Data, usize Size);

@@ -84,7 +84,7 @@ queue *
 AcquireObjectQueue(const object *Object)
 {
 	client *Client = ObjectClient(Object);
-	LockMutex(&Client->QueueLock);
+	LockOsMutex(&Client->QueueLock);
 
 	queue	 *Queue	  = nullptr, *Redirect;
 	wl_queue *WlQueue = AtomicFetch(&Object->Wl.Queue, ATOMIC_FENCE_NONE);
@@ -94,7 +94,7 @@ AcquireObjectQueue(const object *Object)
 		AcquireQueue(Queue);
 	}
 
-	UnlockMutex(&Client->QueueLock);
+	UnlockOsMutex(&Client->QueueLock);
 	return Queue;
 }
 
@@ -117,11 +117,11 @@ LinkObjectQueue(object *Object, queue *Queue)
 	if (!Queue) Queue = Client->DefaultQueue;
 	AcquireQueue(Queue);
 
-	LockMutex(&Client->QueueLock);
+	LockOsMutex(&Client->QueueLock);
 	wl_queue *OldQueue = AtomicFetch(&Object->Wl.Queue, ATOMIC_FENCE_NONE);
 	if (OldQueue)
 		AtomicStore((wl_queue * atomic *) &Object->Wl.Queue, &Queue->Wl);
-	UnlockMutex(&Client->QueueLock);
+	UnlockOsMutex(&Client->QueueLock);
 
 	ReleaseQueue(OldQueue ? ToQueue(OldQueue) : Queue, false);
 }
@@ -131,13 +131,13 @@ UnlinkObjectQueue(object *Object)
 {
 	client *Client = ObjectClient(Object);
 
-	LockMutex(&Client->QueueLock);
+	LockOsMutex(&Client->QueueLock);
 	wl_queue *WlQueue = AtomicExchange(
 		(wl_queue * atomic *) &Object->Wl.Queue,
 		nullptr,
 		ATOMIC_FENCE_NONE
 	);
-	UnlockMutex(&Client->QueueLock);
+	UnlockOsMutex(&Client->QueueLock);
 
 	return WlQueue ? ToQueue(WlQueue) : nullptr;
 }
@@ -235,11 +235,11 @@ GetUnpackedInterface(client *Client, usize Offset)
 u32
 AllocateObjectId(client *Client)
 {
-	LockMutex(&Client->IdLock);
+	LockOsMutex(&Client->IdLock);
 
 	object_id_range *Range = Client->FreeIds;
 	if (!Range) {
-		UnlockMutex(&Client->IdLock);
+		UnlockOsMutex(&Client->IdLock);
 		ObjectError(
 			&Client->Display->Object,
 			WL_CLIENT_ERROR_TOO_MANY_OBJECTS,
@@ -258,14 +258,14 @@ AllocateObjectId(client *Client)
 		Range->Start++;
 	}
 
-	UnlockMutex(&Client->IdLock);
+	UnlockOsMutex(&Client->IdLock);
 	return Id;
 }
 
 static void
 FreeObjectIdImmediately(client *Client, u32 Id)
 {
-	LockMutex(&Client->IdLock);
+	LockOsMutex(&Client->IdLock);
 
 	object_id_range **Range = &Client->FreeIds;
 	while (*Range && (*Range)->End + 1 < Id) Range = &(*Range)->Next;
@@ -280,7 +280,7 @@ FreeObjectIdImmediately(client *Client, u32 Id)
 				"failed to allocate %zu bytes for object id range",
 				sizeof(*NewRange)
 			);
-			UnlockMutex(&Client->IdLock);
+			UnlockOsMutex(&Client->IdLock);
 			return;
 		}
 
@@ -300,7 +300,7 @@ FreeObjectIdImmediately(client *Client, u32 Id)
 		(*Range)->Start--;
 	}
 
-	UnlockMutex(&Client->IdLock);
+	UnlockOsMutex(&Client->IdLock);
 }
 
 void
@@ -408,10 +408,10 @@ RegisterObject(client *Client, const object *Object)
 
 	atomic object_ref *Chunk = ObjectRefChunk(Client, ChunkId);
 	if (!Chunk) {
-		LockMutex(&Client->IdLock);
+		LockOsMutex(&Client->IdLock);
 		Chunk = ObjectRefChunk(Client, ChunkId);
 		if (!Chunk) Chunk = AllocateChunk(Client, Id);
-		UnlockMutex(&Client->IdLock);
+		UnlockOsMutex(&Client->IdLock);
 		if (!Chunk) return false;
 	}
 
@@ -592,7 +592,7 @@ display_object *
 CreateDisplayObject(client *Client)
 {
 	Assert(Client);
-	LockMutex(&Client->IdLock);
+	LockOsMutex(&Client->IdLock);
 
 	Client->FreeIds = Heap_AllocateA(Client->Heap, sizeof(object_id_range));
 	if (!Client->FreeIds) {
@@ -602,7 +602,7 @@ CreateDisplayObject(client *Client)
 			"failed to allocate %zu bytes for object id range",
 			sizeof(object_id_range)
 		);
-		UnlockMutex(&Client->IdLock);
+		UnlockOsMutex(&Client->IdLock);
 		return nullptr;
 	}
 
@@ -612,7 +612,7 @@ CreateDisplayObject(client *Client)
 		MIN_SERVER_OBJECT_ID - 1
 	};
 
-	UnlockMutex(&Client->IdLock);
+	UnlockOsMutex(&Client->IdLock);
 
 	object *Object = CreateObject(
 		Client,

@@ -64,4 +64,11 @@ exported thread * nullable CreateThread(
  */
 exported s32 JoinThread(thread * nullable Thread);
 
+typedef os_mutex_handle mutex_handle;
+
+#define CreateMutex	 CreateOsMutex
+#define LockMutex	 LockOsMutex
+#define UnlockMutex	 UnlockOsMutex
+#define DestroyMutex DestroyOsMutex
+
 /** @} */

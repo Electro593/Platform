@@ -33,9 +33,9 @@ typedef struct os_state {
 	usize FiniArrayCount;
 } os_state;
 
-typedef struct mutex_handle {
+typedef struct os_mutex_handle {
 	atomic u32 Value;
-} mutex_handle;
+} os_mutex_handle;
 
 #else
 
@@ -45,9 +45,9 @@ typedef struct os_state {
 	windows_teb * nonnull Teb;
 } os_state;
 
-typedef struct mutex_handle {
+typedef struct os_mutex_handle {
 	void * nonnull Handle;
-} mutex_handle;
+} os_mutex_handle;
 
 #endif
 
@@ -56,10 +56,10 @@ exported void OsFree(void * nonnull Data, usize Size);
 
 pure exported usize GetPageSize();
 
-exported bool CreateMutex(mutex_handle * nonnull MutexOut);
-exported void LockMutex(mutex_handle * nonnull Mutex);
-exported void UnlockMutex(mutex_handle * nonnull Mutex);
-exported void DestroyMutex(mutex_handle * nonnull Mutex);
+exported bool CreateOsMutex(os_mutex_handle * nonnull MutexOut);
+exported void LockOsMutex(os_mutex_handle * nonnull Mutex);
+exported void UnlockOsMutex(os_mutex_handle * nonnull Mutex);
+exported void DestroyOsMutex(os_mutex_handle * nonnull Mutex);
 
 exported os_thread_handle * nullable
 CreateOsThread(s32 (*Callback)(void * nullable Data), void * nullable Data);

@@ -196,7 +196,7 @@ ReleaseQueue(queue *Queue, bool Destroy)
 
 		if (Success) {
 			if (Destroy) {
-				LockMutex(&Queue->EventLock);
+				LockOsMutex(&Queue->EventLock);
 				while (Queue->Next) {
 					event *Event = Queue->Next;
 					Queue->Next	 = Event->Next;
@@ -204,7 +204,7 @@ ReleaseQueue(queue *Queue, bool Destroy)
 					DestroyEvent(Client, Event, false, false);
 				}
 				Queue->Last = nullptr;
-				UnlockMutex(&Queue->EventLock);
+				UnlockOsMutex(&Queue->EventLock);
 				WakeReaders(Client);
 				Destroy = false;
 				continue;
@@ -227,13 +227,13 @@ ReleaseQueue(queue *Queue, bool Destroy)
 static event *
 PopEvent(queue *Queue)
 {
-	LockMutex(&Queue->EventLock);
+	LockOsMutex(&Queue->EventLock);
 	event *Event = Queue->Next;
 	if (Event) {
 		Queue->Next = Event->Next;
 		if (Event == Queue->Last) Queue->Last = nullptr;
 	}
-	UnlockMutex(&Queue->EventLock);
+	UnlockOsMutex(&Queue->EventLock);
 	return Event;
 }
 
@@ -271,11 +271,11 @@ NextEvent(queue *Queue, timeout Timeout)
 			if (Target) {
 				queue *Dest = Target;
 				while (true) {
-					LockMutex(&Dest->EventLock);
+					LockOsMutex(&Dest->EventLock);
 					queue *Redirect =
 						AtomicFetch(&Dest->Redirect, ATOMIC_FENCE_NONE);
 					if (!Redirect) break;
-					UnlockMutex(&Dest->EventLock);
+					UnlockOsMutex(&Dest->EventLock);
 					Dest = Redirect;
 				}
 				if (!(AtomicFetch(&Dest->Ref, ATOMIC_FENCE_NONE) & 1)) {
@@ -284,7 +284,7 @@ NextEvent(queue *Queue, timeout Timeout)
 					Dest->Last = Event;
 					Queued	   = Event;
 				}
-				UnlockMutex(&Dest->EventLock);
+				UnlockOsMutex(&Dest->EventLock);
 				ReleaseQueue(Target, false);
 			}
 
@@ -336,21 +336,21 @@ MergeQueues(queue *Src, queue *Dest)
 	while (true) {
 		if (Src == Dest) return;
 
-		if (Src < Dest) LockMutex(&Src->EventLock);
-		LockMutex(&Dest->EventLock);
-		if (Src > Dest) LockMutex(&Src->EventLock);
+		if (Src < Dest) LockOsMutex(&Src->EventLock);
+		LockOsMutex(&Dest->EventLock);
+		if (Src > Dest) LockOsMutex(&Src->EventLock);
 
 		queue *Redirect = AtomicFetch(&Dest->Redirect, ATOMIC_FENCE_NONE);
 		if (!Redirect) break;
 
-		UnlockMutex(&Src->EventLock);
-		UnlockMutex(&Dest->EventLock);
+		UnlockOsMutex(&Src->EventLock);
+		UnlockOsMutex(&Dest->EventLock);
 		Dest = Redirect;
 	}
 
 	if (AtomicFetch(&Src->Ref, ATOMIC_FENCE_NONE) & 1) {
-		UnlockMutex(&Src->EventLock);
-		UnlockMutex(&Dest->EventLock);
+		UnlockOsMutex(&Src->EventLock);
+		UnlockOsMutex(&Dest->EventLock);
 		return;
 	}
 
@@ -365,8 +365,8 @@ MergeQueues(queue *Src, queue *Dest)
 	AcquireQueue(Dest);
 	AtomicStore(&Src->Redirect, Dest);
 
-	UnlockMutex(&Src->EventLock);
-	UnlockMutex(&Dest->EventLock);
+	UnlockOsMutex(&Src->EventLock);
+	UnlockOsMutex(&Dest->EventLock);
 
 	ReleaseQueue(Src, true);
 	WakeReaders(Dest->Client);

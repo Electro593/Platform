@@ -19,6 +19,7 @@
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/string.h>
+#include <util/thread.h>
 #include <wayland/protocol/core.h>
 #include <wayland/wire.h>
 
