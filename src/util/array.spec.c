@@ -128,11 +128,51 @@ TEST(ArrayCopy, HandlesLargerDest)
 	for (usize I = 2; I < 4; I++) Assert(!Bytes[I]);
 }
 
-TEST(ArrayOwns, HandlesNullarr)
-{ Assert(!ArrayOwns(nullarr, (void *) 0x1234)); }
+DTEST(
+	ArrayOwns,
+	Case,
+	struct test_array_owns_case {
+		usize Size;
+		usize Data;
+		usize Target;
+		bool  Result;
+	},
+	{0, 0, 0x1234, false},
+	{50, 0x1230, 0x1234, true},
+	{0x40, 0x1000, 0x1040, false}
+)
+{
+	Assert(
+		ArrayOwns(
+			LArray(Data->Size, (void *) Data->Data),
+			(void *) Data->Target
+		)
+		== Data->Result
+	);
+}
 
-TEST(ArrayOwns, TrueIfArrayOwns)
-{ Assert(ArrayOwns(LArray(50, (void *) 0x1230), (void *) 0x1234)); }
-
-TEST(ArrayOwns, FalseIfArrayDoesNotOwn)
-{ Assert(!ArrayOwns(LArray(50, (void *) 0x1234), (void *) (0x1234 + 50))); }
+DTEST(
+	ArrayContains,
+	Case,
+	struct test_array_contains_case {
+		usize ParentSize;
+		usize ParentData;
+		usize ChildSize;
+		usize ChildData;
+		bool  Result;
+	},
+	{50, 0x1000, 20, 0x1010, true},
+	{0, 0, 0, 0, true},
+	{0, 0, 0, 0x1000, false},
+	{100, 0x1000, 0, 0, false},
+	{0x40, 0x1000, 0, 0x1040, true}
+)
+{
+	Assert(
+		ArrayContains(
+			LArray(Data->ParentSize, (void *) Data->ParentData),
+			LArray(Data->ChildSize, (void *) Data->ChildData)
+		)
+		== Data->Result
+	);
+}

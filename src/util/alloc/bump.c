@@ -18,17 +18,17 @@
 
 #ifdef _DEBUG
 static bump_alloc_frame * nonnull
-GetFrame(bump_alloc * nonnull BumpAlloc, void * nonnull Data)
+GetFrame(bump_alloc * nonnull BumpAlloc, array Data)
 {
 	auto Block = BumpAlloc->Last;
-	while (!ArrayOwns(LArray(Block->Capacity, Block->Data), Data))
+	while (!ArrayContains(LArray(Block->Capacity, Block->Data), Data))
 		Block = AssertNonnull(Block->Prev);
 
 	auto Frame = Block->LastFrame;
 	while (
 		Frame->Prev
 		&& ArrayOwns(LArray(Block->Size, Block->Data), Frame)
-		&& (usize) Data < (usize) Frame
+		&& (usize) Data.Data + Data.Size <= (usize) Frame
 	)
 		Frame = AssertNonnull(Frame->Prev);
 
@@ -105,7 +105,7 @@ BumpAllocFree(bump_alloc * nonnull BumpAlloc, array Data)
 	if (!Data.Data) return;
 
 #ifdef _DEBUG
-	auto Frame	 = GetFrame(BumpAlloc, AssertNonnull(Data.Data));
+	auto Frame	 = GetFrame(BumpAlloc, Data);
 	Frame->Used -= Data.Size;
 	Frame->Allocations--;
 #endif
@@ -140,7 +140,7 @@ BumpAllocResize(
 		Block->Size = (usize) Result.Data + Result.Size - BlockData;
 
 #ifdef _DEBUG
-		auto Frame	 = GetFrame(BumpAlloc, AssertNonnull(Data.Data));
+		auto Frame	 = GetFrame(BumpAlloc, Data);
 		Frame->Used += Size - Data.Size;
 #endif
 
@@ -159,13 +159,12 @@ BumpAllocPush(bump_alloc * nonnull BumpAlloc)
 #ifdef _DEBUG
 	bump_alloc_frame Frame = {.Prev = BumpAlloc->Last->LastFrame};
 
-	BumpAlloc->Last->LastFrame = &Frame;
+	auto LastFrameRef = &BumpAlloc->Last->LastFrame;
+	*LastFrameRef	  = &Frame;
 	array Result =
 		BumpAllocNew(BumpAlloc, sizeof(Frame), alignof(typeof(Frame)));
-	if (!Result.Data) {
-		BumpAlloc->Last = AssertNonnull(Frame.Prev);
-		return nullarr;
-	}
+	*LastFrameRef = AssertNonnull(Frame.Prev);
+	if (!Result.Data) return nullarr;
 
 	ArrayCopy(Result, ArrayT(&Frame));
 	BumpAlloc->Last->LastFrame = AssertNonnull(Result.Data);

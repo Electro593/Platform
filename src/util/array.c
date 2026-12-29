@@ -43,3 +43,10 @@ ArrayOwns(array Array, void *Data)
 	return (usize) Array.Data <= (usize) Data
 		&& (usize) Data < (usize) Array.Data + Array.Size;
 }
+
+bool
+ArrayContains(array Parent, array Child)
+{
+	return (usize) Parent.Data <= (usize) Child.Data
+		&& (usize) Child.Data + Child.Size <= (usize) Parent.Data + Parent.Size;
+}

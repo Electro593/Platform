@@ -99,4 +99,13 @@ exported array ArrayCopy(array Dest, array Src);
  */
 exported bool ArrayOwns(array Array, void *Data);
 
+/**
+ * @brief Tests whether an array is within another array.
+ *
+ * @param Parent The array to test ownership against.
+ * @param Child The array which may or may not be within Parent.
+ * @return Whether Child is fully contained within Parent.
+ */
+exported bool ArrayContains(array Parent, array Child);
+
 /** @} */
