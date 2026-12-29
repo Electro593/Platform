@@ -171,6 +171,7 @@ BumpAllocPush(bump_alloc * nonnull BumpAlloc)
 	BumpAlloc->TotalFrames++;
 	return Result;
 #else
+	auto Block = BumpAlloc->Last;
 	return EArray((void *) ((usize) Block->Data + Block->Size));
 #endif
 }
@@ -265,7 +266,7 @@ BumpAllocOwns(bump_alloc * nonnull BumpAlloc, array Data)
 }
 
 static void
-BumpAllocStats(bump_alloc * nonnull BumpAlloc, array StatsOut)
+BumpAllocStats(unused bump_alloc * nonnull BumpAlloc, array StatsOut)
 {
 #ifdef _DEBUG
 	bump_alloc_block * nullable Block = BumpAlloc->Last;

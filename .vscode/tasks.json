@@ -7,7 +7,8 @@
             "command": "cmake",
             "args": [
                 "--build",
-                "build/debug"
+                "--preset",
+                "debug"
             ],
             "group": {
                 "kind": "build",
@@ -21,7 +22,8 @@
             "command": "cmake",
             "args": [
                 "--build",
-                "build/debug",
+                "--preset",
+                "debug",
                 "--target",
                 "${input:moduleName}"
             ],
@@ -29,12 +31,13 @@
             "problemMatcher": "$gcc"
         },
         {
-            "label": "Build Release",
+            "label": "Run Workflow",
             "type": "shell",
             "command": "cmake",
             "args": [
-                "--build",
-                "build/release"
+                "--workflow",
+                "--preset",
+                "${command:cmake.activeWorkflowPresetName}"
             ],
             "group": "build",
             "problemMatcher": "$gcc"

@@ -2,12 +2,6 @@
   "[c]": {
     "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
   },
-  "cmake.configureSettings": {
-    "CMAKE_C_COMPILER": "clang"
-  },
-  "cmake.ignoreCMakeListsMissing": true,
   "cmake.buildBeforeRun": false,
-  "cmake.buildDirectory": "${workspaceFolder}/build/debug",
-  "cmake.sourceDirectory": "${workspaceFolder}",
   "editor.formatOnSave": true
 }

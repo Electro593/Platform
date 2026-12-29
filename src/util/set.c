@@ -168,6 +168,7 @@ AlignReservedSize(u32 ValueSize, u32 Capacity)
 	return AlignedSize;
 }
 
+#ifdef _DEBUG
 static b08
 ArrayList_Validate(array_list *List)
 {
@@ -179,6 +180,7 @@ ArrayList_Validate(array_list *List)
 		&& (usize) List->Capacity * List->ValueSize / List->ValueSize
 			   == List->Capacity;
 }
+#endif
 
 array_list
 ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity)

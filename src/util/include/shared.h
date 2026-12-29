@@ -240,7 +240,7 @@ typedef usize (*hash_func)(vptr Data, vptr Param);
 	#define Debug_FillFreed(Buffer, Size)	  Mem_Set(Buffer, 0xDF, Size)
 #else
 	#define Debug_FillAllocated(Buffer, Size) (void) 0
-	#define Debug_FillRemoved(Buffer, Size)	  (void) 0
+	#define Debug_FillDeleted(Buffer, Size)	  (void) 0
 	#define Debug_FillFreed(Buffer, Size)	  (void) 0
 #endif
 

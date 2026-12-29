@@ -45,6 +45,9 @@ set(DOXYGEN_PREDEFINED
 option(USE_LOADER "Use custom dynamic loader" OFF)
 option(SAVE_TEMPS "Keep intermediate files and dumps" ON)
 
+# FUTURE: Separate test runner executable
+option(INCLUDE_TESTS "Include tests in the built objects" ON)
+
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
 	set(ARCH "x64")
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
@@ -80,11 +83,15 @@ target_compile_options(module INTERFACE
 	$<$<CONFIG:Release>:-flto>
 	$<$<COMPILE_LANGUAGE:C>:
 		-ffreestanding -fvisibility=hidden -fdefer-ts
-		-Wall -Wextra -Werror -Wshadow -Winvalid-pch -Wnullable-to-nonnull-conversion
+		-Wall -Wextra -Wshadow -Winvalid-pch -Wnullable-to-nonnull-conversion
 		-ffast-math -funsigned-char -masm=intel
-		$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -fverbose-asm>
-		$<$<CONFIG:Debug>:-O0 -g>
-		$<$<AND:$<C_COMPILER_ID:Clang>,$<BOOL:${SAVE_TEMPS}>,$<CONFIG:Debug>>:-Xclang -gsrc-hash=none>
+		$<$<CONFIG:Debug>:
+			-O0 -g -Werror
+			$<$<BOOL:${SAVE_TEMPS}>:
+				-save-temps=obj -fverbose-asm
+				$<$<C_COMPILER_ID:Clang>:-Xclang -gsrc-hash=none>
+			>
+		>
 	>
 )
 
@@ -92,6 +99,13 @@ target_link_options(module INTERFACE
 	-nostdlib
 	$<$<CONFIG:Release>:-flto>
 	$<$<C_COMPILER_ID:Clang>:-fuse-ld=lld>
+)
+
+set_target_properties(module PROPERTIES
+	PREFIX ""
+	POSITION_INDEPENDENT_CODE ON
+	LINKER_LANGUAGE C
+	DEFINE_SYMBOL ""
 )
 
 set(SOURCE_ROOTS)
@@ -143,7 +157,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		endif()
 	endforeach()
 
-	if(SPEC_SRCS AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+	if(SPEC_SRCS AND INCLUDE_TESTS)
 		list(APPEND SRCS "${PLATFORM_DIR}/test.c")
 	else()
 		list(REMOVE_ITEM SRCS ${SPEC_SRCS} "${PLATFORM_DIR}/test.c")
@@ -165,12 +179,6 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		endif()
 	else()
 		add_library(${NAME} SHARED ${SRCS} ${ASM_SRCS})
-		set_target_properties(${NAME} PROPERTIES
-			PREFIX ""
-			POSITION_INDEPENDENT_CODE ON
-			LINKER_LANGUAGE C
-			DEFINE_SYMBOL ""
-		)
 		if(OS STREQUAL "linux")
 			target_link_options(${NAME} PRIVATE
 				-Wl,-Bsymbolic,-rpath,$ORIGIN
@@ -182,6 +190,13 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
 	target_link_libraries(${NAME} PRIVATE module)
 	target_compile_definitions(${NAME} PRIVATE MODULE="${DIR}")
+	
+	if(SPEC_SRCS)
+		add_library(${NAME}.spec STATIC ${SPEC_SRCS})
+		target_link_libraries(${NAME}.spec PRIVATE module)
+		target_link_libraries(${NAME}.spec PRIVATE ${NAME})
+		target_compile_definitions(${NAME}.spec PRIVATE MODULE="${DIR}")
+	endif()
 
 	if(SAVE_TEMPS AND UNIX)
 		if(OBJDUMP)

@@ -544,7 +544,7 @@ Font_GetGlyph(font Font, u32 Codepoint, r32 Scale)
 		Glyph.Shape.ContourCount = GlyphData->ContourCount;
 		Font_FindSegments(&Glyph.Shape, GlyphData->Data);
 
-		u32 TotalE = 0, TotalV = 0;
+		unused u32 TotalE = 0, TotalV = 0;
 		Assert(Glyph.Shape.Contours);
 		Assert(Glyph.Shape.Edges);
 		Assert(Glyph.Shape.Segments);

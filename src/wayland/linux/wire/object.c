@@ -430,7 +430,7 @@ RegisterObject(client *Client, const object *Object)
 		return false;
 	}
 
-	object_ref Old = AtomicExchange(&Chunk[ChunkOffset], Ref);
+	unused object_ref Old = AtomicExchange(&Chunk[ChunkOffset], Ref);
 	Assert(!Old || Id >= MIN_SERVER_OBJECT_ID);
 	return true;
 }
