@@ -92,14 +92,15 @@ exported void HandleAssert(
 	 * @param Expression The expression to assert.
 	 * @param ... An optional reason message and format args.
 	 */
-	#define Assert(Expression, ...)                \
-		((Expression) ? ASSERT_(                   \
-							0,                     \
-							STR8(#Expression),     \
-							MAC_HEAD(__VA_ARGS__), \
-							MAC_REST(__VA_ARGS__)  \
-						)                          \
-					  : (void) 0)
+	#define Assert(Expression, ...)                 \
+		((Expression) ? (void) 0                    \
+					  : (ASSERT_(                   \
+							 0,                     \
+							 STR8(#Expression),     \
+							 MAC_HEAD(__VA_ARGS__), \
+							 MAC_REST(__VA_ARGS__)  \
+						 ),                         \
+						 IntrinBreakpoint()))
 #else
 	#define Assert(Expression, ...) ((void) 0)
 #endif

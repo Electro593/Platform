@@ -7,8 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "context.h"
-
 #include <os.h>
 #include <shared.h>
 #include <test.h>
@@ -121,17 +119,22 @@ AssertAllocState(array Data, usize Size, usize Align, array Result)
 }
 
 #undef BEFORE_EACH
-#define BEFORE_EACH ResetAlloc
+#define BEFORE_EACH InitAlloc
+#undef AFTER_EACH
+#define AFTER_EACH ResetAlloc
+
+static void
+InitAlloc()
+{
+	PushContext(&G_ContextBase);
+	G_TestAlloc				= (test_alloc){};
+	G_Allocator				= (allocator){&G_TestAlloc, TestAllocProc};
+	G_ContextBase.Allocator = G_Allocator;
+}
 
 static void
 ResetAlloc()
-{
-	G_TestAlloc = (test_alloc){};
-	G_Allocator = (allocator){&G_TestAlloc, TestAllocProc};
-	G_Context	= nullptr;
-	PushContext(&G_ContextBase);
-	G_ContextBase.Allocator = G_Allocator;
-}
+{ PopContext(&G_ContextBase); }
 
 TEST(AllocCaps, CallsCaps)
 {
@@ -224,7 +227,7 @@ TEST(AllocStats, CallsStats)
 	Assert(G_TestAlloc.Data.Data);
 	Assert(G_TestAlloc.Data.Size == sizeof(Result));
 	AssertAllocState(G_TestAlloc.Data, 0, 0, nullarr);
-	Assert(!MemCmp(&Result, &(alloc_caps){}, sizeof(Result)));
+	Assert(!MemCmpT(&Result, &(alloc_caps){}));
 	G_TestAlloc.Stats = true;
 	Result			  = AllocStats(G_Allocator);
 	Assert(*(u08 *) &Result == 0xFF);
@@ -311,15 +314,14 @@ TEST(FreeT, FreesObject)
 }
 
 #undef BEFORE_EACH
-#define BEFORE_EACH ResetTempAlloc
+#define BEFORE_EACH InitTempAlloc
 
 static void
-ResetTempAlloc()
+InitTempAlloc()
 {
-	G_TestAlloc = (test_alloc){};
-	G_Allocator = (allocator){&G_TestAlloc, TestAllocProc};
-	G_Context	= nullptr;
 	PushContext(&G_ContextBase);
+	G_TestAlloc					= (test_alloc){};
+	G_Allocator					= (allocator){&G_TestAlloc, TestAllocProc};
 	G_ContextBase.TempAllocator = G_Allocator;
 }
 

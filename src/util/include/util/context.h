@@ -39,6 +39,9 @@ typedef struct context {
 
 	/** The assertion handler to use when Assert() fails. */
 	nullable basic_Assert Assert;
+
+	/** Extension slots, for user-specific context. */
+	void * nullable Extensions[32];
 } context;
 
 /**
@@ -100,9 +103,9 @@ exported void PopContext(const context * restrict nonnull Context);
  * Useful for having library functions allocate onto the temporary allocator
  * even if they call Alloc().
  *
- * Due to variable shadowing, avoid nesting TEMP or NOTEMP.
+ * Due to variable shadowing, avoid nesting TMP or NOTMP.
  */
-#define TEMP CTX (TEMP, TEMP.Allocator = TEMP.TempAllocator)
+#define TMP CTX (TMP, TMP.Allocator = TMP.TempAllocator)
 
 /**
  * @brief Sets the temp allocator to the default allocator for the following
@@ -111,8 +114,27 @@ exported void PopContext(const context * restrict nonnull Context);
  * Useful for having temporary library allocations, such as string.c functions,
  * use the default allocator instead.
  *
- * Due to variable shadowing, avoid nesting #TEMP or #NOTEMP.
+ * Due to variable shadowing, avoid nesting #TMP or #NOTMP.
  */
-#define NOTEMP CTX (NOTEMP, NOTEMP.TempAllocator = NOTEMP.Allocator)
+#define NOTMP CTX (NOTMP, NOTMP.TempAllocator = NOTMP.Allocator)
+
+/**
+ * @brief Get the value of the context extension slot at index I.
+ *
+ * @param I The index of the extension slot. Must not be greater than the max
+ * number of extensions.
+ * @return The stored extension value.
+ */
+exported void * nullable GetContextExtension(usize I);
+
+/**
+ * @brief Set the value of the context extension slot at index I.
+ *
+ * @param I The index of the extension slot. Must not be greater than the max
+ * number of extensions.
+ * @param Value The new value to store.
+ * @return The previously stored extension value.
+ */
+exported void * nullable SetContextExtension(usize I, void * nullable Value);
 
 /** @} */

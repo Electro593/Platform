@@ -19,26 +19,45 @@ LocationToString(location Location)
 	// TODO: String builder
 	string Result = Location.File;
 
-	string ModuleDir = Location.Module, ModuleName = EString();
-	while (!ModuleName.Length && ModuleDir.Text)
-		ModuleName = String_SplitRightByCodepoint(&ModuleDir, '/');
+	TMP {
+		string ModuleDir = Location.Module, ModuleName = EString();
+		while (!ModuleName.Length && ModuleDir.Text)
+			ModuleName = String_SplitRightByCodepoint(&ModuleDir, '/');
 
-	if (ModuleName.Length) {
-		// TODO: General SplitLeft
-		Assert(Location.File.Encoding == Location.Module.Encoding);
-		if (String_BeginsWith(Location.File, Location.Module)) {
-			String_BumpBytes(&Result, Location.Module.Length);
-			while (String_PeekCodepoint(&Result) == '/')
-				String_NextCodepoint(&Result);
+		if (ModuleName.Length) {
+			// TODO: General SplitLeft
+			if (String_BeginsWith(Location.File, Location.Module)) {
+				String_BumpCodepoints(
+					&Result,
+					String_GetCount(&Location.Module)
+				);
+				while (String_PeekCodepoint(&Result) == '/')
+					String_NextCodepoint(&Result);
+			}
+
+			if (Result.Length) Result = FStringL("%s:%s", ModuleName, Result);
+			else Result = ModuleName;
 		}
 
-		TEMP Result = FStringL("%s:%s", ModuleName, Result);
+		if (Location.Line) {
+			if (Result.Length)
+				Result = FStringL("%s:%zu", Result, Location.Line);
+			else Result = FStringL("%zu", Location.Line);
+		}
 	}
 
-	if (Location.Line) TEMP Result = FStringL("%s:%zu", Result, Location.Line);
-	if (Result.Length) return FStringL("%s", Result);
-	return FStringL("<null location>");
+	return FStringL("%s", Result);
 }
+
+static void
+HandleNestedAssert(
+	unused s32		ExitCode,
+	unused location Location,
+	unused string	Expression,
+	unused string	Message,
+	unused va_list	Args
+)
+{ IntrinBreakpoint(); }
 
 void
 HandleAssert(
@@ -52,8 +71,10 @@ HandleAssert(
 	auto Handler = GetContext()->Assert;
 	if (!Handler) return;
 
-	va_list Args;
-	VA_Start(Args, Message);
-	Handler(ExitCode, Location, Expression, Message, Args);
-	VA_End(Args);
+	CTX (Ctx, Ctx.Assert = HandleNestedAssert) {
+		va_list Args;
+		VA_Start(Args, Message);
+		Handler(ExitCode, Location, Expression, Message, Args);
+		VA_End(Args);
+	}
 }

@@ -488,8 +488,8 @@ Platform_SetProcEnvParam(string Key, string Value)
 	if (!Key.Text || !Key.Length) return;
 	Stack_Push();
 	bool Success = WindowsSetEnvironmentVariableW(
-		FString(STR16("%s\0"), Key).Text16,
-		Value.Text ? nullptr : FString(STR16("%s\0"), Value).Text16
+		FString(STRW("%s\0"), Key).Text16,
+		Value.Text ? nullptr : FString(STRW("%s\0"), Value).Text16
 	);
 	Assert(Success);
 	Stack_Pop();
@@ -526,7 +526,7 @@ Platform_OpenModuleBackend(platform_module *Module)
 {
 	Stack_Push();
 	Module->Backend = WindowsLoadLibraryW(
-		AssertNonnullConst(FString(STR16("%s\0"), STR(Module->FileName)).TextW)
+		AssertNonnullConst(FString(STRW("%s\0"), STR(Module->FileName)).TextW)
 	);
 	Stack_Pop();
 }

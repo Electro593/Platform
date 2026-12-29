@@ -49,3 +49,19 @@ PopContext(const context * restrict nonnull Context)
 
 	G_Context = Context->Parent;
 }
+
+void * nullable
+GetContextExtension(usize I)
+{
+	Assert(I < ARRAY_COUNT(G_Context->Extensions));
+	return G_Context->Extensions[I];
+}
+
+void * nullable
+SetContextExtension(usize I, void * nullable Value)
+{
+	auto Prev = GetContextExtension(I);
+
+	G_Context->Extensions[I] = Value;
+	return Prev;
+}

@@ -10,6 +10,8 @@
 #include <shared.h>
 #include <test.h>
 #include <util/basic.h>
+#include <util/context.h>
+#include <util/intrin.h>
 #include <util/string.h>
 
 DEFINE_SECTION(test, test_def)
@@ -17,8 +19,12 @@ DEFINE_SECTION(test, test_def)
 static void
 RunTest(test_def Test)
 {
+	auto InitialContext = GetContext();
+	auto Ctx			= *InitialContext;
+
+	// TODO: Split description into words
 	string Name = FStringL(
-		"In %s: %s %s",
+		"In %s, %s%s",
 		LocationToString(Test.Location),
 		Test.TestName,
 		Test.Description
@@ -42,6 +48,9 @@ RunTest(test_def Test)
 	}
 
 	if (Test.After) Test.After();
+
+	Assert(GetContext() == InitialContext);
+	Assert(!MemCmpT(GetContext(), &Ctx));
 }
 
 exported void

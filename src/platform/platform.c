@@ -259,7 +259,7 @@ DefaultAssert(
 {
 	// TODO: String builder
 	string Result;
-	TEMP {
+	TMP {
 		Result =
 			FStringL("In %s: assertion failed", LocationToString(Location));
 		if (Message.Text) Result = FStringL(": %s", FVString(Message, Args));
@@ -267,7 +267,7 @@ DefaultAssert(
 		if (Expression.Text) {
 			auto Carets = AllocTemp(String_GetCount(&Expression));
 			MemSet(AssertNonnull(Carets.Data), '^', Carets.Size);
-			Result = FStringL("\n\n\t%s\n\n\t%s", Expression, STRB(Carets));
+			Result = FStringL("\n\n\t%s\n\t%s\n", Expression, STRB(Carets));
 		}
 
 		Result = FStringL("%s\n", Result);

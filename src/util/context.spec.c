@@ -16,31 +16,24 @@
 #include <util/context.h>
 #include <util/intrin.h>
 
-static context G_ContextBase;
-
-constructor static void
-Init()
-{
-	G_ContextBase.TempAllocator = CreateBumpAllocator(0xFFFF, 0);
-	G_ContextBase.Allocator		= CreateBlockAllocator(0xFFFF, 0);
-}
-
-destructor static void
-Fini()
-{
-	AllocDestroy(G_ContextBase.TempAllocator);
-	AllocDestroy(G_ContextBase.Allocator);
-}
+static thread_local context * nonnull G_InitialContext;
+static thread_local context			  G_ContextBase;
 
 static void
-ResetContext()
+BeforeEach()
 {
-	G_Context = nullptr;
+	if (!G_InitialContext) G_InitialContext = AssertNonnull(G_Context);
 	PushContext(&G_ContextBase);
 }
 
+static void
+AfterEach()
+{ G_Context = G_InitialContext; }
+
 #undef BEFORE_EACH
-#define BEFORE_EACH ResetContext
+#define BEFORE_EACH BeforeEach
+#undef AFTER_EACH
+#define AFTER_EACH AfterEach
 
 TEST(GetContext, IsIdempotent)
 {
@@ -156,18 +149,34 @@ TEST(CTX, AllowsBreakAndNesting)
 	Assert(GetContext() == C0);
 }
 
-TEST(TEMP, SetsAllocatorToTemp)
+TEST(TMP, SetsAllocatorToTemp)
 {
 	const context *C0 = GetContext();
-	TEMP Assert(GetContext()->Allocator.Proc == C0->TempAllocator.Proc);
-	TEMP { Assert(GetContext()->Allocator.Data == C0->TempAllocator.Data); }
+	TMP Assert(GetContext()->Allocator.Proc == C0->TempAllocator.Proc);
+	TMP { Assert(GetContext()->Allocator.Data == C0->TempAllocator.Data); }
 	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);
 }
 
-TEST(NOTEMP, SetsTempToAllocator)
+TEST(NOTMP, SetsTempToAllocator)
 {
 	const context *C0 = GetContext();
-	NOTEMP Assert(C0->Allocator.Proc == GetContext()->TempAllocator.Proc);
-	NOTEMP { Assert(C0->Allocator.Data == GetContext()->TempAllocator.Data); }
+	NOTMP
+	Assert(C0->Allocator.Proc == GetContext()->TempAllocator.Proc);
+	NOTMP { Assert(C0->Allocator.Data == GetContext()->TempAllocator.Data); }
 	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);
+}
+
+TEST(GetContextExtension, GetsTheValueInTheSlot)
+{
+	G_Context->Extensions[1] = (void *) 0x1234;
+	Assert(GetContextExtension(1) == (void *) 0x1234);
+}
+
+TEST(SetContextExtension, ReplacesTheValueInTheSlot)
+{
+	G_Context->Extensions[1] = (void *) 0x1234;
+
+	auto Prev = SetContextExtension(1, (void *) 0x2345);
+	Assert(Prev == (void *) 0x1234);
+	Assert(GetContextExtension(1) == (void *) 0x2345);
 }

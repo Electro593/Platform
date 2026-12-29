@@ -109,16 +109,10 @@ TEST(ArrayCopy, HandlesLargerDest)
 }
 
 TEST(ArrayOwns, HandlesNullarr)
-{
-	Assert(!ArrayOwns(nullarr, (void *) 0x1234));
-}
+{ Assert(!ArrayOwns(nullarr, (void *) 0x1234)); }
 
 TEST(ArrayOwns, TrueIfArrayOwns)
-{
-	Assert(ArrayOwns(LArray(50, (void *) 0x1230), (void *) 0x1234));
-}
+{ Assert(ArrayOwns(LArray(50, (void *) 0x1230), (void *) 0x1234)); }
 
 TEST(ArrayOwns, FalseIfArrayDoesNotOwn)
-{
-	Assert(!ArrayOwns(LArray(50, (void *) 0x1234), (void *) (0x1234 + 50)));
-}
+{ Assert(!ArrayOwns(LArray(50, (void *) 0x1234), (void *) (0x1234 + 50))); }

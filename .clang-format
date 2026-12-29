@@ -110,9 +110,9 @@ ForEachMacros:
   - HASHMAP_FOREACH
   - HASHMAP_FOREACH_KEY
   - HASHMAP_FOREACH_VALUE
-  - NOTEMP
+  - NOTMP
   - STRING_FOREACH
-  - TEMP
+  - TMP
   - TEMP_FRAME
 IfMacros:
   - MAC_IF
@@ -140,6 +140,8 @@ KeepEmptyLines:
   AtStartOfBlock: false
   AtEndOfFile: false
 KeepFormFeed: false
+Macros:
+  - TEST(Name, Desc)=void Test_##Name##_##Desc()
 MaxEmptyLinesToKeep: 1
 NumericLiteralCase:
   ExponentLetter: Lower

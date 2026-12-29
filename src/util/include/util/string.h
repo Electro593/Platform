@@ -37,7 +37,7 @@
 /// @brief Represents the currently supported encoding formats for a string to
 /// take on.
 typedef enum string_encoding {
-	/// No encoding.
+	/// @brief No encoding
 	STRING_ENCODING_BIN,
 
 	/// @brief 7-bit ASCII
@@ -52,6 +52,8 @@ typedef enum string_encoding {
 	/// @brief Unicode UTF-32
 	STRING_ENCODING_UTF32,
 
+	/// @brief WTF-16, using wchar
+	STRING_ENCODING_WTF16
 } string_encoding;
 
 /// @brief Stores all relevant information about a string, including its size
@@ -101,43 +103,43 @@ typedef struct string {
 		.Encoding = STRING_ENCODING_ASCII                        \
 	})
 
-#define CEStringL(CString, Enc)          \
+#define STRB(Array)                      \
 	((string) {                          \
-		.Data	  = CString,             \
-		.Length	  = sizeof(CString) - 1, \
-		.Encoding = Enc,                 \
+		.Length	  = Array.Size,          \
+		.Count	  = Array.Size,          \
+		.Encoding = STRING_ENCODING_BIN, \
+		.Data	  = Array.Data,          \
 	})
-
-#define STRB(Array)                     \
-	((string) {                         \
-		.Length	  = Array.Size,         \
-		.Data	  = Array.Data,         \
-		.Encoding = STRING_ENCODING_BIN \
-	})
-
 #define STR(CString)                       \
 	((string) {                            \
-		.TextC	  = CString,               \
 		.Length	  = sizeof(CString) - 1,   \
+		.Count	  = sizeof(CString) - 1,   \
 		.Encoding = STRING_ENCODING_ASCII, \
+		.TextC	  = CString,               \
 	})
-#define STR8(CString)                                  \
-	((string) {                                        \
-		.Text8	  = MAC_CAT2(u8, CString),             \
-		.Length	  = sizeof(MAC_CAT2(u8, CString)) - 1, \
-		.Encoding = STRING_ENCODING_UTF8,              \
+#define STR8(CString)                                              \
+	((string) {                                                    \
+		.Length	  = sizeof(MAC_CAT2(u8, CString)) - sizeof(char8), \
+		.Encoding = STRING_ENCODING_UTF8,                          \
+		.Text8	  = MAC_CAT2(u8, CString),                         \
 	})
-#define STR16(CString)                                \
-	((string) {                                       \
-		.Text16	  = MAC_CAT2(u, CString),             \
-		.Length	  = sizeof(MAC_CAT2(u, CString)) - 1, \
-		.Encoding = STRING_ENCODING_UTF16,            \
+#define STR16(CString)                                             \
+	((string) {                                                    \
+		.Length	  = sizeof(MAC_CAT2(u, CString)) - sizeof(char16), \
+		.Encoding = STRING_ENCODING_UTF16,                         \
+		.Text16	  = MAC_CAT2(u, CString),                          \
 	})
-#define STR32(CString)                                \
-	((string) {                                       \
-		.Text32	  = MAC_CAT2(U, CString),             \
-		.Length	  = sizeof(MAC_CAT2(U, CString)) - 1, \
-		.Encoding = STRING_ENCODING_UTF32,            \
+#define STR32(CString)                                             \
+	((string) {                                                    \
+		.Length	  = sizeof(MAC_CAT2(U, CString)) - sizeof(char32), \
+		.Encoding = STRING_ENCODING_UTF32,                         \
+		.Text32	  = MAC_CAT2(U, CString),                          \
+	})
+#define STRW(CString)                                             \
+	((string) {                                                   \
+		.Length	  = sizeof(MAC_CAT2(L, CString)) - sizeof(wchar), \
+		.Encoding = STRING_ENCODING_WTF16,                        \
+		.TextW	  = MAC_CAT2(L, CString),                         \
 	})
 
 /// @brief Constructs an ASCII string from a literal C string. Preferable over
@@ -172,19 +174,18 @@ typedef struct string {
 
 /// @brief Iterates through the codepoints of a string. Supports continue and
 /// break. Does not iterate by pointer.
-/// @param[in] INDEX The name of the variable representing the codepoint's index
-/// @param[in] CODEPOINT The name of the variable representing the codepoint
-/// @param[in] CURSOR The name of the variable representing the string cursor
-/// @param[in] STR The string to iterate over
-#define STRING_FOREACH(INDEX, CODEPOINT, CURSOR, STR)                        \
-	for (usize INDEX = 0; INDEX == 0;)                                       \
-		for (string CURSOR = (STR); CURSOR.Text && INDEX == 0; INDEX++)      \
-			for (                                                            \
-				c32 CODEPOINT = 0;                                           \
-				CURSOR.Length ? (CODEPOINT = String_PeekCodepoint(&CURSOR)), \
-					true                                                     \
-							  : false;                                       \
-				String_NextCodepoint(&CURSOR), INDEX++                       \
+/// @param[in] I The name of the variable representing the codepoint's index
+/// @param[in] Codepoint The name of the variable representing the codepoint
+/// @param[in] Cursor The name of the variable representing the string cursor
+/// @param[in] String The string to iterate over
+#define STRING_FOREACH(I, Codepoint, Cursor, String)                  \
+	for (string Cursor = (String); Cursor.Length; Cursor.Length = 0)  \
+		for (usize I = 0; Cursor.Length; Cursor.Length = 0)           \
+			for (                                                     \
+				c32 Codepoint = 0;                                    \
+				Cursor.Length                                         \
+				&& (Codepoint = String_PeekCodepoint(&Cursor), true); \
+				String_NextCodepoint(&Cursor), I++                    \
 			)
 
 /***************************************************************************\

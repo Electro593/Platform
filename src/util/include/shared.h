@@ -92,11 +92,13 @@ typedef s16 b16;
 typedef s32 b32;
 typedef s64 b64;
 
-typedef __WCHAR_TYPE__ wchar;
-typedef __CHAR8_TYPE__ char8;
-typedef char		   c08;
-typedef u16			   c16;
-typedef u32			   c32;
+typedef __CHAR8_TYPE__	char8;
+typedef __CHAR16_TYPE__ char16;
+typedef __CHAR32_TYPE__ char32;
+typedef __WCHAR_TYPE__	wchar;
+typedef char			c08;
+typedef u16				c16;
+typedef u32				c32;
 
 #define SIZE_ALIGN_EXP (IS_64BIT ? 3 : 2)
 

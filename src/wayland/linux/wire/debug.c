@@ -31,6 +31,7 @@ TruncateString(string String, usize Limit)
 	string End;
 	bool   ShouldTrunc = false;
 	STRING_FOREACH (I, C, Cursor, String) {
+		(void) C;
 		if (I == Limit - 3) End = Cursor;
 		if (I >= Limit) {
 			ShouldTrunc = true;

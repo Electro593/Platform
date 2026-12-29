@@ -139,7 +139,7 @@ String_SplitRightByCodepoint(string *Str, c32 Codepoint)
 
 	// TODO: Implement PrevCodepoint to avoid scanning left
 
-	STRING_FOREACH (I, C, Cursor, Right) {
+	STRING_FOREACH (I, C, Cursor, Left) {
 		if (C != Codepoint) continue;
 		Left.Length = Str->Length - Cursor.Length;
 		Left.Count	= I;
@@ -230,6 +230,8 @@ String_Cmp(string A, string B)
 		BC = String_NextCodepoint(&B);
 		if (AC != BC) break;
 	}
+
+	// TODO: Null should compare differently to empty
 	if (!A.Length && !B.Length) return 0;
 	if (!A.Length) return -1;
 	return 1;
@@ -304,6 +306,11 @@ String_NextCodepoint(string *String)
 	u32 Delta	  = 1;
 
 	switch (String->Encoding) {
+		case STRING_ENCODING_BIN:
+			B1		  = (u08) String->Text[0];
+			Codepoint = B1;
+			break;
+
 		case STRING_ENCODING_ASCII:
 			B1		  = (u08) String->Text[0];
 			Codepoint = B1 & 0x7F;
@@ -384,6 +391,23 @@ String_NextCodepoint(string *String)
 				Codepoint = B1;
 			break;
 
+		case STRING_ENCODING_WTF16:
+			B1 = String->Length < sizeof(wchar) ? 0 : (wchar) String->TextW[0];
+			B2 = String->Length < 2 * sizeof(wchar) ? 0
+													: (wchar) String->TextW[1];
+			Delta = sizeof(wchar);
+			bool PairedSurrogate =
+				B1 >= 0xD800 && B1 <= 0xDBFF && B2 >= 0xDC00 && B2 <= 0xDFFF;
+			if (String->Length < sizeof(wchar)) {
+				Delta = String->Length;
+			} else if (PairedSurrogate) {
+				Codepoint = 0x10000 + ((B1 - 0xD800) << 10) + (B2 - 0xDC00);
+				Delta	  = 2 * sizeof(wchar);
+			} else {
+				Codepoint = B1;
+			}
+			break;
+
 		default: Assert(FALSE, "Unknown encoding format"); return 0;
 	}
 
@@ -409,6 +433,11 @@ String_WriteCodepoint(string String, u32 Codepoint)
 		Codepoint = 0xFFFD;
 
 	switch (String.Encoding) {
+		case STRING_ENCODING_BIN:
+			Assert(Codepoint <= 0xFF);
+			if (Length >= 1) String.Text[0] = Codepoint;
+			return 1;
+
 		case STRING_ENCODING_ASCII:
 			if (Codepoint <= 0x7F) {
 				if (Length >= 1) String.Text[0] = Codepoint;
