@@ -94,6 +94,15 @@ ExitOsThread(s32 Code)
 
 extern usize __readgsqword(unsigned long Offset);
 
+[[gnu::__section__(".CRT$XCA")]]
+void (* const __xc_a[0])();
+[[gnu::__section__(".CRT$XCZ")]]
+void (* const __xc_z[0])();
+[[gnu::__section__(".CRT$XTA")]]
+void (* const __xt_a[0])();
+[[gnu::__section__(".CRT$XTZ")]]
+void (* const __xt_z[0])();
+
 void
 OsInit()
 {
@@ -162,11 +171,19 @@ OsInit()
 #define X(M, R, N, ...) Windows##N = (void *) WindowsGetProcAddress(M, #N);
 	WINDOWS_IMPORTS(X)
 #undef X
+
+	auto Init = __xc_a;
+	while (Init < __xc_z)
+		if (*Init) (*Init)();
 }
 
 void
 OsExit(s32 ExitCode)
 {
+	auto Fini = __xt_z - 1;
+	while (Fini >= __xt_a)
+		if (*Fini) (*Fini)();
+
 	WindowsExitProcess(ExitCode);
 	while (1);
 }

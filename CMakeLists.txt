@@ -26,7 +26,7 @@ set(DOXYGEN_STRIP_FROM_PATH "${CMAKE_SOURCE_DIR}")
 set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_SOURCE_DIR}/README.md")
 set(DOXYGEN_PREDEFINED
 	"_DEBUG"
-	"constructor="
+	"constructor(...)="
 	"deprecated(...)=[[deprecated(__VA_ARGS__)]]"
 	"destructor="
 	"exported="
@@ -142,12 +142,12 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		endif()
 	endforeach()
 
-	if(SPEC_SRCS AND INCLUDE_TESTS)
-		list(APPEND SRCS "${PLATFORM_DIR}/test.c")
-	endif()
-
 	if(NOT SRCS AND NOT ASM_SRCS)
 		continue()
+	endif()
+
+	if(SPEC_SRCS AND INCLUDE_TESTS)
+		list(APPEND SRCS "${PLATFORM_DIR}/test.c")
 	endif()
 
 	if(EXISTS "${DIR}/executable.cmake")
@@ -167,6 +167,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 			$<$<PLATFORM_ID:Linux>:-Wl,-Bsymbolic-functions>
 		)
 	elseif(EXISTS "${DIR}/module.cmake")
+		list(APPEND SRCS "${PLATFORM_DIR}/module.c")
 		add_library(${NAME} MODULE ${SRCS} ${ASM_SRCS})
 	endif()
 

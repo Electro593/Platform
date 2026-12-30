@@ -37,7 +37,7 @@ HandleDefaultAssert(
 	);
 }
 
-constructor static void
+constructor(101) static void
 Init()
 {
 	PushContext(&G_ContextBase);

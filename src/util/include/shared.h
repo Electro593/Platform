@@ -17,16 +17,16 @@
 #define nullable	_Nullable
 #define pragma(...) _Pragma(__VA_ARGS__)
 
-#define cleanup(Func)	[[gnu::cleanup(Func)]]
-#define constructor		[[gnu::__constructor__]]
-#define deprecated(...) [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
-#define destructor		[[gnu::__destructor__]]
-#define fallthrough		[[__fallthrough__]]
-#define nodiscard(...)	[[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]
-#define noreturn		[[__noreturn__]]
-#define pure			[[gnu::__pure__]]
-#define unused			[[__maybe_unused__]]
-#define used			[[gnu::__used__, gnu::__retain__]]
+#define cleanup(Func)	 [[gnu::cleanup(Func)]]
+#define constructor(...) [[gnu::__constructor__ __VA_OPT__((__VA_ARGS__))]]
+#define deprecated(...)	 [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
+#define destructor		 [[gnu::__destructor__]]
+#define fallthrough		 [[__fallthrough__]]
+#define nodiscard(...)	 [[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]
+#define noreturn		 [[__noreturn__]]
+#define pure			 [[gnu::__pure__]]
+#define unused			 [[__maybe_unused__]]
+#define used			 [[gnu::__used__, gnu::__retain__]]
 
 #define OFFSET_OF(Type, Member) __builtin_offsetof(Type, Member)
 #define offsetof				OFFSET_OF

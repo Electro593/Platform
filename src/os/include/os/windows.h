@@ -1150,6 +1150,13 @@ typedef enum windows_create_thread_flags : windows_dword {
 	WINDOWS_STACK_SIZE_PARAM_IS_A_RESERVATION = 0x00010000,
 } windows_create_thread_flags;
 
+typedef enum windows_dll_entry_reason : windows_dword {
+	WINDOWS_DLL_PROCESS_DETACH = 0,
+	WINDOWS_DLL_PROCESS_ATTACH = 1,
+	WINDOWS_DLL_THREAD_ATTACH  = 2,
+	WINDOWS_DLL_THREAD_DETACH  = 3,
+} windows_dll_entry_reason;
+
 typedef enum windows_wait : windows_dword {
 	WINDOWS_WAIT_OBJECT_0  = 0x00000000l,
 	WINDOWS_WAIT_ABANDONED = 0x00000080l,

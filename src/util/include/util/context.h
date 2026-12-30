@@ -157,7 +157,7 @@ exported usize RegisterContextExtension(string Name);
  */
 #define DEFINE_CONTEXT_EXTENSION(Name)                              \
 	usize G_Context##Name##Id;                                      \
-	constructor static void RegisterContext##Name()                 \
+	constructor() static void RegisterContext##Name()               \
 	{ G_Context##Name##Id = RegisterContextExtension(STR(#Name)); }
 
 /** @} */
