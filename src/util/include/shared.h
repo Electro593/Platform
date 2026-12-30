@@ -40,7 +40,7 @@
 		extern const Type SECTION_START(Name)[]; \
 		extern const Type SECTION_END(Name)[];
 
-	#define exported [[gnu::visibility("default")]]
+	#define api(...) [[gnu::visibility("default")]]
 #else
 	#define section(Name) [[gnu::__section__(#Name "$m")]] used
 	#define DEFINE_SECTION(Name, Type)          \
@@ -49,7 +49,12 @@
 		[[gnu::__section__(#Name "$z")]]        \
 		used const Type SECTION_END(Name)[0];
 
-	#define exported __declspec(dllexport)
+	#define API_EXPORT_ , __declspec(dllexport)
+	#define API_STATIC_ ,
+	#define API__(...)	MAC_CHOOSE(1, __VA_ARGS__, __declspec(dllimport))
+	#define API_(Name)	API__(MAC_CAT3(API_, MODULE_API_##Name, _))
+	#define api(...)                                                          \
+		MAC_IF_EMPTY (__VA_ARGS__) (__declspec(dllexport), API_(__VA_ARGS__))
 #endif
 
 #define PUSH_WARNINGS() pragma("GCC diagnostic push")
@@ -242,8 +247,4 @@ typedef usize (*hash_func)(vptr Data, vptr Param);
 	#define Debug_FillAllocated(Buffer, Size) (void) 0
 	#define Debug_FillDeleted(Buffer, Size)	  (void) 0
 	#define Debug_FillFreed(Buffer, Size)	  (void) 0
-#endif
-
-#if !__ELF__
-__declspec(selectany) s32 _fltused;
 #endif

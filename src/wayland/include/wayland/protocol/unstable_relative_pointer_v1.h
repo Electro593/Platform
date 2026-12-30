@@ -7,8 +7,9 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <wayland/protocol/macro.h>
 #include "core.h"
+
+#include <wayland/protocol/macro.h>
 
 #define ZWP_RELATIVE_POINTER_MANAGER_V1(Def, Btn, Req, Evt, C)               \
 	Def(ZwpRelativePointerManagerV1,                                         \

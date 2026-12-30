@@ -1260,11 +1260,11 @@ typedef windows_dword (*windows_lpthread_start_routine)(nullable windows_lpvoid
     IMPORT(b08,                         SwapIntervalEXT,         s32 Num)
 // clang-format on
 
-#define X(N, R, ...) exported extern R (* nullable Windows##N)(__VA_ARGS__);
+#define X(N, R, ...) api(os) extern R (* nullable Windows##N)(__VA_ARGS__);
 WINDOWS_KERNEL32_IMPORTS(X)
 #undef X
 
-#define X(M, R, N, ...) exported extern R (* nullable Windows##N)(__VA_ARGS__);
+#define X(M, R, N, ...) api(os) extern R (* nullable Windows##N)(__VA_ARGS__);
 WINDOWS_IMPORTS(X)
 #undef X
 

@@ -12,6 +12,7 @@
 #include <shared.h>
 
 [[gnu::vector_size(16)]] typedef u08 v16u8;
+[[gnu::aligned(1)]] typedef v16u8	 vu16u8;
 
 #ifdef X64
 
@@ -277,6 +278,14 @@ typedef enum atomic_fence {
 #define IntrinBitScanReverse(Value)                   \
 	(sizeof(Value) == 8 ? 63 - __builtin_clzll(Value) \
 						: 31 - __builtin_clz(Value))
+
+api(util) void * nonnull memset(void * nonnull Dest, s32 Byte, usize Size);
+api(util) void * nonnull
+memcpy(void * nonnull Dest, const void * nonnull Src, usize Size);
+api(util) void * nonnull
+memmove(void * nonnull Dest, const void * nonnull Src, usize Size);
+api(util) s32
+memcmp(const void * nonnull A, const void * nonnull B, usize Size);
 
 #ifdef _DEBUG
 static inline void * nonnull

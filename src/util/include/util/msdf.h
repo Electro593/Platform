@@ -49,7 +49,7 @@ typedef struct msdf_shape {
 	v4s16 Bounds;
 } msdf_shape;
 
-exported void MSDF_DrawShape(
+api(util) void MSDF_DrawShape(
 	msdf_shape Shape,
 	v2u32	  *_SlotPos,
 	v2u32	  *_SlotSize,

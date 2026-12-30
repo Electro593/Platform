@@ -17,6 +17,7 @@
 
 #pragma once
 
+// FUTURE: Remove this to make the link type PRIVATE in static.cmake
 #include <os.h>
 #include <shared.h>
 #include <util/context.h>
@@ -44,7 +45,7 @@ typedef struct thread {
  * @param UserParam Data to pass to Callback.
  * @return The created thread, or nullptr on failure.
  */
-exported thread * nullable CreateThread(
+api(util) thread * nullable CreateThread(
 	heap *Heap,
 	s32 (* nonnull Callback)(void * nullable UserParam),
 	void * nullable UserParam
@@ -58,7 +59,7 @@ exported thread * nullable CreateThread(
  * @param Thread The thread to join with.
  * @return The exit code returned by Thread.
  */
-exported s32 JoinThread(thread * nullable Thread);
+api(util) s32 JoinThread(thread * nullable Thread);
 
 typedef os_mutex_handle mutex_handle;
 

@@ -59,7 +59,7 @@ typedef struct context {
  *
  * @return A pointer to the current context.
  */
-pure nodiscard() exported context * nonnull GetContext();
+pure nodiscard() api(util) context * nonnull GetContext();
 
 /**
  * @brief Pushes a new thread context entry.
@@ -67,7 +67,7 @@ pure nodiscard() exported context * nonnull GetContext();
  * @param[out] Context A pointer to the uninitialized context frame. It will be
  * initialized with the current context entry's value.
  */
-exported void PushContext(context * restrict nonnull Context);
+api(util) void PushContext(context * restrict nonnull Context);
 
 /**
  * @brief Pops thread context entries.
@@ -76,7 +76,7 @@ exported void PushContext(context * restrict nonnull Context);
  *
  * @param[in] Context A pointer to the context entry to pop.
  */
-exported void PopContext(const context * restrict nonnull Context);
+api(util) void PopContext(const context * restrict nonnull Context);
 
 /**
  * @brief Manages a new thread context entry for the following block.
@@ -122,7 +122,7 @@ exported void PopContext(const context * restrict nonnull Context);
  * @param Name The name of the extension.
  * @return The extension's unique index into context.Extensions.
  */
-exported usize RegisterContextExtension(string Name);
+api(util) usize RegisterContextExtension(string Name);
 
 /**
  * @brief Declares a new context extension.

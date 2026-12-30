@@ -8,8 +8,9 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #if !__ELF__
-	#include <os/windows.h>
-	#include <shared.h>
+
+	#if IS_MODULE
+		#include <os/windows.h>
 
 [[gnu::__section__(".CRT$XCA")]]
 void (* const __xc_a[0])();
@@ -46,4 +47,12 @@ Entry(
 	}
 	return true;
 }
+	#endif
+
+	#if !IS_STATIC
+		#include <shared.h>
+
+s32 _fltused;
+	#endif
+
 #endif

@@ -50,23 +50,25 @@ typedef struct os_mutex_handle {
 
 #endif
 
-exported void * nullable OsAlloc(usize Size);
-exported void OsFree(void * nonnull Data, usize Size);
+api(os) void * nullable OsAlloc(usize Size);
+api(os) void OsFree(void * nonnull Data, usize Size);
 
-pure exported usize GetPageSize();
+pure api(os)
+usize GetPageSize();
 
-exported bool CreateOsMutex(os_mutex_handle * nonnull MutexOut);
-exported void LockOsMutex(os_mutex_handle * nonnull Mutex);
-exported void UnlockOsMutex(os_mutex_handle * nonnull Mutex);
-exported void DestroyOsMutex(os_mutex_handle * nonnull Mutex);
+api(os) bool CreateOsMutex(os_mutex_handle * nonnull MutexOut);
+api(os) void LockOsMutex(os_mutex_handle * nonnull Mutex);
+api(os) void UnlockOsMutex(os_mutex_handle * nonnull Mutex);
+api(os) void DestroyOsMutex(os_mutex_handle * nonnull Mutex);
 
-exported os_thread_handle * nullable
+api(os) os_thread_handle * nullable
 CreateOsThread(s32 (*Callback)(void * nullable Data), void * nullable Data);
-pure exported s32 GetOsThreadId();
-exported s32 JoinOsThread(os_thread_handle * nonnull Thread);
-noreturn exported void ExitOsThread(s32 Code);
+pure api(os)
+s32 GetOsThreadId();
+api(os) s32 JoinOsThread(os_thread_handle * nonnull Thread);
+noreturn api(os) void ExitOsThread(s32 Code);
 
-exported void OsInit();
-noreturn exported void OsExit(s32 Code);
+api(os) void OsInit();
+noreturn api(os) void OsExit(s32 Code);
 
-exported extern os_state G_Os;
+api(os) extern os_state G_Os;

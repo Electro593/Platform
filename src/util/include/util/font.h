@@ -220,6 +220,6 @@ typedef struct font_glyph {
 	msdf_shape Shape;
 } font_glyph;
 
-exported font Font_Init(u08 *FileData);
-exported u32 Font_GetGlyphIndex(font Font, u32 Codepoint);
-exported font_glyph Font_GetGlyph(font Font, u32 Codepoint, r32 Scale);
+api(util) font Font_Init(u08 *FileData);
+api(util) u32 Font_GetGlyphIndex(font Font, u32 Codepoint);
+api(util) font_glyph Font_GetGlyph(font Font, u32 Codepoint, r32 Scale);

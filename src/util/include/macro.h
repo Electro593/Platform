@@ -25,6 +25,9 @@
 #define _MAC_STR(...)	  #__VA_ARGS__
 #define MAC_STR(...)	  _MAC_STR(__VA_ARGS__)
 
+#define MAC_CAT3_(A, B, C) A##B##C
+#define MAC_CAT3(A, B, C)  MAC_CAT3_(A, B, C)
+
 #define _MAC_IF_(Then, Else)	  Else
 #define _MAC_IF_0(Then, Else)	  Else
 #define _MAC_IF_false(Then, Else) Else
@@ -66,6 +69,24 @@
 
 #define MAC_LEN(...)                                        \
 	MAC_IF_EMPTY (__VA_ARGS__) (0, _MAC_LEN(, __VA_ARGS__))
+
+#define MAC_CAT_0_(...)
+#define MAC_CAT_1_(_1, ...)	 _1
+#define MAC_CAT_2_(_1, ...)	 MAC_CAT2(_1, MAC_CAT_1_(__VA_ARGS__))
+#define MAC_CAT_3_(_1, ...)	 MAC_CAT2(_1, MAC_CAT_2_(__VA_ARGS__))
+#define MAC_CAT_4_(_1, ...)	 MAC_CAT2(_1, MAC_CAT_3_(__VA_ARGS__))
+#define MAC_CAT_5_(_1, ...)	 MAC_CAT2(_1, MAC_CAT_4_(__VA_ARGS__))
+#define MAC_CAT_6_(_1, ...)	 MAC_CAT2(_1, MAC_CAT_5_(__VA_ARGS__))
+#define MAC_CAT_7_(_1, ...)	 MAC_CAT2(_1, MAC_CAT_6_(__VA_ARGS__))
+#define MAC_CAT_8_(_1, ...)	 MAC_CAT2(_1, MAC_CAT_7_(__VA_ARGS__))
+#define MAC_CAT_9_(_1, ...)	 MAC_CAT2(_1, MAC_CAT_8_(__VA_ARGS__))
+#define MAC_CAT_10_(_1, ...) MAC_CAT2(_1, MAC_CAT_9_(__VA_ARGS__))
+#define MAC_CAT_11_(_1, ...) MAC_CAT2(_1, MAC_CAT_10_(__VA_ARGS__))
+#define MAC_CAT_12_(_1, ...) MAC_CAT2(_1, MAC_CAT_11_(__VA_ARGS__))
+#define MAC_CAT_13_(_1, ...) MAC_CAT2(_1, MAC_CAT_12_(__VA_ARGS__))
+#define MAC_CAT_14_(_1, ...) MAC_CAT2(_1, MAC_CAT_13_(__VA_ARGS__))
+#define MAC_CAT_15_(_1, ...) MAC_CAT2(_1, MAC_CAT_14_(__VA_ARGS__))
+#define MAC_CAT(...) MAC_CAT3(MAC_CAT_, MAC_LEN(__VA_ARGS__), _)(__VA_ARGS__, )
 
 #define _MAC_MAP_0(C, M, S)
 #define _MAC_MAP_1(C, M, S, A)		M(C, A)

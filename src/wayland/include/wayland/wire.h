@@ -69,12 +69,12 @@ typedef struct wl_queue {
 	const wl_queue_Free	 Free;
 } wl_queue;
 
-exported wl_fixed WlFixed(s32 Whole, u08 Fraction);
-exported r64 WlFixedToR64(wl_fixed Fixed);
-exported wl_fixed WlFixedFromR64(r64 Value);
+api(wayland) wl_fixed WlFixed(s32 Whole, u08 Fraction);
+api(wayland) r64 WlFixedToR64(wl_fixed Fixed);
+api(wayland) wl_fixed WlFixedFromR64(r64 Value);
 
-exported wl_array WlArray(wl_uint Size, void *Data);
-exported wl_array WlArrayClone(heap *Heap, wl_array Array);
-exported void WlArrayFree(wl_array Array);
+api(wayland) wl_array WlArray(wl_uint Size, void *Data);
+api(wayland) wl_array WlArrayClone(heap *Heap, wl_array Array);
+api(wayland) void WlArrayFree(wl_array Array);
 
-exported wl_object *WlObjectBase(const wl_object *WlObject);
+api(wayland) wl_object *WlObjectBase(const wl_object *WlObject);

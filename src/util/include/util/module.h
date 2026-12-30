@@ -30,6 +30,6 @@ typedef struct util_tls {
 	struct stack *Stack;
 } util_tls;
 
-exported extern util_state G_Util;
+api(util) extern util_state G_Util;
 
 /** @} */

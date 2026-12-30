@@ -289,30 +289,30 @@ struct platform_state {
 #endif
 };
 
-exported bool Platform_CreateWindow(string Name, u32 Width, u32 Height);
-exported void Platform_CloseFile(file_handle FileHandle);
-exported string Platform_GetEnvParam(string Name);
-exported u64 Platform_GetFileLength(file_handle FileHandle);
-exported b08 Platform_GetFileTime(
+api(platform) bool Platform_CreateWindow(string Name, u32 Width, u32 Height);
+api(platform) void Platform_CloseFile(file_handle FileHandle);
+api(platform) string Platform_GetEnvParam(string Name);
+api(platform) u64 Platform_GetFileLength(file_handle FileHandle);
+api(platform) b08 Platform_GetFileTime(
 	c08		 *FileName,
 	datetime *CreationTime,
 	datetime *LastAccessTime,
 	datetime *LastWriteTime
 );
-exported timestamp Platform_GetTimestamp(void);
-exported r64 Platform_GetSecondsElapsed(timestamp From, timestamp To);
-exported void Platform_SetEnvParam(string Key, string Value);
-exported void Platform_SetProcEnvParam(string Key, string Value);
-exported void Platform_UnloadModule(platform_module *Module);
-exported bool Platform_ReloadModule(platform_module *Module);
-exported platform_module *Platform_LoadModule(string Name);
-exported opengl_funcs *Platform_LoadOpenGL(void);
-exported s08 Platform_CmpFileTime(datetime A, datetime B);
-exported b08
+api(platform) timestamp Platform_GetTimestamp(void);
+api(platform) r64 Platform_GetSecondsElapsed(timestamp From, timestamp To);
+api(platform) void Platform_SetEnvParam(string Key, string Value);
+api(platform) void Platform_SetProcEnvParam(string Key, string Value);
+api(platform) void Platform_UnloadModule(platform_module *Module);
+api(platform) bool Platform_ReloadModule(platform_module *Module);
+api(platform) platform_module *Platform_LoadModule(string Name);
+api(platform) opengl_funcs *Platform_LoadOpenGL(void);
+api(platform) s08 Platform_CmpFileTime(datetime A, datetime B);
+api(platform) b08
 Platform_OpenFile(file_handle *FileHandle, c08 *FileName, file_mode OpenMode);
-exported u64
+api(platform) u64
 Platform_ReadFile(file_handle FileHandle, vptr Dest, u64 Length, u64 Offset);
-exported void Platform_WriteConsole(string Message);
-exported void Platform_WriteError(string Message, u32 Exit);
-exported u64
+api(platform) void Platform_WriteConsole(string Message);
+api(platform) void Platform_WriteError(string Message, u32 Exit);
+api(platform) u64
 Platform_WriteFile(file_handle FileHandle, vptr Src, u64 Length, u64 Offset);

@@ -588,10 +588,10 @@
 
 #define WL_BUILTINS(Btn, C)
 
-#define WL_DECLARE_HEADER(Spec)                                \
-	_WL_DEPRECATED_ATTRIBUTE(Spec)                             \
-	typedef struct _WL_TYPE(Spec) _WL_TYPE(Spec);              \
-	exported extern const wl_interface _WL_INTERFACE(Spec)[1];
+#define WL_DECLARE_HEADER(Spec)                                    \
+	_WL_DEPRECATED_ATTRIBUTE(Spec)                                 \
+	typedef struct _WL_TYPE(Spec) _WL_TYPE(Spec);                  \
+	api(wayland) extern const wl_interface _WL_INTERFACE(Spec)[1];
 
 #define WL_DEFINE_HEADER(Spec)                                            \
 	PUSH_WARNINGS()                                                       \

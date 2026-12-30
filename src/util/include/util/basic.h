@@ -54,7 +54,7 @@ typedef void (*basic_Assert)(
  * @param Location The location to format.
  * @return The formatted string.
  */
-exported string LocationToString(location Location);
+api(util) string LocationToString(location Location);
 
 /**
  * @brief Makes a simple string describing the assertion.
@@ -64,7 +64,7 @@ exported string LocationToString(location Location);
  * @param Message The reason for the assertion.
  * @param Args Variadic arguments to be formatted by Message.
  */
-exported string FormatAssert(
+api(util) string FormatAssert(
 	location Location,
 	string	 Expression,
 	string	 Message,
@@ -82,7 +82,7 @@ exported string FormatAssert(
  * @param Message The reason for the assertion.
  * @param ... Variadic arguments to be formatted by Message.
  */
-exported void DispatchAssert(
+api(util) void DispatchAssert(
 	s32		 ExitCode,
 	location Location,
 	string	 Expression,

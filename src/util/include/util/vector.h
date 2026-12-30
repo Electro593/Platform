@@ -61,20 +61,20 @@ DECLARE_MATRIX_TYPE(4, 4, r32);
 
 #define DEFINE_VECTOR_CROSS(N, T) DEFINE_VECTOR_CROSS_##N(T)
 
-exported m4x4r32 M4x4r32_Translation(r32 X, r32 Y, r32 Z);
-exported m4x4r32 M4x4r32_Scaling(r32 X, r32 Y, r32 Z);
-exported m4x4r32 M4x4r32_Rotation(r32 Theta, v3r32 Axis);
-exported m4x4r32 M4x4r32_Transpose(m4x4r32 M);
-exported v4r32 M4x4r32_MulMV(m4x4r32 M, v4r32 V);
-exported m4x4r32 M4x4r32_Mul(m4x4r32 A, m4x4r32 B);
-exported b08 RayPlaneIntersection(
+api(util) m4x4r32 M4x4r32_Translation(r32 X, r32 Y, r32 Z);
+api(util) m4x4r32 M4x4r32_Scaling(r32 X, r32 Y, r32 Z);
+api(util) m4x4r32 M4x4r32_Rotation(r32 Theta, v3r32 Axis);
+api(util) m4x4r32 M4x4r32_Transpose(m4x4r32 M);
+api(util) v4r32 M4x4r32_MulMV(m4x4r32 M, v4r32 V);
+api(util) m4x4r32 M4x4r32_Mul(m4x4r32 A, m4x4r32 B);
+api(util) b08 RayPlaneIntersection(
 	v3r32 PlanePoint,
 	v3r32 PlaneNormal,
 	v3r32 RayPoint,
 	v3r32 RayDir,
 	r32	 *T
 );
-exported b08 RayRectIntersectionA(
+api(util) b08 RayRectIntersectionA(
 	v3r32  RectStart,
 	v3r32  RectEnd,
 	v3r32  RectNormal,
@@ -215,6 +215,6 @@ exported b08 RayRectIntersectionA(
 #define DEFINE_VECTOR_LEN(N, T)	   EXPORT(r32, V##N##T##_Len, v##N##T)
 #define DEFINE_VECTOR_NORM(N, T)   EXPORT(v##N##r32, V##N##T##_Norm, v##N##T)
 
-#define EXPORT(R, N, ...) exported R N(__VA_ARGS__);
+#define EXPORT(R, N, ...) api(util) R N(__VA_ARGS__);
 VECTOR_FUNCS
 #undef EXPORT

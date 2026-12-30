@@ -68,7 +68,7 @@ RunTest(test_def Test, usize I)
 	if (Test.After) Test.After();
 }
 
-exported void
+api() void
 Test()
 {
 	for (auto Test = SECTION_START(test); Test < SECTION_END(test); Test++) {

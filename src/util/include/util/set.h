@@ -147,7 +147,7 @@ typedef struct hashmap {
 					Hash = 0                                           \
 				)
 
-exported vptr BinarySearchArray(
+api(util) vptr BinarySearchArray(
 	vptr	*Array,
 	u32		 Start,
 	u32		 End,
@@ -157,33 +157,33 @@ exported vptr BinarySearchArray(
 	vptr	 Param,
 	u32		*IndexOut
 );
-exported void QuickSort(
+api(util) void QuickSort(
 	vptr  Data,
 	usize ElementSize,
 	usize ElementCount,
 	s08 (*Cmp)(vptr A, vptr B)
 );
-exported array_list
+api(util) array_list
 ArrayList_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity);
-exported array_list ArrayList_Clone(const array_list *List);
-exported void ArrayList_Reserve(array_list *List, u32 MinCapacity);
-exported vptr ArrayList_At(array_list *List, u32 Index);
-exported void ArrayList_Push(array_list *List, void *Value);
-exported void ArrayList_Pop(array_list *List, vptr ValueOut);
-exported void ArrayList_Reset(array_list *List);
-exported void ArrayList_Free(array_list *List);
-exported array_deque
+api(util) array_list ArrayList_Clone(const array_list *List);
+api(util) void ArrayList_Reserve(array_list *List, u32 MinCapacity);
+api(util) vptr ArrayList_At(array_list *List, u32 Index);
+api(util) void ArrayList_Push(array_list *List, void *Value);
+api(util) void ArrayList_Pop(array_list *List, vptr ValueOut);
+api(util) void ArrayList_Reset(array_list *List);
+api(util) void ArrayList_Free(array_list *List);
+api(util) array_deque
 ArrayDeque_Init(heap *Heap, u32 ValueSize, u32 InitialCapacity);
-exported void ArrayDeque_Reserve(array_deque *Deque, u32 MinCapacity);
-exported vptr ArrayDeque_At(array_deque *Deque, u32 Index);
-exported vptr ArrayDeque_PeekFront(array_deque *Deque);
-exported vptr ArrayDeque_PeekBack(array_deque *Deque);
-exported vptr ArrayDeque_PushFront(array_deque *Deque, vptr Value);
-exported vptr ArrayDeque_PushBack(array_deque *Deque, vptr Value);
-exported void ArrayDeque_PopFront(array_deque *Deque, vptr ValueOut);
-exported void ArrayDeque_PopBack(array_deque *Deque, vptr ValueOut);
-exported void ArrayDeque_Free(array_deque *Deque);
-exported hashmap HashMap_InitCustom(
+api(util) void ArrayDeque_Reserve(array_deque *Deque, u32 MinCapacity);
+api(util) vptr ArrayDeque_At(array_deque *Deque, u32 Index);
+api(util) vptr ArrayDeque_PeekFront(array_deque *Deque);
+api(util) vptr ArrayDeque_PeekBack(array_deque *Deque);
+api(util) vptr ArrayDeque_PushFront(array_deque *Deque, vptr Value);
+api(util) vptr ArrayDeque_PushBack(array_deque *Deque, vptr Value);
+api(util) void ArrayDeque_PopFront(array_deque *Deque, vptr ValueOut);
+api(util) void ArrayDeque_PopBack(array_deque *Deque, vptr ValueOut);
+api(util) void ArrayDeque_Free(array_deque *Deque);
+api(util) hashmap HashMap_InitCustom(
 	heap	 *Heap,
 	u32		  KeySize,
 	u32		  ValueSize,
@@ -195,18 +195,19 @@ exported hashmap HashMap_InitCustom(
 	cmp_func  CmpFunc,
 	vptr	  CmpParam
 );
-exported hashmap
+api(util) hashmap
 HashMap_InitStr(heap *Heap, u32 ValueSize, u32 InitialCapacity);
-exported hashmap HashMap_Init(heap *Heap, u32 KeySize, u32 ValueSize);
-exported vptr HashMap_GetRef(hashmap *Map, vptr Key);
-exported b08 HashMap_Get(hashmap *Map, vptr Key, vptr ValueOut);
-exported bool HashMap_Set(
+api(util) hashmap HashMap_Init(heap *Heap, u32 KeySize, u32 ValueSize);
+api(util) vptr HashMap_GetRef(hashmap *Map, vptr Key);
+api(util) b08 HashMap_Get(hashmap *Map, vptr Key, vptr ValueOut);
+api(util) bool HashMap_Set(
 	hashmap *Map,
 	void	*Key,
 	void	*Value,
 	void	*StoredKeyOut,
 	void	*PrevValueOut
 );
-exported b08 HashMap_Remove(hashmap *Map, vptr Key, vptr KeyOut, vptr ValueOut);
-exported vptr HashMap_Add(hashmap *Map, vptr Key, vptr Value);
-exported void HashMap_Free(hashmap *Map);
+api(util) b08
+HashMap_Remove(hashmap *Map, vptr Key, vptr KeyOut, vptr ValueOut);
+api(util) vptr HashMap_Add(hashmap *Map, vptr Key, vptr Value);
+api(util) void HashMap_Free(hashmap *Map);

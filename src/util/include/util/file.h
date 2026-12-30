@@ -13,4 +13,4 @@
 
 #include <shared.h>
 
-exported string File_Read(c08 *FileName, u64 Length, u64 Offset);
+api(util) string File_Read(c08 *FileName, u64 Length, u64 Offset);

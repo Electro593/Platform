@@ -12,8 +12,9 @@
 
 #include <shared.h>
 
-#define SCALAR_DECLARE_U_LOG2(P, T)			 exported T P##Log2(T Value);
-#define SCALAR_DECLARE_U_ALIGN_UP_POW2(P, T) exported T P##AlignUpPow2(T Value);
+#define SCALAR_DECLARE_U_LOG2(P, T) api(util) T P##Log2(T Value);
+#define SCALAR_DECLARE_U_ALIGN_UP_POW2(P, T) \
+	api(util) T P##AlignUpPow2(T Value);
 
 #define SCALAR_SIGNED(N, Def)     \
 	Def(N, Shh, signed char)      \

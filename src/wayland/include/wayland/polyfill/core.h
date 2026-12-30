@@ -39,13 +39,13 @@ typedef void (*wl_output_tracker_OnUpdate)(
 	void * nullable				UserData
 );
 
-exported wl_output_tracker * nullable TrackWlOutput(
+api(wayland) wl_output_tracker * nullable TrackWlOutput(
 	wl_output * nonnull					WlOutput,
 	nullable wl_output_tracker_OnUpdate OnUpdate,
 	void * nullable						UserData
 );
-exported void DestroyWlOutputTracker(wl_output_tracker * nullable Tracker);
+api(wayland) void DestroyWlOutputTracker(wl_output_tracker * nullable Tracker);
 
-exported const wl_output_state * nonnull
+api(wayland) const wl_output_state * nonnull
 AcquireWlOutputState(wl_output_tracker * nonnull Tracker);
-exported void ReleaseWlOutputState(wl_output_tracker * nonnull Tracker);
+api(wayland) void ReleaseWlOutputState(wl_output_tracker * nonnull Tracker);

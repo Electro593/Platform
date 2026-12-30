@@ -809,8 +809,8 @@ WL_DEFINE_HEADER(WL_SUBCOMPOSITOR)
 WL_DEFINE_HEADER(WL_SUBSURFACE)
 WL_DEFINE_HEADER(WL_FIXES)
 
-exported wl_display *WlDisplay(heap *Heap);
-exported wl_display *WlDisplayFromFd(heap *Heap, linux_fd SocketFd);
-exported wl_display *WlDisplayFromName(heap *Heap, string SocketName);
-exported string WlClientErrorName(wl_client_error Code);
-exported string WlDebugKindName(wl_debug_kind Kind);
+api(wayland) wl_display *WlDisplay(heap *Heap);
+api(wayland) wl_display *WlDisplayFromFd(heap *Heap, linux_fd SocketFd);
+api(wayland) wl_display *WlDisplayFromName(heap *Heap, string SocketName);
+api(wayland) string WlClientErrorName(wl_client_error Code);
+api(wayland) string WlDebugKindName(wl_debug_kind Kind);

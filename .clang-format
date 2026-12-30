@@ -41,12 +41,12 @@ AllowShortIfStatementsOnASingleLine: AllIfsAndElse
 AllowShortLoopsOnASingleLine: true
 AlwaysBreakBeforeMultilineStrings: true
 AttributeMacros:
+  - api
   - atomic
   - cleanup
   - constructor
   - deprecated
   - destructor
-  - exported
   - external
   - fallthrough
   - nodiscard

@@ -11,6 +11,6 @@
 
 #include <shared.h>
 
-exported vptr Loader_OpenShared(c08 *Name);
-exported vptr Loader_GetSymbol(vptr Module, c08 *Name);
-exported void Loader_CloseShared(vptr Module);
+api(loader) vptr Loader_OpenShared(c08 *Name);
+api(loader) vptr Loader_GetSymbol(vptr Module, c08 *Name);
+api(loader) void Loader_CloseShared(vptr Module);

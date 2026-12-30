@@ -192,7 +192,7 @@ typedef struct allocator {
  * @param Allocator The allocator to query.
  * @return The allocator's capabilities.
  */
-pure nodiscard() exported alloc_caps AllocCaps(allocator Allocator);
+pure nodiscard() api(util) alloc_caps AllocCaps(allocator Allocator);
 
 /**
  * @brief Allocates a new block of memory.
@@ -210,7 +210,7 @@ pure nodiscard() exported alloc_caps AllocCaps(allocator Allocator);
  * @retval nullarr Not enough memory could be acquired.
  * @retval nullarr Allocator does not support #ALLOC_NEW.
  */
-nodiscard() exported array
+nodiscard() api(util) array
 AllocNew(allocator Allocator, usize Size, usize Align);
 
 /**
@@ -233,7 +233,7 @@ AllocNew(allocator Allocator, usize Size, usize Align);
  * @retval nullarr Not enough memory could be acquired.
  * @retval nullarr Allocator does not support #ALLOC_RESIZE.
  */
-nodiscard() exported array
+nodiscard() api(util) array
 AllocResize(allocator Allocator, array Data, usize Size, usize Align);
 
 /**
@@ -247,7 +247,7 @@ AllocResize(allocator Allocator, array Data, usize Size, usize Align);
  * @param Allocator The allocator that Data was allocated from.
  * @param Data The memory to free. This function is a no-op if nullarr.
  */
-exported void AllocFree(allocator Allocator, array Data);
+api(util) void AllocFree(allocator Allocator, array Data);
 
 /**
  * @brief Pushes a new frame onto the allocator's stack.
@@ -266,7 +266,7 @@ exported void AllocFree(allocator Allocator, array Data);
  * @retval nullptr Not enough memory could be acquired.
  * @retval nullptr Allocator does not support #ALLOC_PUSH.
  */
-nodiscard() exported alloc_frame * nullable AllocPush(allocator Allocator);
+nodiscard() api(util) alloc_frame * nullable AllocPush(allocator Allocator);
 
 /**
  * @brief Frees a frame from the allocator's stack.
@@ -278,7 +278,7 @@ nodiscard() exported alloc_frame * nullable AllocPush(allocator Allocator);
  * @param Allocator The allocator to pop from.
  * @param Frame The frame that was pushed.
  */
-exported void AllocPop(allocator Allocator, alloc_frame * nullable Frame);
+api(util) void AllocPop(allocator Allocator, alloc_frame * nullable Frame);
 
 /**
  * @brief Frees everything from an allocator.
@@ -288,7 +288,7 @@ exported void AllocPop(allocator Allocator, alloc_frame * nullable Frame);
  *
  * @param Allocator The allocator to reset.
  */
-exported void AllocReset(allocator Allocator);
+api(util) void AllocReset(allocator Allocator);
 
 /**
  * @brief Destroys an allocator.
@@ -299,7 +299,7 @@ exported void AllocReset(allocator Allocator);
  *
  * @param Allocator The allocator to destroy.
  */
-exported void AllocDestroy(allocator Allocator);
+api(util) void AllocDestroy(allocator Allocator);
 
 /**
  * @brief Queries whether an allocator owns a block of memory.
@@ -310,7 +310,7 @@ exported void AllocDestroy(allocator Allocator);
  * @retval false Allocator does not own Data.
  * @retval false Allocator does not support #ALLOC_OWNS.
  */
-pure nodiscard() exported bool AllocOwns(allocator Allocator, array Data);
+pure nodiscard() api(util) bool AllocOwns(allocator Allocator, array Data);
 
 /**
  * @brief Queries run-time statistics about the allocator.
@@ -318,7 +318,7 @@ pure nodiscard() exported bool AllocOwns(allocator Allocator, array Data);
  * @param Allocator The allocator to query.
  * @returns The allocator's statistics.
  */
-pure nodiscard() exported alloc_stats AllocStats(allocator Allocator);
+pure nodiscard() api(util) alloc_stats AllocStats(allocator Allocator);
 
 /**
  * @brief Allocates a new block of memory from context.Allocator.
@@ -328,7 +328,7 @@ pure nodiscard() exported alloc_stats AllocStats(allocator Allocator);
  * @param Size The number of bytes to allocate.
  * @return The allocated data, or nullarr on error.
  */
-nodiscard() exported array Alloc(usize Size);
+nodiscard() api(util) array Alloc(usize Size);
 
 /**
  * @brief Allocates an explicitly-aligned block of memory from
@@ -341,7 +341,7 @@ nodiscard() exported array Alloc(usize Size);
  * be raised to be at least alloc_caps.DefaultAlign.
  * @return The allocated data, or nullarr on error.
  */
-nodiscard() exported array AllocAligned(usize Size, usize Align);
+nodiscard() api(util) array AllocAligned(usize Size, usize Align);
 
 /**
  * @brief Allocate a new object.
@@ -380,7 +380,7 @@ nodiscard() exported array AllocAligned(usize Size, usize Align);
  * @param Data A pointer to the data to resize.
  * @param Size The number of bytes to resize to.
  */
-exported bool Realloc(array * nonnull Data, usize Size);
+api(util) bool Realloc(array * nonnull Data, usize Size);
 
 /**
  * @brief Reallocates an existing block of memory with a new size and alignment.
@@ -393,7 +393,7 @@ exported bool Realloc(array * nonnull Data, usize Size);
  * @param Align The minimum power-of-two alignment of the resized data. Will be
  * raised to be at least alloc_caps.DefaultAlign.
  */
-exported bool ReallocAligned(array * nonnull Data, usize Size, usize Align);
+api(util) bool ReallocAligned(array * nonnull Data, usize Size, usize Align);
 
 /**
  * @brief Frees an allocated block of memory.
@@ -403,7 +403,7 @@ exported bool ReallocAligned(array * nonnull Data, usize Size, usize Align);
  *
  * @param Data A pointer to the data to free.
  */
-exported void Free(array * nonnull Data);
+api(util) void Free(array * nonnull Data);
 
 /**
  * @brief Free an allocated object.
@@ -416,29 +416,29 @@ exported void Free(array * nonnull Data);
  * @brief Allocates a new block of memory from context.TempAllocator.
  * @copydetails Alloc
  */
-nodiscard() exported array AllocTemp(usize Size);
+nodiscard() api(util) array AllocTemp(usize Size);
 
 /**
  * @brief Allocates an explicitly-aligned block of memory from
  * context.TempAllocator.
  * @copydetails AllocAligned
  */
-nodiscard() exported array AllocTempAligned(usize Size, usize Align);
+nodiscard() api(util) array AllocTempAligned(usize Size, usize Align);
 
 /**
  * @brief Pushes a new frame to context.TempAllocator.
  * @return The pushed frame.
  */
-nodiscard() exported alloc_frame * nullable PushTemp();
+nodiscard() api(util) alloc_frame * nullable PushTemp();
 
 /**
  * @brief Pops a frame from context.TempAllocator.
  * @param Frame The frame to pop.
  */
-exported void PopTemp(alloc_frame * nullable * nonnull Frame);
+api(util) void PopTemp(alloc_frame * nullable * nonnull Frame);
 
 /** Resets context.TempAllocator. */
-exported void ResetTemp();
+api(util) void ResetTemp();
 
 /**
  * @brief Manages a new temp frame for the following block.
@@ -470,7 +470,7 @@ exported void ResetTemp();
  * @param Align The minimum alignment needed.
  * @return The number of bytes to allocate from the OS.
  */
-exported usize AlignOsAllocSize(usize Size, usize Align);
+api(util) usize AlignOsAllocSize(usize Size, usize Align);
 
 /**
  * @brief Create a new bump allocator.
@@ -485,7 +485,7 @@ exported usize AlignOsAllocSize(usize Size, usize Align);
  * alignment.
  * @return The new allocator.
  */
-exported allocator
+api(util) allocator
 CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign);
 
 /**
@@ -501,7 +501,7 @@ CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign);
  * alignment.
  * @return The new allocator.
  */
-exported allocator
+api(util) allocator
 CreateTLSFAllocator(usize InitialCapacity, usize DefaultAlign);
 
 /** @} */

@@ -18,7 +18,7 @@ typedef struct tls {
 	hashmap ThreadMap;
 } tls;
 
-exported tls Tls_Init(heap *Heap, usize EntrySize);
-exported vptr Tls_Get(tls *Tls);
-exported b08 Tls_Set(tls *Tls, vptr Entry);
-exported b08 Tls_Remove(tls *Tls);
+api(util) tls Tls_Init(heap *Heap, usize EntrySize);
+api(util) vptr Tls_Get(tls *Tls);
+api(util) b08 Tls_Set(tls *Tls, vptr Entry);
+api(util) b08 Tls_Remove(tls *Tls);

@@ -26,10 +26,10 @@ set(DOXYGEN_STRIP_FROM_PATH "${CMAKE_SOURCE_DIR}")
 set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_SOURCE_DIR}/README.md")
 set(DOXYGEN_PREDEFINED
 	"_DEBUG"
+	"api(...)="
 	"constructor(...)="
 	"deprecated(...)=[[deprecated(__VA_ARGS__)]]"
 	"destructor(...)="
-	"exported="
 	"nodiscard(...)=[[nodiscard(__VA_ARGS__)]]"
 	"noreturn=[[noreturn]]"
 	"section(...)="
@@ -148,11 +148,17 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		continue()
 	endif()
 
+	list(APPEND SRCS "${PLATFORM_DIR}/module.c")
 	if(SPEC_SRCS)
 		list(APPEND SRCS "${PLATFORM_DIR}/test.c")
 	endif()
 
+	set(IS_EXECUTABLE 0)
+	set(IS_STATIC 0)
+	set(IS_SHARED 0)
+	set(IS_MODULE 0)
 	if(EXISTS "${DIR}/executable.cmake")
+		set(IS_EXECUTABLE 1)
 		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
 		target_link_options(${NAME} PRIVATE
 			$<$<PLATFORM_ID:Linux>:-Wl,-e,Entry,--export-dynamic>
@@ -162,14 +168,17 @@ foreach(DIR IN LISTS MODULE_DIRS)
 			target_link_libraries(${NAME} PRIVATE c)
 		endif()
 	elseif(EXISTS "${DIR}/static.cmake")
+		set(IS_STATIC 1)
 		add_library(${NAME} STATIC ${SRCS} ${ASM_SRCS})
+		target_compile_definitions(${NAME} INTERFACE MODULE_API_${NAME}=STATIC)
 	elseif(EXISTS "${DIR}/shared.cmake")
+		set(IS_SHARED 1)
 		add_library(${NAME} SHARED ${SRCS} ${ASM_SRCS})
 		target_link_options(${NAME} PRIVATE
 			$<$<PLATFORM_ID:Linux>:-Wl,-Bsymbolic-functions>
 		)
 	elseif(EXISTS "${DIR}/module.cmake")
-		list(APPEND SRCS "${PLATFORM_DIR}/module.c")
+		set(IS_MODULE 1)
 		add_library(${NAME} MODULE ${SRCS} ${ASM_SRCS})
 		target_link_options(${NAME} PRIVATE
 			$<$<PLATFORM_ID:Windows>:-Wl,/entry:Entry>
@@ -177,7 +186,14 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	endif()
 
 	target_link_libraries(${NAME} PRIVATE module)
-	target_compile_definitions(${NAME} PRIVATE MODULE="${DIR}")
+	target_compile_definitions(${NAME} PRIVATE
+		MODULE="${DIR}"
+		MODULE_API_${NAME}=EXPORT
+		IS_EXECUTABLE=${IS_EXECUTABLE}
+		IS_STATIC=${IS_STATIC}
+		IS_SHARED=${IS_SHARED}
+		IS_MODULE=${IS_MODULE}
+	)
 	
 	if(SPEC_SRCS)
 		add_library(${NAME}.spec STATIC ${SPEC_SRCS})

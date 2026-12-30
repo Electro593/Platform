@@ -62,7 +62,7 @@ typedef struct array {
  * @param Size The number of bytes after Offset to span, clamped to Array's end.
  * @return The new array slice.
  */
-nodiscard() exported array SliceArray(array Array, usize Offset, usize Size);
+nodiscard() api(util) array SliceArray(array Array, usize Offset, usize Size);
 
 /**
  * @brief Fills an array's contents with the given byte.
@@ -88,7 +88,7 @@ array ArrayFill(array Dest, u08 Byte);
  * @param Src The array to copy from.
  * @return The copied array (Dest).
  */
-exported array ArrayCopy(array Dest, array Src);
+api(util) array ArrayCopy(array Dest, array Src);
 
 /**
  * @brief Tests whether a pointer is within an array.
@@ -97,7 +97,7 @@ exported array ArrayCopy(array Dest, array Src);
  * @param Data The pointer to check ownership of.
  * @return Whether Data is owned by Array.
  */
-exported bool ArrayOwns(array Array, void *Data);
+api(util) bool ArrayOwns(array Array, void *Data);
 
 /**
  * @brief Tests whether an array is within another array.
@@ -106,6 +106,6 @@ exported bool ArrayOwns(array Array, void *Data);
  * @param Child The array which may or may not be within Parent.
  * @return Whether Child is fully contained within Parent.
  */
-exported bool ArrayContains(array Parent, array Child);
+api(util) bool ArrayContains(array Parent, array Child);
 
 /** @} */

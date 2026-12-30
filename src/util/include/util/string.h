@@ -203,42 +203,42 @@ typedef struct string {
 /// segfaults.
 /// @param Encoding The string's encoding. Must be valid.
 /// @return The newly constructed string.
-exported string CLEString(vptr Text, usize Length, string_encoding Encoding);
+api(util) string CLEString(vptr Text, usize Length, string_encoding Encoding);
 
 /// @brief Constructs a new string given a null-terminated ASCII C string. The
 /// string's length is the number of bytes up to, but not including, the first
 /// null byte encountered. This may segfault if there isn't a null terminator.
 /// @param Text A pointer to the C string to use. Will be interpreted as ASCII.
 /// @return The newly constructed string.
-exported string CString(c08 *Text);
+api(util) string CString(c08 *Text);
 
 /// @brief Constructs a new string given a null-terminated ASCII C string. The
 /// string's length is the number of bytes up to and including the first null
 /// byte encountered. This may segfault if there isn't a null terminator.
 /// @param Text A pointer to the C string to use. Will be interpreted as ASCII.
 /// @return The newly constructed string.
-exported string CNString(c08 *Text);
+api(util) string CNString(c08 *Text);
 
 /// @brief Same as `CString`, except the new string's data is allocated on the
 /// heap and copied in from the provided text.
 /// @param Src The string to copy.
 /// @return The newly constructed string.
-exported string HString(heap *Heap, string Src);
+api(util) string HString(heap *Heap, string Src);
 
 /// @brief Constructs a new ASCII string with a stack-allocated buffer. The
 /// buffer will not be initialized.
 /// @param Length The number of bytes the new string should contain.
 /// @return The newly constructed string.
-exported string LString(usize Length);
+api(util) string LString(usize Length);
 
-exported string String_TrimWhitespace(string Str);
+api(util) string String_TrimWhitespace(string Str);
 
 /// @brief Locate the first index a codepoint appears in a string, starting from
 /// the first character.
 /// @param Str The string to search
 /// @param Target The codepoint to find
 /// @return The index the codepoint was found at, or `(usize) -1` if not found.
-exported usize String_FindCharFromLeft(string Str, c32 Target);
+api(util) usize String_FindCharFromLeft(string Str, c32 Target);
 
 /// @brief Find the first instance of Codepoint from the left and and split on
 /// it, returning the first half and writing the second half into Cursor.
@@ -250,7 +250,7 @@ exported usize String_FindCharFromLeft(string Str, c32 Target);
 /// @param Str A pointer to the string to split.
 /// @param Codepoint The codepoint to split at.
 /// @return The first half of the split string.
-exported string String_SplitLeftByCodepoint(string *Str, c32 Codepoint);
+api(util) string String_SplitLeftByCodepoint(string *Str, c32 Codepoint);
 
 /// @brief Find the first instance of Codepoint from the right and and split on
 /// it, returning the second half and writing the first half into Cursor.
@@ -262,32 +262,32 @@ exported string String_SplitLeftByCodepoint(string *Str, c32 Codepoint);
 /// @param Str A pointer to the string to split.
 /// @param Codepoint The codepoint to split at.
 /// @return The first half of the split string.
-exported string String_SplitRightByCodepoint(string *Str, c32 Codepoint);
+api(util) string String_SplitRightByCodepoint(string *Str, c32 Codepoint);
 
 /// @brief Check whether a string begins with another, respecting encoding.
 /// @param Str The string to check against.
 /// @param Target The substring to find within @p Str.
 /// @return Whether @p Str begins with @p Target.
-exported b08 String_BeginsWith(string Str, string Target);
+api(util) b08 String_BeginsWith(string Str, string Target);
 
 /// @brief Copy a string's entire contents into another, respecting encoding.
 /// @param Dest The string to copy into.
 /// @param Src The string to copy from.
 /// @return The number of copied bytes.
-exported usize String_Cpy(string Dest, string Src);
+api(util) usize String_Cpy(string Dest, string Src);
 
 /// @brief Fill a string with a repeated codepoint, starting at index 0.
 /// @param Dest The string to fill into.
 /// @param Codepoint The codepoint to write.
 /// @param Count The number of codepoints to fill.
 /// @return The number of filled bytes.
-exported usize String_Fill(string Dest, u32 Codepoint, usize Count);
+api(util) usize String_Fill(string Dest, u32 Codepoint, usize Count);
 
-exported s08 String_Cmp(string A, string B);
-exported s08 String_CmpPtr(string *A, string *B, vptr _);
-exported usize String_Hash(string S);
-exported usize String_HashPtr(string *S, vptr _);
-exported b08 String_TryParseS32(string S, s32 *NumOut);
+api(util) s08 String_Cmp(string A, string B);
+api(util) s08 String_CmpPtr(string *A, string *B, vptr _);
+api(util) usize String_Hash(string S);
+api(util) usize String_HashPtr(string *S, vptr _);
+api(util) b08 String_TryParseS32(string S, s32 *NumOut);
 
 /// @brief Bumps the string by the provided amount of bytes, up to the end of
 /// the string. This includes increasing the text pointer based on the encoding
@@ -299,7 +299,7 @@ exported b08 String_TryParseS32(string S, s32 *NumOut);
 /// @param Amount The amount of bytes to bump the string by.
 /// @return The amount the string was actually bumped by. Zero if the string is
 /// invalid.
-exported usize String_BumpBytes(string *String, usize Count);
+api(util) usize String_BumpBytes(string *String, usize Count);
 
 /// @brief Bumps the string by the provided amount of codepoints, based on its
 /// encoding, up to the end of the string. This includes increasing the text
@@ -308,7 +308,7 @@ exported usize String_BumpBytes(string *String, usize Count);
 /// @param Amount The amount of codepoints to bump the string by.
 /// @return The amount the string was actually bumped by. Zero if the string is
 /// invalid.
-exported usize String_BumpCodepoints(string *String, usize Count);
+api(util) usize String_BumpCodepoints(string *String, usize Count);
 
 /// @brief Reads the next codepoint from a string, based on its encoding, and
 /// returns it. Then bumps the string.
@@ -317,7 +317,7 @@ exported usize String_BumpCodepoints(string *String, usize Count);
 /// @return A unicode codepoint equivalent to the character that was read. If
 /// the codepoint was invalid, such as being a surrogate half or malformed
 /// UTF-8, 0xFFFD is returned instead.
-exported u32 String_NextCodepoint(string *String);
+api(util) u32 String_NextCodepoint(string *String);
 
 /// @brief Reads the next codepoint from a string, based on its encoding, and
 /// returns it.
@@ -325,7 +325,7 @@ exported u32 String_NextCodepoint(string *String);
 /// @return A unicode codepoint equivalent to the character that was read. If
 /// the codepoint was invalid, such as being a surrogate half or malformed
 /// UTF-8, 0xFFFD is returned instead.
-exported u32 String_PeekCodepoint(string *String);
+api(util) u32 String_PeekCodepoint(string *String);
 
 /// @brief Attempts to convert the provided codepoint into a character sequence
 /// based on the target encoding and write it into the string.
@@ -337,18 +337,18 @@ exported u32 String_PeekCodepoint(string *String);
 /// be converted into `0xFFFD` before being encoded.
 /// @return The number of characters that were written. If `String` is too
 /// small, this is the number of characters that would have been written.
-exported usize String_WriteCodepoint(string String, u32 Codepoint);
+api(util) usize String_WriteCodepoint(string String, u32 Codepoint);
 
 /// @brief Recomputes a string's count based on its encoding, text, and length.
 /// Only count is overwritten. Invalid code sequences are counted as if they
 /// were encoded as error replacement codepoints.
 /// @param String The string to recount.
-exported void String_Recount(string *String);
+api(util) void String_Recount(string *String);
 
 /// @brief Retrieves a string's count, and recomputes it if necessary.
 /// @param String The string to retrieve from.
 /// @return The string's count.
-exported usize String_GetCount(string *String);
+api(util) usize String_GetCount(string *String);
 
 /// @brief Queries the number of bytes a given codepoint will take up in an
 /// encoding.
@@ -356,7 +356,7 @@ exported usize String_GetCount(string *String);
 /// @param Encoding The encoding to convert the codepoint into.
 /// @return The number of bytes necessary to represent the codepoint in the
 /// provided encoding.
-exported usize
+api(util) usize
 String_GetCodepointLength(u32 Codepoint, string_encoding Encoding);
 
 /// @brief Query what the length of a string would be if it was transcoded into
@@ -364,7 +364,7 @@ String_GetCodepointLength(u32 Codepoint, string_encoding Encoding);
 /// @param String The string to query.
 /// @param Encoding The encoding to check the length of.
 /// @return The number of bytes the transcoded string would require.
-exported usize
+api(util) usize
 String_GetTranscodedLength(string String, string_encoding Encoding);
 
 /// @brief Format the provided template string with the given args.
@@ -376,7 +376,7 @@ String_GetTranscodedLength(string String, string_encoding Encoding);
 /// @return A stack-backed formatted string. If any errors occurred during
 /// parsing, this will be a copy of the format string, and an error will be
 /// logged.
-exported string FVString(string Format, va_list Args);
+api(util) string FVString(string Format, va_list Args);
 
 /// @brief Format the provided template string with the given args.
 /// @param[in] Format A template string to insert the parameters into. It
@@ -524,5 +524,5 @@ exported string FVString(string Format, va_list Args);
 /// @return A stack-backed formatted string. If any errors occurred during
 /// parsing, this will be a copy of the format string, and an error will be
 /// logged.
-exported string FString(string Format, ...);
-exported void FPrint(string Format, ...);
+api(util) string FString(string Format, ...);
+api(util) void FPrint(string Format, ...);
