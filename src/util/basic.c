@@ -76,21 +76,6 @@ FormatAssert(location Location, string Expression, string Message, va_list Args)
 	return FStringL("%s\n", Result);
 }
 
-void
-HandleDefaultAssert(
-	s32		 ExitCode,
-	location Location,
-	string	 Expression,
-	string	 Message,
-	va_list	 Args
-)
-{
-	Platform_WriteError(
-		FormatAssert(Location, Expression, Message, Args),
-		ExitCode
-	);
-}
-
 static void
 HandleNestedAssert(
 	unused s32		ExitCode,

@@ -21,6 +21,7 @@ File_Read(c08 *FileName, u64 Length, u64 Offset)
 	file_handle FileHandle;
 	b08			Opened = Platform_OpenFile(&FileHandle, FileName, FILE_READ);
 	Assert(Opened, "Invalid file name!");
+	if (!Opened) return nullstr;
 
 	if (Length == 0) Length = Platform_GetFileLength(FileHandle);
 

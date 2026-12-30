@@ -71,15 +71,6 @@ exported string FormatAssert(
 	va_list	 Args
 );
 
-/** The default assert handler; @see DispatchAssert() */
-void HandleDefaultAssert(
-	s32		 ExitCode,
-	location Location,
-	string	 Expression,
-	string	 Message,
-	va_list	 Args
-);
-
 /**
  * @brief Calls the current assertion handler, if applicable.
  *

@@ -8,6 +8,7 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include <os.h>
+#include <platform/platform.h>
 #include <shared.h>
 #include <test.h>
 #include <util/basic.h>
@@ -28,10 +29,12 @@ HandleAssert(
 	va_list	 Args
 )
 {
+	Location.Module			 = nullstr;
 	*GetContextTestResults() = (test_result){
 		ExitCode,
 		FormatAssert(Location, Expression, Message, Args)
 	};
+	Platform_WriteError(GetContextTestResults()->FormattedAssert, ExitCode);
 	if (ExitCode) ExitOsThread(ExitCode);
 }
 
@@ -39,9 +42,11 @@ static void
 RunTest(test_def Test, usize I)
 {
 	// TODO: Split description into words
+	auto Location	   = Test.Location;
+	Location.Module	   = nullstr;
 	string Description = FStringL(
 		"Testing %s, %s%s",
-		LocationToString(Test.Location),
+		LocationToString(Location),
 		Test.TestName,
 		Test.Description
 	);

@@ -11,7 +11,6 @@
 
 #include <shared.h>
 #include <util/basic.h>
-#include <util/intrin.h>
 #include <util/string.h>
 
 typedef enum test_type {
@@ -86,13 +85,16 @@ typedef struct test_def {
 	};                                                                    \
 	static void Test_##Function##_##Name(const DataType * nonnull Data)
 
-#undef Assert
-#define Assert(Expression, ...)                 \
-	((Expression) ? (void) 0                    \
-				  : (ASSERT_(                   \
-						 0,                     \
-						 STR8(#Expression),     \
-						 MAC_HEAD(__VA_ARGS__), \
-						 MAC_REST(__VA_ARGS__)  \
-					 ),                         \
-					 IntrinBreakpoint()))
+#ifndef _DEBUG
+	#include <util/intrin.h>
+
+	#undef Assert
+	#define Assert(Expression, ...)                \
+		((Expression) ? (void) 0                   \
+					  : ASSERT_(                   \
+							0,                     \
+							STR8(#Expression),     \
+							MAC_HEAD(__VA_ARGS__), \
+							MAC_REST(__VA_ARGS__)  \
+						))
+#endif

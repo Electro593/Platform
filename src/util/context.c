@@ -9,14 +9,32 @@
 
 #include "context.h"
 
+#include <platform/platform.h>
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/basic.h>
 #include <util/context.h>
+#include <util/intrin.h>
+#include <util/string.h>
 
 static context G_ContextBase;
 
 thread_local context * nullable G_Context;
+
+static void
+HandleDefaultAssert(
+	s32		 ExitCode,
+	location Location,
+	string	 Expression,
+	string	 Message,
+	va_list	 Args
+)
+{
+	Platform_WriteError(
+		FormatAssert(Location, Expression, Message, Args),
+		ExitCode
+	);
+}
 
 constructor static void
 Init()

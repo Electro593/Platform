@@ -199,7 +199,9 @@ TEST(AllocResize, CallsResize)
 	G_TestAlloc.Resize = true;
 	G_TestAlloc.Owns   = true;
 	auto Result		   = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
+#ifdef _DEBUG
 	Assert(G_TestAlloc.OwnsCount-- == 1);
+#endif
 	Assert(G_TestAlloc.ResizeCount-- == 1);
 	AssertAllocState(G_Data, G_Size, G_Align, Result);
 }
@@ -209,7 +211,9 @@ TEST(AllocResize, HandlesFailedResize)
 	G_TestAlloc.New	 = true;
 	G_TestAlloc.Owns = true;
 	auto Result		 = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
+#ifdef _DEBUG
 	Assert((G_TestAlloc.OwnsCount -= 2) == 0);
+#endif
 	Assert(G_TestAlloc.NewCount-- == 1);
 	Assert(G_TestAlloc.FreeCount-- == 1);
 	AssertAllocState(G_Data, G_Size, G_Align, Result);
@@ -219,9 +223,14 @@ TEST(AllocFree, CallsFree)
 {
 	G_TestAlloc.Owns = true;
 	AllocFree(G_Allocator, G_Data);
+#ifdef _DEBUG
 	Assert(G_TestAlloc.OwnsCount-- == 1);
+	array Result = EArray(&G_TestAlloc);
+#else
+	array Result = nullarr;
+#endif
 	Assert(G_TestAlloc.FreeCount-- == 1);
-	AssertAllocState(G_Data, 0, 0, EArray(&G_TestAlloc));
+	AssertAllocState(G_Data, 0, 0, Result);
 }
 
 TEST(AllocPush, CallsFrameWithNullarr)
@@ -320,7 +329,9 @@ TEST(Realloc, CallsAllocResize)
 	auto Data		   = G_Data;
 	auto Result		   = Realloc(&Data, G_Size);
 	Assert(G_TestAlloc.ResizeCount--);
+#ifdef _DEBUG
 	Assert(G_TestAlloc.OwnsCount--);
+#endif
 	AssertAllocState(G_Data, G_Size, 0, Data);
 	Assert(Result);
 	G_TestAlloc.Resize = false;
@@ -334,7 +345,9 @@ TEST(ReallocAligned, CallsAllocResizeWithAlign)
 	auto Data		   = G_Data;
 	auto Result		   = ReallocAligned(&Data, G_Size, G_Align);
 	Assert(G_TestAlloc.ResizeCount--);
+#ifdef _DEBUG
 	Assert(G_TestAlloc.OwnsCount--);
+#endif
 	AssertAllocState(G_Data, G_Size, G_Align, Data);
 	Assert(Result);
 	G_TestAlloc.Resize = false;
@@ -347,8 +360,13 @@ TEST(Free, CallsAllocFree)
 	auto Data		 = G_Data;
 	Free(&Data);
 	Assert(G_TestAlloc.FreeCount--);
+#ifdef _DEBUG
 	Assert(G_TestAlloc.OwnsCount--);
-	AssertAllocState(G_Data, 0, 0, EArray(&G_TestAlloc));
+	array Result = EArray(&G_TestAlloc);
+#else
+	array Result = nullarr;
+#endif
+	AssertAllocState(G_Data, 0, 0, Result);
 	Assert(!Data.Data);
 	Assert(!Data.Size);
 }
@@ -359,8 +377,13 @@ TEST(FreeT, FreesObject)
 	test_alloc Object = {};
 	FreeT(&Object);
 	Assert(G_TestAlloc.FreeCount--);
+#ifdef _DEBUG
 	Assert(G_TestAlloc.OwnsCount--);
-	AssertAllocState(ArrayT(&Object), 0, 0, EArray(&G_TestAlloc));
+	array Result = EArray(&G_TestAlloc);
+#else
+	array Result = nullarr;
+#endif
+	AssertAllocState(ArrayT(&Object), 0, 0, Result);
 }
 
 #undef BEFORE_EACH

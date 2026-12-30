@@ -405,7 +405,7 @@ WakeReaders(client *Client)
 	u64 Value = 1;
 	LinuxWrite(Client->EventFd, &Value, sizeof(Value));
 
-	s32 Result = LinuxFutex(
+	unused s32 Result = LinuxFutex(
 		&Client->InSerial,
 		LINUX_FUTEX_WAKE | LINUX_FUTEX_PRIVATE_FLAG,
 		S32_MAX,
@@ -542,7 +542,7 @@ void
 UnlockIn(client *Client)
 {
 	AtomicFetchAdd(&Client->InSerial, 1, ATOMIC_FENCE_STORE);
-	s32 Result = LinuxFutex(
+	unused s32 Result = LinuxFutex(
 		&Client->InSerial,
 		LINUX_FUTEX_WAKE | LINUX_FUTEX_PRIVATE_FLAG,
 		S32_MAX,
