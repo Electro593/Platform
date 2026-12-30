@@ -188,30 +188,3 @@ TEST(BumpAllocProc, HandlesPushIntoNewBlock)
 	Assert(!HasStats || !Stats.Used);
 	Assert(!HasStats || Stats.Free == GetPageSize() - sizeof(bump_alloc_block));
 }
-
-TEST(BumpAllocProc, HandlesEmptyAllocOnFullBlock)
-{
-	auto Arr1 = AllocNew(G_Allocator, G_BumpAlloc->Last->Capacity, 1);
-	auto Arr2 = AllocNew(G_Allocator, 0, 1);
-	Assert(!G_BumpAlloc->Last->Prev);
-	AllocFree(G_Allocator, Arr2);
-	AllocFree(G_Allocator, Arr1);
-	Assert(!G_BumpAlloc->Last->Size);
-}
-
-TEST(BumpAllocProc, HandlesPushAfterEmptyAlloc)
-{
-	bool HasStats = AllocCaps(G_Allocator).SupportedOps & ALLOC_STATS;
-	auto Arr	  = AllocNew(G_Allocator, 0, 1);
-	auto Frame	  = AllocPush(G_Allocator);
-	Assert(!HasStats || AllocStats(G_Allocator).CurrentAllocations == 2);
-	AllocFree(G_Allocator, Arr);
-	Assert(!HasStats || AllocStats(G_Allocator).CurrentAllocations == 1);
-	AllocPop(G_Allocator, Frame);
-	auto Stats = AllocStats(G_Allocator);
-	Assert(!HasStats || !Stats.Used);
-	Assert(!HasStats || !Stats.CurrentAllocations);
-	Assert(!HasStats || Stats.TotalAllocations == 2);
-	Assert(!HasStats || !Stats.CurrentFrames);
-	Assert(!HasStats || Stats.TotalFrames == 1);
-}

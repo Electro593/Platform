@@ -191,7 +191,15 @@ TEST(AllocNew, CallsNew)
 	auto Result		= AllocNew(G_Allocator, G_Size, G_Align);
 	Assert(G_TestAlloc.NewCount-- == 1);
 	AssertAllocState(nullarr, G_Size, G_Align, Result);
-	G_TestAlloc.New = false;
+}
+
+TEST(AllocNew, ReturnsNullarrWhenSizeIsZero)
+{
+	G_TestAlloc.New = true;
+	auto Result		= AllocNew(G_Allocator, 0, G_Align);
+	Assert(!Result.Data);
+	Assert(!Result.Size);
+	AssertAllocState(nullarr, 0, 0, nullarr);
 }
 
 TEST(AllocResize, CallsResize)
@@ -204,6 +212,20 @@ TEST(AllocResize, CallsResize)
 #endif
 	Assert(G_TestAlloc.ResizeCount-- == 1);
 	AssertAllocState(G_Data, G_Size, G_Align, Result);
+}
+
+TEST(AllocResize, FreesAndReturnsNullarrWhenSizeIsZero)
+{
+	G_TestAlloc.Resize = true;
+	G_TestAlloc.Owns   = true;
+	auto Result		   = AllocResize(G_Allocator, G_Data, 0, G_Align);
+#ifdef _DEBUG
+	Assert((G_TestAlloc.OwnsCount -= 2) == 0);
+	Assert(G_TestAlloc.FreeCount-- == 1);
+#endif
+	Assert(!Result.Data);
+	Assert(!Result.Size);
+	AssertAllocState(G_Data, 0, 0, G_TestAlloc.Result);
 }
 
 TEST(AllocResize, HandlesFailedResize)
@@ -539,7 +561,7 @@ TEST(AlignOsAllocSize, AddsPagesWhenLargerAlign)
 #undef BEFORE_EACH
 #define BEFORE_EACH nullptr
 #undef AFTER_EACH
-#define AFTER_EACH ResetReal
+#define AFTER_EACH DestroyAlloc
 
 typedef struct alloc_entry {
 	struct alloc_entry *Prev;
@@ -547,37 +569,45 @@ typedef struct alloc_entry {
 	array				Data;
 } alloc_entry;
 
+typedef struct alloc_case {
+	allocator (*Ctor)(usize, usize);
+} alloc_case;
+
+#define ALLOC_CASES {CreateBumpAllocator}
+
 static void
-ResetReal()
+DestroyAlloc()
 {
 	if (!G_Allocator.Data) return;
 	AllocDestroy(G_Allocator);
 	G_Allocator.Data = nullptr;
 }
 
-DTEST(
-	Allocator,
-	StressTest,
-	struct alloc_stress_entry { allocator (*Ctor)(usize, usize); },
-	{CreateBumpAllocator}
-)
+DTEST(Allocator, HasBaselineCaps, alloc_case, ALLOC_CASES)
+{
+	usize InitialCapacity = 1 * 1024 * 1024;
+	G_Allocator			  = Data->Ctor(InitialCapacity, G_Align);
+	auto Caps			  = AllocCaps(G_Allocator);
+	Assert(Caps.SupportedOps & ALLOC_CAPS);
+	Assert(Caps.SupportedOps & ALLOC_NEW);
+	Assert(
+		!(Caps.SupportedOps & ALLOC_FRAME) || (Caps.SupportedOps & ALLOC_FREE)
+	);
+}
+
+DTEST(Allocator, StressTest, alloc_case, ALLOC_CASES)
 {
 	usize InitialCapacity = 1 * 1024 * 1024;
 	G_Allocator			  = Data->Ctor(InitialCapacity, G_Align);
 
 	auto Caps = AllocCaps(G_Allocator);
 
-	bool HasCaps  = Caps.SupportedOps & ALLOC_CAPS;
-	bool HasNew	  = Caps.SupportedOps & ALLOC_NEW;
 	bool HasFree  = Caps.SupportedOps & ALLOC_FREE;
 	bool HasReset = Caps.SupportedOps & ALLOC_RESET;
 	bool HasFrame = Caps.SupportedOps & ALLOC_FRAME;
 	bool HasOwns  = Caps.SupportedOps & ALLOC_OWNS;
 	bool HasStats = Caps.SupportedOps & ALLOC_STATS;
 
-	Assert(HasCaps);
-	Assert(HasNew);
-	Assert(!HasFrame || HasFree);
 	if (HasOwns) Assert(!AllocOwns(G_Allocator, nullarr));
 
 	alloc_stats InitialStats, PrevStats, Stats;
@@ -638,7 +668,7 @@ DTEST(
 			}
 
 			if (RandOp == 0 || RandOp == 1) {
-				RandSize  = S32_RandRange(&Rand, 0, MaxSize + 1);
+				RandSize  = S32_RandRange(&Rand, 1, MaxSize + 1);
 				RandAlign = 1 << S32_RandRange(&Rand, 0, MaxAlign);
 			}
 

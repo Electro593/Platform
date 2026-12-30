@@ -29,6 +29,7 @@ array
 AllocNew(allocator Allocator, usize Size, usize Align)
 {
 	if (!Allocator.Proc) return nullarr;
+	if (!Size) return nullarr;
 	return Allocator.Proc(Allocator.Data, ALLOC_NEW, nullarr, Size, Align);
 }
 
@@ -38,10 +39,13 @@ AllocResize(allocator Allocator, array Data, usize Size, usize Align)
 	if (!Allocator.Proc) return nullarr;
 	Assert(AllocOwns(Allocator, Data));
 
-	array New = Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align);
-	if (New.Data) return New;
+	if (Size) {
+		array New =
+			Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align);
+		if (New.Data) return New;
+	}
 
-	New = AllocNew(Allocator, Size, Align);
+	array New = AllocNew(Allocator, Size, Align);
 	if (New.Data && Data.Data) ArrayCopy(New, Data);
 	AllocFree(Allocator, Data);
 	return New;
