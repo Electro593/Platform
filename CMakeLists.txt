@@ -28,7 +28,7 @@ set(DOXYGEN_PREDEFINED
 	"_DEBUG"
 	"constructor(...)="
 	"deprecated(...)=[[deprecated(__VA_ARGS__)]]"
-	"destructor="
+	"destructor(...)="
 	"exported="
 	"nodiscard(...)=[[nodiscard(__VA_ARGS__)]]"
 	"noreturn=[[noreturn]]"
@@ -132,7 +132,9 @@ foreach(DIR IN LISTS MODULE_DIRS)
 
 	file(GLOB_RECURSE SRCS CONFIGURE_DEPENDS "${DIR}/*.c")
 	file(GLOB_RECURSE ASM_SRCS CONFIGURE_DEPENDS "${DIR}/*.${ARCH}.S")
-	file(GLOB_RECURSE SPEC_SRCS CONFIGURE_DEPENDS "${DIR}/*.spec.c")
+	if(INCLUDE_TESTS)
+		file(GLOB_RECURSE SPEC_SRCS CONFIGURE_DEPENDS "${DIR}/*.spec.c")
+	endif()
 
 	foreach(DISABLED_OS IN ITEMS linux windows)
 		if(NOT DISABLED_OS STREQUAL OS)
@@ -146,7 +148,7 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		continue()
 	endif()
 
-	if(SPEC_SRCS AND INCLUDE_TESTS)
+	if(SPEC_SRCS)
 		list(APPEND SRCS "${PLATFORM_DIR}/test.c")
 	endif()
 
@@ -169,6 +171,9 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	elseif(EXISTS "${DIR}/module.cmake")
 		list(APPEND SRCS "${PLATFORM_DIR}/module.c")
 		add_library(${NAME} MODULE ${SRCS} ${ASM_SRCS})
+		target_link_options(${NAME} PRIVATE
+			$<$<PLATFORM_ID:Windows>:-Wl,/entry:Entry>
+		)
 	endif()
 
 	target_link_libraries(${NAME} PRIVATE module)

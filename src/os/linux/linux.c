@@ -103,8 +103,8 @@ OsInit()
 void
 OsExit(s32 Code)
 {
-	void (* const nonnull *Fini)() = G_Os.FiniArrayStart;
-	while (Fini < G_Os.FiniArrayEnd) (*Fini++)();
+	void (* const nonnull *Fini)() = G_Os.FiniArrayEnd;
+	while (Fini > G_Os.FiniArrayStart) (*--Fini)();
 
 	LinuxExitGroup(Code);
 	while (1);

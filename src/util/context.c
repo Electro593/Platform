@@ -46,7 +46,7 @@ Init()
 	G_Context->Allocator	 = CreateTLSFAllocator(64 * 1024 * 1024, 0);
 }
 
-destructor static void
+destructor(101) static void
 Fini()
 {
 	Assert(GetContext() == &G_ContextBase);

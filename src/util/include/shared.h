@@ -20,7 +20,7 @@
 #define cleanup(Func)	 [[gnu::cleanup(Func)]]
 #define constructor(...) [[gnu::__constructor__ __VA_OPT__((__VA_ARGS__))]]
 #define deprecated(...)	 [[__deprecated__ __VA_OPT__((__VA_ARGS__))]]
-#define destructor		 [[gnu::__destructor__]]
+#define destructor(...)	 [[gnu::__destructor__ __VA_OPT__((__VA_ARGS__))]]
 #define fallthrough		 [[__fallthrough__]]
 #define nodiscard(...)	 [[__nodiscard__ __VA_OPT__((__VA_ARGS__))]]
 #define noreturn		 [[__noreturn__]]

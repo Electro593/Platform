@@ -173,16 +173,20 @@ OsInit()
 #undef X
 
 	auto Init = __xc_a;
-	while (Init < __xc_z)
+	while (Init < __xc_z) {
 		if (*Init) (*Init)();
+		Init++;
+	}
 }
 
 void
 OsExit(s32 ExitCode)
 {
-	auto Fini = __xt_z - 1;
-	while (Fini >= __xt_a)
+	auto Fini = __xt_z;
+	while (Fini > __xt_a) {
+		Fini--;
 		if (*Fini) (*Fini)();
+	}
 
 	WindowsExitProcess(ExitCode);
 	while (1);

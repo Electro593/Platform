@@ -7,8 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-// #if !__ELF__
-#if 1
+#if !__ELF__
 	#include <os/windows.h>
 	#include <shared.h>
 
@@ -31,13 +30,17 @@ Entry(
 	switch (Reason) {
 		case WINDOWS_DLL_PROCESS_ATTACH:
 			auto Init = __xc_a;
-			while (Init < __xc_z)
+			while (Init < __xc_z) {
 				if (*Init) (*Init)();
+				Init++;
+			}
 			break;
 		case WINDOWS_DLL_PROCESS_DETACH:
-			auto Fini = __xt_z - 1;
-			while (Fini >= __xt_a)
+			auto Fini = __xt_z;
+			while (Fini > __xt_a) {
+				Fini--;
 				if (*Fini) (*Fini)();
+			}
 			break;
 		default:
 	}
