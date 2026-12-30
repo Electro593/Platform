@@ -24,12 +24,6 @@ static thread_local allocator			 G_Allocator;
 #undef AFTER_EACH
 #define AFTER_EACH AfterEach
 
-#ifdef _DEBUG
-	#define FRAME_SIZE sizeof(bump_alloc_frame)
-#else
-	#define FRAME_SIZE 0u
-#endif
-
 static void
 BeforeEach()
 {
@@ -63,13 +57,23 @@ TEST(BumpAllocProc, TracksUsedAcrossBlocks)
 	bool HasStats = AllocCaps(G_Allocator).SupportedOps & ALLOC_STATS;
 	Assert(!HasStats || !AllocStats(G_Allocator).Used);
 	auto Frame = AllocPush(G_Allocator);
-	Assert(!HasStats || AllocStats(G_Allocator).Used == FRAME_SIZE);
+	Assert(
+		!HasStats || AllocStats(G_Allocator).Used == sizeof(bump_alloc_frame)
+	);
 	auto Arr = AllocNew(G_Allocator, 1, GetPageSize());
-	Assert(!HasStats || AllocStats(G_Allocator).Used == FRAME_SIZE + 1);
+	Assert(
+		!HasStats
+		|| AllocStats(G_Allocator).Used == sizeof(bump_alloc_frame) + 1
+	);
 	Arr = AllocResize(G_Allocator, Arr, 2, GetPageSize());
-	Assert(!HasStats || AllocStats(G_Allocator).Used == FRAME_SIZE + 2);
+	Assert(
+		!HasStats
+		|| AllocStats(G_Allocator).Used == sizeof(bump_alloc_frame) + 2
+	);
 	AllocFree(G_Allocator, Arr);
-	Assert(!HasStats || AllocStats(G_Allocator).Used == FRAME_SIZE);
+	Assert(
+		!HasStats || AllocStats(G_Allocator).Used == sizeof(bump_alloc_frame)
+	);
 	AllocPop(G_Allocator, Frame);
 	Assert(!HasStats || !AllocStats(G_Allocator).Used);
 }
@@ -85,13 +89,16 @@ TEST(BumpAllocProc, TracksFreeAcrossBlocks)
 	Assert(
 		!HasStats
 		|| AllocStats(G_Allocator).Free
-			   == GetPageSize() - sizeof(bump_alloc) - FRAME_SIZE
+			   == GetPageSize() - sizeof(bump_alloc) - sizeof(bump_alloc_frame)
 	);
 	auto Arr1 = AllocNew(G_Allocator, 1, 1);
 	Assert(
 		!HasStats
 		|| AllocStats(G_Allocator).Free
-			   == GetPageSize() - sizeof(bump_alloc) - FRAME_SIZE - 1
+			   == GetPageSize()
+					  - sizeof(bump_alloc)
+					  - sizeof(bump_alloc_frame)
+					  - 1
 	);
 	auto Arr2 = AllocNew(G_Allocator, 1, GetPageSize());
 	Assert(
@@ -135,35 +142,45 @@ TEST(BumpAllocProc, HandlesPushIntoNewBlock)
 	bool HasStats = AllocCaps(G_Allocator).SupportedOps & ALLOC_STATS;
 	auto Arr	  = AllocNew(
 		G_Allocator,
-		GetPageSize() - sizeof(bump_alloc) - FRAME_SIZE + 1,
+		GetPageSize() - sizeof(bump_alloc) - sizeof(bump_alloc_frame) + 1,
 		1
 	);
 	auto Stats = AllocStats(G_Allocator);
 	Assert(
 		!HasStats
-		|| Stats.Used == GetPageSize() - sizeof(bump_alloc) - FRAME_SIZE + 1
+		|| Stats.Used
+			   == GetPageSize()
+					  - sizeof(bump_alloc)
+					  - sizeof(bump_alloc_frame)
+					  + 1
 	);
-	Assert(!HasStats || Stats.Free == FRAME_SIZE - 1);
+	Assert(!HasStats || Stats.Free == sizeof(bump_alloc_frame) - 1);
 
 	auto Frame = AllocPush(G_Allocator);
 	Stats	   = AllocStats(G_Allocator);
 	Assert(!HasStats || Stats.Used == GetPageSize() - sizeof(bump_alloc) + 1);
 	Assert(
 		!HasStats
-		|| Stats.Free == GetPageSize() - sizeof(bump_alloc_block) - FRAME_SIZE
+		|| Stats.Free
+			   == GetPageSize()
+					  - sizeof(bump_alloc_block)
+					  - sizeof(bump_alloc_frame)
 	);
 	Assert(G_BumpAlloc->Last->Prev == &G_BumpAlloc->FirstBlock);
-	Assert(ArrayOwns(
+	Assert(ArrayContains(
 		LArray(G_BumpAlloc->Last->Size, G_BumpAlloc->Last->Data),
-		Frame
+		LArray(sizeof(bump_alloc_frame), Frame)
 	));
 
 	AllocFree(G_Allocator, Arr);
 	Stats = AllocStats(G_Allocator);
-	Assert(!HasStats || Stats.Used == FRAME_SIZE);
+	Assert(!HasStats || Stats.Used == sizeof(bump_alloc_frame));
 	Assert(
 		!HasStats
-		|| Stats.Free == GetPageSize() - sizeof(bump_alloc_block) - FRAME_SIZE
+		|| Stats.Free
+			   == GetPageSize()
+					  - sizeof(bump_alloc_block)
+					  - sizeof(bump_alloc_frame)
 	);
 
 	AllocPop(G_Allocator, Frame);

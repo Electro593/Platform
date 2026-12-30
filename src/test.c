@@ -85,20 +85,4 @@ Test()
 			Assert(GetContext() == &Ctx);
 		}
 	}
-
-	for (auto Test = SECTION_START(test); Test < SECTION_END(test); Test++) {
-		CTX (Ctx, Ctx.Assert = HandleAssert) {
-			// TODO: Multithreaded, 5s timeout
-
-			switch (Test->Type) {
-				case TEST_UNIT: RunTest(*Test, 0); break;
-				case TEST_DATA:
-					for (usize I = 0; I < Test->Data.Count; I++)
-						RunTest(*Test, I);
-					break;
-			}
-
-			Assert(GetContext() == &Ctx);
-		}
-	}
 }

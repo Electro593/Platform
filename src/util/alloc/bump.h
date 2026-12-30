@@ -17,13 +17,21 @@ typedef struct bump_alloc_frame bump_alloc_frame;
 typedef struct bump_alloc_block bump_alloc_block;
 
 #ifdef _DEBUG
+	#define INCLUDE_STATS 1
+#else
+	#define INCLUDE_STATS 0
+#endif
+
 struct bump_alloc_frame {
+#if INCLUDE_STATS
 	bump_alloc_frame * nullable Prev;
 
 	usize Used;
 	usize Allocations;
-};
+#else
+	bool Unused_;
 #endif
+};
 
 /** A single contiguous memory block in a bump allocator. */
 struct bump_alloc_block {
@@ -39,7 +47,7 @@ struct bump_alloc_block {
 	/** The block's reserved size, minus metadata. */
 	usize Capacity;
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	bump_alloc_frame * nonnull LastFrame;
 #endif
 };
@@ -55,7 +63,7 @@ typedef struct bump_alloc {
 	/** Default alignment when not otherwise specified. */
 	usize DefaultAlign;
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	bump_alloc_frame FirstFrame;
 
 	usize Reserved;

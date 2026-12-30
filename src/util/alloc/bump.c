@@ -16,7 +16,7 @@
 #include <util/basic.h>
 #include <util/scalar.h>
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 static bump_alloc_frame * nonnull
 GetFrame(bump_alloc * nonnull BumpAlloc, array Data)
 {
@@ -34,13 +34,15 @@ GetFrame(bump_alloc * nonnull BumpAlloc, array Data)
 
 	return Frame;
 }
+#else
+	#include <util/intrin.h>
 #endif
 
 static void
 BumpAllocCaps(bump_alloc * nonnull BumpAlloc, array CapsOut)
 {
 	alloc_op Ops = ALLOC_ALL & ~ALLOC_STATS;
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	Ops |= ALLOC_STATS;
 #endif
 
@@ -78,7 +80,7 @@ BumpAllocNew(bump_alloc * nonnull BumpAlloc, usize Size, usize Align)
 		BumpAlloc->Last = Block;
 		Result.Data		= (void *) ALIGN_UP(BlockData, Align);
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 		BumpAlloc->Reserved += Capacity;
 		Block->LastFrame	 = Block->Prev->LastFrame;
 #endif
@@ -86,7 +88,7 @@ BumpAllocNew(bump_alloc * nonnull BumpAlloc, usize Size, usize Align)
 
 	Block->Size = (usize) Result.Data + Result.Size - BlockData;
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	auto Frame	 = Block->LastFrame;
 	Frame->Used += Size;
 	Frame->Allocations++;
@@ -104,7 +106,7 @@ BumpAllocFree(bump_alloc * nonnull BumpAlloc, array Data)
 
 	if (!Data.Data) return;
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	auto Frame	 = GetFrame(BumpAlloc, Data);
 	Frame->Used -= Data.Size;
 	Frame->Allocations--;
@@ -139,7 +141,7 @@ BumpAllocResize(
 		ArrayCopy(Result, Data);
 		Block->Size = (usize) Result.Data + Result.Size - BlockData;
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 		auto Frame	 = GetFrame(BumpAlloc, Data);
 		Frame->Used += Size - Data.Size;
 #endif
@@ -156,7 +158,7 @@ BumpAllocResize(
 static array
 BumpAllocPush(bump_alloc * nonnull BumpAlloc)
 {
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	bump_alloc_frame Frame = {.Prev = BumpAlloc->Last->LastFrame};
 
 	auto LastFrameRef = &BumpAlloc->Last->LastFrame;
@@ -171,8 +173,11 @@ BumpAllocPush(bump_alloc * nonnull BumpAlloc)
 	BumpAlloc->TotalFrames++;
 	return Result;
 #else
-	auto Block = BumpAlloc->Last;
-	return EArray((void *) ((usize) Block->Data + Block->Size));
+	return BumpAllocNew(
+		BumpAlloc,
+		sizeof(bump_alloc_frame),
+		alignof(bump_alloc_frame)
+	);
 #endif
 }
 
@@ -182,7 +187,7 @@ FreeLastBlock(bump_alloc * nonnull BumpAlloc)
 	auto  Block		= BumpAlloc->Last;
 	usize BlockSize = Block->Capacity + sizeof(*Block);
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	BumpAlloc->Reserved -= BlockSize;
 #endif
 
@@ -197,9 +202,7 @@ BumpAllocPop(bump_alloc * nonnull BumpAlloc, array Data)
 	Assert(!Data.Size);
 	bump_alloc_frame * nonnull Frame = AssertNonnull(Data.Data);
 
-#ifdef _DEBUG
 	BumpAllocFree(BumpAlloc, ArrayT(Frame));
-#endif
 
 	while (BumpAlloc->Last->Prev) {
 		usize Base		= (usize) BumpAlloc->Last->Data;
@@ -213,7 +216,7 @@ BumpAllocPop(bump_alloc * nonnull BumpAlloc, array Data)
 	Assert(Base <= (usize) Frame && (usize) Frame <= Base + Block->Size);
 	Block->Size = (usize) Frame - Base;
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	Block->LastFrame = AssertNonnull(Frame->Prev);
 #endif
 }
@@ -228,7 +231,7 @@ BumpAllocReset(bump_alloc * nonnull BumpAlloc)
 	Block->Size		= 0;
 	BumpAlloc->Last = Block;
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	Block->LastFrame = &BumpAlloc->FirstFrame;
 	InitT(BumpAlloc->FirstFrame);
 #endif
@@ -237,7 +240,7 @@ BumpAllocReset(bump_alloc * nonnull BumpAlloc)
 static void
 BumpAllocDestroy(bump_alloc * nonnull BumpAlloc)
 {
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	bump_alloc_frame * nullable Frame = BumpAlloc->Last->LastFrame;
 	Assert(Frame == &BumpAlloc->FirstFrame);
 	Assert(!Frame->Used);
@@ -268,7 +271,7 @@ BumpAllocOwns(bump_alloc * nonnull BumpAlloc, array Data)
 static void
 BumpAllocStats(unused bump_alloc * nonnull BumpAlloc, array StatsOut)
 {
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	bump_alloc_block * nullable Block = BumpAlloc->Last;
 	bump_alloc_frame * nullable Frame = Block->LastFrame;
 
@@ -346,7 +349,7 @@ CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign)
 	InitT(*BumpAlloc, .Last = Block, .DefaultAlign = DefaultAlign);
 	InitT(*Block, .Data = Data, .Capacity = (usize) BumpAlloc - (usize) Data);
 
-#ifdef _DEBUG
+#if INCLUDE_STATS
 	Block->LastFrame	= &BumpAlloc->FirstFrame;
 	BumpAlloc->Reserved = InitialCapacity;
 #endif

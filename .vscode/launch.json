@@ -10,7 +10,7 @@
             "stdio": [
                 null,
                 "output.log",
-                null
+                "output.log"
             ],
             "cwd": "${workspaceFolder}",
             "preLaunchTask": "Build Debug",
@@ -33,7 +33,7 @@
             "stdio": [
                 null,
                 "output.log",
-                null
+                "output.log"
             ],
             "cwd": "${workspaceFolder}",
             "preLaunchTask": "Build Debug",
