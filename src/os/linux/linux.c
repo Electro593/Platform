@@ -31,7 +31,7 @@ void
 OsFree(void * nonnull Base, usize Size)
 { LinuxMUnmap(Base, Size); }
 
-pure usize
+usize
 GetPageSize()
 { return G_Os.PageSize; }
 
@@ -79,7 +79,7 @@ CreateOsThread(s32 (*Callback)(void * nullable Data), void * nullable Data)
 	return Result ? nullptr : (void *) PThread;
 }
 
-pure s32
+s32
 GetOsThreadId()
 { return LinuxGetTid(); }
 

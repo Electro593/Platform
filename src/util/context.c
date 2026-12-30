@@ -55,7 +55,7 @@ Fini()
 	PopContext(G_Context);
 }
 
-pure context * nonnull
+context * nonnull
 GetContext()
 { return AssertNonnull(G_Context); }
 

@@ -15,6 +15,7 @@
 #include <util/array.h>
 #include <util/basic.h>
 #include <util/scalar.h>
+#include <util/string.h>
 
 #if INCLUDE_STATS
 static bump_alloc_frame * nonnull
@@ -46,7 +47,13 @@ BumpAllocCaps(bump_alloc * nonnull BumpAlloc, array CapsOut)
 	Ops |= ALLOC_STATS;
 #endif
 
-	alloc_caps Caps = {false, true, Ops, BumpAlloc->DefaultAlign};
+	alloc_caps Caps = {
+		false,
+		true,
+		Ops,
+		BumpAlloc->DefaultAlign,
+		STR("single-threaded bump allocator")
+	};
 	ArrayCopy(CapsOut, ArrayT(&Caps));
 }
 
@@ -150,8 +157,10 @@ BumpAllocResize(
 	}
 
 	array New = BumpAllocNew(BumpAlloc, Size, Align);
-	if (New.Data && Data.Data) ArrayCopy(New, Data);
-	BumpAllocFree(BumpAlloc, Data);
+	if (New.Data) {
+		if (Data.Data) ArrayCopy(New, Data);
+		BumpAllocFree(BumpAlloc, Data);
+	}
 	return New;
 }
 

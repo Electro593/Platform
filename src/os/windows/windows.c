@@ -41,7 +41,7 @@ void
 OsFree(void * nonnull Base, unused usize Size)
 { WindowsVirtualFree(Base, 0, WINDOWS_MEM_RELEASE); }
 
-pure usize
+usize
 GetPageSize()
 { return 4096; }
 
@@ -69,7 +69,7 @@ os_thread_handle * nullable
 CreateOsThread(s32 (*Callback)(void * nullable Data), void * nullable Data)
 { return WindowsCreateThread(nullptr, 0, (void *) Callback, Data, 0, nullptr); }
 
-pure s32
+s32
 GetOsThreadId()
 { return WindowsGetCurrentThreadId(); }
 

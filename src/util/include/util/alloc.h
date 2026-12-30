@@ -19,12 +19,18 @@
 
 #include <shared.h>
 #include <util/array.h>
+#include <util/string.h>
 
 /** An opaque allocator frame marker. */
 typedef struct alloc_frame alloc_frame;
 
-/** Allocator operation flags. */
-typedef enum alloc_op : u08 {
+/**
+ * @brief Allocator operation flags.
+ *
+ * An allocator may support additional, nonstandard operations. If so, it must
+ * define its own operation flags within #ALLOC_CUSTOM's mask.
+ */
+typedef enum alloc_op : u32 {
 	/**
 	 * @brief Query the allocator's capabilities.
 	 *
@@ -95,7 +101,10 @@ typedef enum alloc_op : u08 {
 		| ALLOC_RESET
 		| ALLOC_DESTROY
 		| ALLOC_OWNS
-		| ALLOC_STATS
+		| ALLOC_STATS,
+
+	/** Available flag space for custom operation flags. */
+	ALLOC_CUSTOM = 0xFFFFFF00
 } alloc_op;
 
 /** Baseline capabilities of an allocator, queried by AllocCaps(). */
@@ -117,6 +126,9 @@ typedef struct alloc_caps {
 
 	/** The default power-of-two alignment when left unspecified. */
 	usize DefaultAlign;
+
+	/** A human-readable string describing the allocator. */
+	string Name;
 } alloc_caps;
 
 /**
@@ -181,7 +193,7 @@ typedef struct allocator {
 	void * nullable Data;
 
 	/** The allocator's dispatch procedure. */
-	nonnull alloc_Proc Proc;
+	nullable alloc_Proc Proc;
 } allocator;
 
 /**
@@ -216,22 +228,24 @@ AllocNew(allocator Allocator, usize Size, usize Align);
 /**
  * @brief Resizes an existing block of memory.
  *
- * Data must be treated as if it was freed by AllocResize(). The returned
- * pointer may or may not have the same value as Data. Any data beyond Size
- * bytes must be treated as undefined. Data must have been allocated by
- * Allocator.
+ * The returned array may or may not have the same value as Data. Any data
+ * beyond Size bytes must be treated as undefined. Data must have been allocated
+ * by Allocator.
+ *
+ * On success (non-nullarr returned), Data must be treated as freed. Otherwise,
+ * Data must be treated as still allocated, with ignoring it being a leak.
  *
  * @param Allocator The allocator that Data was allocated from.
  * @param Data The memory to resize. If nullarr, the effect is the same as
  * AllocNew().
- * @param Size The number of bytes to resize to.
+ * @param Size The number of bytes to resize to. If zero, the effect is the same
+ * as AllocFree().
  * @param Align The minimum power-of-two alignment of the memory buffer, or
  * alloc_caps.DefaultAlign when zero. May be different than Data's original
  * alignment.
  * @return The newly resized memory.
  * @retval nullarr Size is zero.
  * @retval nullarr Not enough memory could be acquired.
- * @retval nullarr Allocator does not support #ALLOC_RESIZE.
  */
 nodiscard() api(util) array
 AllocResize(allocator Allocator, array Data, usize Size, usize Align);
@@ -310,7 +324,7 @@ api(util) void AllocDestroy(allocator Allocator);
  * @retval false Allocator does not own Data.
  * @retval false Allocator does not support #ALLOC_OWNS.
  */
-pure nodiscard() api(util) bool AllocOwns(allocator Allocator, array Data);
+nodiscard() api(util) bool AllocOwns(allocator Allocator, array Data);
 
 /**
  * @brief Queries run-time statistics about the allocator.
@@ -318,7 +332,7 @@ pure nodiscard() api(util) bool AllocOwns(allocator Allocator, array Data);
  * @param Allocator The allocator to query.
  * @returns The allocator's statistics.
  */
-pure nodiscard() api(util) alloc_stats AllocStats(allocator Allocator);
+nodiscard() api(util) alloc_stats AllocStats(allocator Allocator);
 
 /**
  * @brief Allocates a new block of memory from context.Allocator.
@@ -337,8 +351,8 @@ nodiscard() api(util) array Alloc(usize Size);
  * See AllocNew() for details.
  *
  * @param Size The number of bytes to allocate.
- * @param Align The minimum power-of-two alignment of the allocated data. Will
- * be raised to be at least alloc_caps.DefaultAlign.
+ * @param Align The minimum power-of-two alignment of the allocated data, or
+ * zero for alloc_caps.DefaultAlign.
  * @return The allocated data, or nullarr on error.
  */
 nodiscard() api(util) array AllocAligned(usize Size, usize Align);
@@ -379,6 +393,7 @@ nodiscard() api(util) array AllocAligned(usize Size, usize Align);
  *
  * @param Data A pointer to the data to resize.
  * @param Size The number of bytes to resize to.
+ * @return Whether Data was successfully resized.
  */
 api(util) bool Realloc(array * nonnull Data, usize Size);
 
@@ -390,8 +405,9 @@ api(util) bool Realloc(array * nonnull Data, usize Size);
  *
  * @param Data A pointer to the data to resize.
  * @param Size The number of bytes to resize to.
- * @param Align The minimum power-of-two alignment of the resized data. Will be
- * raised to be at least alloc_caps.DefaultAlign.
+ * @param Align The minimum power-of-two alignment of the resized data, or zero
+ * for alloc_caps.DefaultAlign.
+ * @return Whether Data was successfully resized.
  */
 api(util) bool ReallocAligned(array * nonnull Data, usize Size, usize Align);
 

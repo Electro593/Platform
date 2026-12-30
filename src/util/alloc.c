@@ -39,15 +39,19 @@ AllocResize(allocator Allocator, array Data, usize Size, usize Align)
 	if (!Allocator.Proc) return nullarr;
 	Assert(AllocOwns(Allocator, Data));
 
-	if (Size) {
-		array New =
-			Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align);
-		if (New.Data) return New;
+	if (!Size) {
+		AllocFree(Allocator, Data);
+		return nullarr;
 	}
 
-	array New = AllocNew(Allocator, Size, Align);
-	if (New.Data && Data.Data) ArrayCopy(New, Data);
-	AllocFree(Allocator, Data);
+	array New = Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align);
+	if (New.Data) return New;
+
+	New = AllocNew(Allocator, Size, Align);
+	if (New.Data) {
+		if (Data.Data) ArrayCopy(New, Data);
+		AllocFree(Allocator, Data);
+	}
 	return New;
 }
 
@@ -89,14 +93,14 @@ AllocDestroy(allocator Allocator)
 	Allocator.Proc(Allocator.Data, ALLOC_DESTROY, nullarr, 0, 0);
 }
 
-pure bool
+bool
 AllocOwns(allocator Allocator, array Data)
 {
 	if (!Allocator.Proc) return false;
 	return Allocator.Proc(Allocator.Data, ALLOC_OWNS, Data, 0, 0).Data;
 }
 
-pure alloc_stats
+alloc_stats
 AllocStats(allocator Allocator)
 {
 	alloc_stats Stats = {};

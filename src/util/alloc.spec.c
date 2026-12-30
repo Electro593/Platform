@@ -70,8 +70,8 @@ TestAllocProc(
 			if (TestAlloc->Caps) MemSet(AssertNonnull(Data.Data), -1, 1);
 			return nullarr;
 		case ALLOC_NEW:
-			TestAlloc->NewCount++;
 			if (!TestAlloc->New) return nullarr;
+			TestAlloc->NewCount++;
 			break;
 		case ALLOC_RESIZE:
 			if (!TestAlloc->Resize) return nullarr;
@@ -228,7 +228,7 @@ TEST(AllocResize, FreesAndReturnsNullarrWhenSizeIsZero)
 	AssertAllocState(G_Data, 0, 0, G_TestAlloc.Result);
 }
 
-TEST(AllocResize, HandlesFailedResize)
+TEST(AllocResize, HandlesNoResize)
 {
 	G_TestAlloc.New	 = true;
 	G_TestAlloc.Owns = true;
@@ -239,6 +239,18 @@ TEST(AllocResize, HandlesFailedResize)
 	Assert(G_TestAlloc.NewCount-- == 1);
 	Assert(G_TestAlloc.FreeCount-- == 1);
 	AssertAllocState(G_Data, G_Size, G_Align, Result);
+}
+
+TEST(AllocResize, DoesNotFreeAndReturnsNullarrIfResizeFailed)
+{
+	G_TestAlloc.Owns = true;
+	auto Result		 = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
+#ifdef _DEBUG
+	Assert(G_TestAlloc.OwnsCount-- == 1);
+#endif
+	Assert(!Result.Data);
+	Assert(!Result.Size);
+	AssertAllocState(G_Data, G_Size, G_Align, G_TestAlloc.Result);
 }
 
 TEST(AllocFree, CallsFree)
@@ -593,6 +605,8 @@ DTEST(Allocator, HasBaselineCaps, alloc_case, ALLOC_CASES)
 	Assert(
 		!(Caps.SupportedOps & ALLOC_FRAME) || (Caps.SupportedOps & ALLOC_FREE)
 	);
+	Assert(Caps.Name.Text);
+	Assert(Caps.Name.Length);
 }
 
 DTEST(Allocator, StressTest, alloc_case, ALLOC_CASES)
