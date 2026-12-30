@@ -489,9 +489,10 @@ exported allocator
 CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign);
 
 /**
- * @brief Create a new block allocator.
+ * @brief Create a new TLSF allocator.
  *
- * Similar to the standard malloc().
+ * Based on the paper at
+ * http://www.gii.upv.es/tlsf/files/papers/ecrts04_tlsf.pdf by Masmano et al.
  *
  * @param InitialCapacity The base capacity of the allocator. Additional
  * capacity will be requested as needed.
@@ -501,6 +502,6 @@ CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign);
  * @return The new allocator.
  */
 exported allocator
-CreateBlockAllocator(usize InitialCapacity, usize DefaultAlign);
+CreateTLSFAllocator(usize InitialCapacity, usize DefaultAlign);
 
 /** @} */

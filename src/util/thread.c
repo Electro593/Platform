@@ -39,12 +39,8 @@ CreateThread(
 	if (!AllocCaps(Temp).Multithreaded)
 		Temp = CreateBumpAllocator(1 * 1024 * 1024, 0);
 
-	*Thread = (thread){
-		.Context  = *Ctx,
-		.Temp	  = Temp,
-		.Callback = Callback,
-		.UserData = UserData
-	};
+	*Thread =
+		(thread){.Context = *Ctx, .Callback = Callback, .UserData = UserData};
 
 	Thread->Context.TempAllocator = Temp;
 	if (!AllocCaps(Thread->Context.Allocator).Multithreaded)
@@ -65,7 +61,7 @@ JoinThread(thread * nullable Thread)
 {
 	if (!Thread) return 0;
 	auto Result = JoinOsThread(Thread->Handle);
-	AllocDestroy(Thread->Temp);
+	AllocDestroy(Thread->Context.TempAllocator);
 	Heap_FreeA(Thread);
 	return Result;
 }

@@ -1,9 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
 
-if(CMAKE_C_COMPILER_TARGET AND NOT CMAKE_ASM_COMPILER_TARGET)
-	set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_C_COMPILER_TARGET}")
-endif()
-
 project(Platform LANGUAGES C ASM)
 
 set(CMAKE_C_STANDARD 23)
@@ -12,7 +8,6 @@ set(CMAKE_C_EXTENSIONS ON)
 set(CMAKE_C_STANDARD_LIBRARIES "")
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set(CMAKE_SHARED_LIBRARY_PREFIX "")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(CMAKE_COLOR_DIAGNOSTICS ON)
@@ -65,8 +60,10 @@ else()
 endif()
 
 get_filename_component(COMPILER_DIR "${CMAKE_C_COMPILER}" DIRECTORY)
-find_program(OBJDUMP NAMES llvm-objdump objdump HINTS "${COMPILER_DIR}")
-find_program(READELF NAMES llvm-readelf readelf HINTS "${COMPILER_DIR}")
+if(SAVE_TEMPS)
+	find_program(OBJDUMP NAMES llvm-objdump HINTS "${COMPILER_DIR}")
+	find_program(READOBJ NAMES llvm-readobj HINTS "${COMPILER_DIR}")
+endif()
 
 add_library(module INTERFACE)
 
@@ -82,31 +79,18 @@ target_compile_options(module INTERFACE
 	-nostdinc
 	$<$<CONFIG:Release>:-flto>
 	$<$<COMPILE_LANGUAGE:C>:
-		-ffreestanding -fvisibility=hidden -fdefer-ts
-		-Wall -Wextra -Wshadow -Winvalid-pch -Wnullable-to-nonnull-conversion
+		-ffreestanding -fdefer-ts
+		-Wall -Wextra -Wshadow -Wnullable-to-nonnull-conversion
 		-ffast-math -funsigned-char -masm=intel
-		$<$<CONFIG:Debug>:
-			-O0 -g -Werror
-			$<$<BOOL:${SAVE_TEMPS}>:
-				-save-temps=obj -fverbose-asm
-				$<$<C_COMPILER_ID:Clang>:-Xclang -gsrc-hash=none>
-			>
-		>
+		$<$<CONFIG:Debug>:-O0 -g -Werror $<$<BOOL:${SAVE_TEMPS}>:-fverbose-asm>>
+		$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -Xclang -gsrc-hash=none>
 	>
 )
 
 target_link_options(module INTERFACE
-	-nostdlib
+	-nostdlib -fuse-ld=lld
 	$<$<CONFIG:Release>:-flto>
-	$<$<C_COMPILER_ID:Clang>:-fuse-ld=lld>
-	$<$<STREQUAL:${OS},linux>:-Wl,-rpath,$ORIGIN>
-)
-
-set_target_properties(module PROPERTIES
-	PREFIX ""
-	POSITION_INDEPENDENT_CODE ON
-	LINKER_LANGUAGE C
-	DEFINE_SYMBOL ""
+	$<$<PLATFORM_ID:Linux>:-Wl,-rpath,$ORIGIN>
 )
 
 set(SOURCE_ROOTS)
@@ -124,8 +108,8 @@ set(MODULE_DIRS)
 foreach(ROOT IN LISTS SOURCE_ROOTS)
 	file(GLOB CHILDREN LIST_DIRECTORIES true "${ROOT}/*")
 	foreach(DIR IN LISTS CHILDREN)
-		if(IS_DIRECTORY "${DIR}")
-			get_filename_component(NAME "${DIR}" NAME)
+		file(GLOB IMPORTS CONFIGURE_DEPENDS "${DIR}/*.cmake")
+		if(IMPORTS)
 			list(APPEND MODULE_DIRS "${DIR}")
 			if(IS_DIRECTORY "${DIR}/include")
 				list(APPEND INCLUDE_DIRS "${DIR}/include")
@@ -160,8 +144,6 @@ foreach(DIR IN LISTS MODULE_DIRS)
 
 	if(SPEC_SRCS AND INCLUDE_TESTS)
 		list(APPEND SRCS "${PLATFORM_DIR}/test.c")
-	else()
-		list(REMOVE_ITEM SRCS ${SPEC_SRCS} "${PLATFORM_DIR}/test.c")
 	endif()
 
 	if(NOT SRCS AND NOT ASM_SRCS)
@@ -171,8 +153,8 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	if(EXISTS "${DIR}/executable.cmake")
 		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
 		target_link_options(${NAME} PRIVATE
-			$<$<STREQUAL:${OS},linux>:-Wl,-e,Entry,--export-dynamic>
-			$<$<STREQUAL:${OS},windows>:-Wl,/entry:Entry,/subsystem:console>
+			$<$<PLATFORM_ID:Linux>:-Wl,-e,Entry,--export-dynamic>
+			$<$<PLATFORM_ID:Windows>:-Wl,/entry:Entry,/subsystem:console>
 		)
 		if(NOT USE_LOADER AND UNIX)
 			target_link_libraries(${NAME} PRIVATE c)
@@ -182,15 +164,12 @@ foreach(DIR IN LISTS MODULE_DIRS)
 	elseif(EXISTS "${DIR}/shared.cmake")
 		add_library(${NAME} SHARED ${SRCS} ${ASM_SRCS})
 		target_link_options(${NAME} PRIVATE
-			$<$<STREQUAL:${OS},linux>:-Bsymbolic-functions>
+			$<$<PLATFORM_ID:Linux>:-Wl,-Bsymbolic-functions>
 		)
 	elseif(EXISTS "${DIR}/module.cmake")
 		add_library(${NAME} MODULE ${SRCS} ${ASM_SRCS})
-	else()
-		continue()
 	endif()
 
-	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
 	target_link_libraries(${NAME} PRIVATE module)
 	target_compile_definitions(${NAME} PRIVATE MODULE="${DIR}")
 	
@@ -201,15 +180,15 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		target_compile_definitions(${NAME}.spec PRIVATE MODULE="${DIR}")
 	endif()
 
-	if(SAVE_TEMPS AND UNIX)
+	if(SAVE_TEMPS)
 		if(OBJDUMP)
 			add_custom_command(TARGET ${NAME} POST_BUILD
 				COMMAND "${OBJDUMP}" -S -M intel $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.asm
 			)
 		endif()
-		if(READELF)
+		if(READOBJ)
 			add_custom_command(TARGET ${NAME} POST_BUILD
-				COMMAND "${READELF}" -a $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.dat
+				COMMAND "${READOBJ}" -a $<TARGET_FILE:${NAME}> > $<TARGET_FILE:${NAME}>.dump.dat
 			)
 		endif()
 	endif()

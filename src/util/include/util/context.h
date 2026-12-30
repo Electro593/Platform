@@ -117,7 +117,17 @@ exported void PopContext(const context * restrict nonnull Context);
 #define TMP CTX (TMP, TMP.Allocator = TMP.TempAllocator)
 
 /**
- * @brief Declare a new context extension.
+ * @brief Registers a context extension.
+ *
+ * @see #DECLARE_CONTEXT_EXTENSION
+ *
+ * @param Name The name of the extension.
+ * @return The extension's unique index into context.Extensions.
+ */
+exported usize RegisterContextExtension(string Name);
+
+/**
+ * @brief Declares a new context extension.
  *
  * Cannot register more than CONTEXT_EXTENSION_LIMIT extensions. Must have a
  * corresponding #DEFINE_CONTEXT_EXTENSION somewhere in the same module.
@@ -140,7 +150,9 @@ exported void PopContext(const context * restrict nonnull Context);
 	}
 
 /**
- * @brief Define a context extension.
+ * @brief Defines a context extension.
+ *
+ * @see #DECLARE_CONTEXT_EXTENSION
  *
  * @param Name The name of the extension, must match that of
  * #DECLARE_CONTEXT_EXTENSION.

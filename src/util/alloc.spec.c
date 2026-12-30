@@ -559,7 +559,7 @@ DTEST(
 	Allocator,
 	StressTest,
 	struct alloc_stress_entry { allocator (*Ctor)(usize, usize); },
-	{CreateBumpAllocator}
+	{CreateBumpAllocator},{CreateTLSFAllocator}
 )
 {
 	usize InitialCapacity = 1 * 1024 * 1024;

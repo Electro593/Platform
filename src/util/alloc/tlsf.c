@@ -7,18 +7,31 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#pragma once
+#include "tlsf.h"
 
+#include <os.h>
 #include <shared.h>
 #include <util/alloc.h>
+#include <util/array.h>
+#include <util/scalar.h>
 
-/** A block allocator's metadata. */
-typedef struct block_alloc {
-	/** Default alignment when not otherwise specified. */
-	usize DefaultAlign;
+static array
+TLSFAllocProc(
+	unused void * nullable AllocData,
+	unused alloc_op		   Op,
+	unused array		   Data,
+	unused usize		   Size,
+	unused usize		   Align
+)
+{ return nullarr; }
 
-	/** Allocator stats. */
-#ifdef _DEBUG
-	alloc_stats Stats;
-#endif
-} block_alloc;
+allocator
+CreateTLSFAllocator(usize InitialCapacity, usize DefaultAlign)
+{
+	if (!DefaultAlign) DefaultAlign = (2 << SIZE_ALIGN_EXP);
+	else DefaultAlign = AlignUpPow2(DefaultAlign);
+
+	usize PageSize	= GetPageSize();
+	InitialCapacity = ALIGN_UP(InitialCapacity, PageSize);
+	return (allocator){nullptr, TLSFAllocProc};
+}

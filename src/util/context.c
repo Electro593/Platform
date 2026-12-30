@@ -43,7 +43,7 @@ Init()
 	PushContext(&G_ContextBase);
 	G_Context->Assert		 = HandleDefaultAssert;
 	G_Context->TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
-	G_Context->Allocator	 = CreateBlockAllocator(64 * 1024 * 1024, 0);
+	G_Context->Allocator	 = CreateTLSFAllocator(64 * 1024 * 1024, 0);
 }
 
 destructor static void
@@ -91,26 +91,24 @@ PopContext(const context * restrict nonnull Context)
 }
 
 usize
-RegisterContextExtension(string Key)
+RegisterContextExtension(string Name)
 {
-	char Empty[sizeof(G_Extensions[0])] = {};
+	char Empty[CONTEXT_EXTENSION_NAME_LIMIT] = {};
+	char Key[CONTEXT_EXTENSION_NAME_LIMIT]	 = {};
 
 	Require(
-		Key.Length <= sizeof(G_Extensions[0]),
+		Name.Length <= sizeof(G_Extensions[0]),
 		"context extension key '%s' must be at most %zu bytes",
-		Key,
+		Name,
 		sizeof(G_Extensions[0])
 	);
 
-	for (usize I = 0; I < ARRAY_COUNT(G_Extensions); I++) {
-		Require(
-			MemCmp(G_Extensions[I], AssertNonnullConst(Key.Data), Key.Length),
-			"context extension key '%s' is already registered",
-			Key
-		);
+	MemCpy(Key, AssertNonnullConst(Name.Data), Name.Length);
 
-		if (!MemCmpT(G_Extensions[I], Empty)) {
-			MemCpy(G_Extensions[I], AssertNonnullConst(Key.Data), Key.Length);
+	for (usize I = 0; I < CONTEXT_EXTENSION_LIMIT; I++) {
+		if (!MemCmp(G_Extensions[I], Key, sizeof(Key))) return I;
+		if (!MemCmp(G_Extensions[I], Empty, sizeof(Empty))) {
+			MemCpy(G_Extensions[I], Key, sizeof(Key));
 			return I;
 		}
 	}
@@ -119,7 +117,7 @@ RegisterContextExtension(string Key)
 	Require(
 		false,
 		"cannot register more than %zu context extensions",
-		ARRAY_COUNT(G_Extensions)
+		CONTEXT_EXTENSION_LIMIT
 	);
 	return 0;
 }

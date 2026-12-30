@@ -11,8 +11,5 @@
 
 #include <shared.h>
 #include <util/context.h>
-#include <util/string.h>
 
 extern thread_local struct context * nullable G_Context;
-
-usize RegisterContextExtension(string Key);

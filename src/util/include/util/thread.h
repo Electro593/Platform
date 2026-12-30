@@ -19,7 +19,6 @@
 
 #include <os.h>
 #include <shared.h>
-#include <util/alloc.h>
 #include <util/context.h>
 #include <util/memory.h>
 
@@ -30,9 +29,6 @@ typedef struct thread {
 
 	/** The thread's base context. */
 	context Context;
-
-	/** The temp allocator that was created alongside the thread. */
-	allocator Temp;
 
 	/** The function to run on the new thread. */
 	s32 (*Callback)(void *UserData);
