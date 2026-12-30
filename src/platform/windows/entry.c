@@ -803,8 +803,8 @@ Platform_SetupEnvTable(void)
 	WindowsFreeEnvironmentStringsW(Variables);
 }
 
-exported void
-Platform_Entry()
+used void
+Entry()
 {
 	OsInit();
 

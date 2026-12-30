@@ -12,13 +12,14 @@
 .section .text
 
 .p2align 4
-.global Platform_Entry
-.type Platform_Entry, @function
-Platform_Entry:
+.global Entry
+.hidden Entry
+.type Entry, @function
+Entry:
 	.cfi_startproc
 	.cfi_undefined rip
 	xor  rbp, rbp
 	call Platform_CEntry
 	ud2
 	.cfi_endproc
-.size Platform_Entry, . - Platform_Entry
+.size Entry, . - Entry

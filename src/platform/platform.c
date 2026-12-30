@@ -72,29 +72,20 @@ platform_module *
 Platform_LoadModule(string Name)
 {
 	platform_module *Module;
-
-#if __ELF__
-	#define PLATFORM_DYNLIB_SUFFIX ".so"
-#else
-	#define PLATFORM_DYNLIB_SUFFIX ".dll"
-#endif
-
 	if (HashMap_Get(&_G.ModuleTable, &Name, &Module)) return Module;
 
-	Module = Heap_AllocateA(
-		_G.Heap,
-		sizeof(platform_module) + Name.Length + sizeof(PLATFORM_DYNLIB_SUFFIX)
-	);
+#if __ELF__
+	string LibName = FStringL("lib%s.so\0", Name);
+#else
+	string LibName = FStringL("%s.dll\0", Name);
+#endif
+
+	Module = Heap_AllocateA(_G.Heap, sizeof(platform_module) + LibName.Length);
 	Mem_Set(Module, 0, sizeof(platform_module));
 	HashMap_Add(&_G.ModuleTable, &Name, &Module);
 
 	Module->FileName = (c08 *) (Module + 1);
-	Mem_Cpy(Module->FileName, Name.Text, Name.Length);
-	Mem_Cpy(
-		Module->FileName + Name.Length,
-		PLATFORM_DYNLIB_SUFFIX,
-		sizeof(PLATFORM_DYNLIB_SUFFIX)
-	);
+	Mem_Cpy(Module->FileName, LibName.Text, LibName.Length);
 
 	Module->Name = Name.Text;
 	if (!Platform_ReloadModule(Module)) {

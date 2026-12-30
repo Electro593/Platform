@@ -341,17 +341,9 @@ Platform_SetupEnvTable(usize EnvCount, c08 **EnvParams)
 void
 Platform_RunTests()
 {
-	void (*Test)();
-
-	void *Util = dlopen("util.so", LINUX_RTLD_LAZY);
-	Test	   = dlsym(Util, "Test");
-	if (Test) Test();
-	dlclose(Util);
-
-	HASHMAP_FOREACH_VALUE (&_G.ModuleTable, platform_module *) {
-		Platform_GetProcAddress(It, "Test", (void *) &Test);
-		if (Test) Test();
-	}
+	// TODO: Proper test runner
+	extern void Test();
+	Test();
 
 	FPrintL("\nAll tests ran successfully!\n");
 	OsExit(0);

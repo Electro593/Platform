@@ -99,6 +99,7 @@ target_link_options(module INTERFACE
 	-nostdlib
 	$<$<CONFIG:Release>:-flto>
 	$<$<C_COMPILER_ID:Clang>:-fuse-ld=lld>
+	$<$<STREQUAL:${OS},linux>:-Wl,-rpath,$ORIGIN>
 )
 
 set_target_properties(module PROPERTIES
@@ -167,24 +168,26 @@ foreach(DIR IN LISTS MODULE_DIRS)
 		continue()
 	endif()
 
-	if(NAME STREQUAL "platform")
+	if(EXISTS "${DIR}/executable.cmake")
 		add_executable(${NAME} ${SRCS} ${ASM_SRCS})
-		if(OS STREQUAL "linux")
-			target_link_options(${NAME} PRIVATE -Wl,-rpath,$ORIGIN,-e,Platform_Entry,--export-dynamic)
-		else()
-			target_link_options(${NAME} PRIVATE -Wl,/entry:Platform_Entry,/subsystem:console)
-		endif()
+		target_link_options(${NAME} PRIVATE
+			$<$<STREQUAL:${OS},linux>:-Wl,-e,Entry,--export-dynamic>
+			$<$<STREQUAL:${OS},windows>:-Wl,/entry:Entry,/subsystem:console>
+		)
 		if(NOT USE_LOADER AND UNIX)
 			target_link_libraries(${NAME} PRIVATE c)
 		endif()
-	else()
+	elseif(EXISTS "${DIR}/static.cmake")
+		add_library(${NAME} STATIC ${SRCS} ${ASM_SRCS})
+	elseif(EXISTS "${DIR}/shared.cmake")
 		add_library(${NAME} SHARED ${SRCS} ${ASM_SRCS})
-		if(OS STREQUAL "linux")
-			target_link_options(${NAME} PRIVATE
-				-Wl,-Bsymbolic,-rpath,$ORIGIN
-				-Wl,-soname,$<TARGET_FILE_NAME:${NAME}>
-			)
-		endif()
+		target_link_options(${NAME} PRIVATE
+			$<$<STREQUAL:${OS},linux>:-Bsymbolic-functions>
+		)
+	elseif(EXISTS "${DIR}/module.cmake")
+		add_library(${NAME} MODULE ${SRCS} ${ASM_SRCS})
+	else()
+		continue()
 	endif()
 
 	set_source_files_properties(${ASM_SRCS} PROPERTIES COMPILE_OPTIONS "-x;assembler-with-cpp")
@@ -214,7 +217,10 @@ endforeach()
 
 foreach(DIR IN LISTS MODULE_DIRS)
 	get_filename_component(NAME "${DIR}" NAME)
-	if(TARGET ${NAME} AND EXISTS "${DIR}/module.cmake")
-		include("${DIR}/module.cmake")
+	if(TARGET ${NAME})
+		file(GLOB IMPORTS CONFIGURE_DEPENDS "${DIR}/*.cmake")
+		foreach(IMPORT IN LISTS IMPORTS)
+			include("${IMPORT}")
+		endforeach()
 	endif()
 endforeach()
