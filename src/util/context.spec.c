@@ -158,7 +158,8 @@ TEST(TMP, SetsAllocatorToTemp)
 	Assert(C0->Allocator.Proc != C0->TempAllocator.Proc);
 }
 
-REGISTER_EXTENSION(usize, TestExtension)
+DECLARE_CONTEXT_EXTENSION(usize, TestExtension)
+DEFINE_CONTEXT_EXTENSION(TestExtension)
 
 TEST(GetContextExtension, GetsTheValueInTheSlot)
 {

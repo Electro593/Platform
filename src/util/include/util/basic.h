@@ -120,9 +120,23 @@ exported void DispatchAssert(
 	#define Assert(Expression, ...) ((void) 0)
 #endif
 
-// TODO: Make this a LogError/LogFatal instead
-#define Error(ExitCode, ...)                                                 \
-	ASSERT_(ExitCode, nullstr, MAC_HEAD(__VA_ARGS__), MAC_REST(__VA_ARGS__))
+/**
+ * @brief Requires that an expression is true.
+ *
+ * If the expression is false, the assertion handler is invoked with a fatal
+ * error code.
+ *
+ * @param Expression The expression to check.
+ * @param ... An optional reason message and format args.
+ */
+#define Require(Expression, ...)               \
+	((Expression) ? (void) 0                   \
+				  : (ASSERT_(                  \
+						-1,                    \
+						STR8(#Expression),     \
+						MAC_HEAD(__VA_ARGS__), \
+						MAC_REST(__VA_ARGS__)  \
+					)))
 
 /**
  * @brief Verify that a pointer is not nullable.

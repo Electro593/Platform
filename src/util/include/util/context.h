@@ -17,9 +17,18 @@
 
 #pragma once
 
+#include "../context.h"
+
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/basic.h>
+#include <util/string.h>
+
+/** The maximum number of context extensions that can be registered. */
+#define CONTEXT_EXTENSION_LIMIT 32
+
+/** The maximum length of a context extension's key. */
+#define CONTEXT_EXTENSION_NAME_LIMIT 16
 
 /**
  * @brief A thread context entry.
@@ -41,7 +50,7 @@ typedef struct context {
 	nullable basic_Assert Assert;
 
 	/** Extension slots, for user-specific context. */
-	void * nullable Extensions[32];
+	void * nullable Extensions[CONTEXT_EXTENSION_LIMIT];
 } context;
 
 /**
@@ -107,34 +116,38 @@ exported void PopContext(const context * restrict nonnull Context);
  */
 #define TMP CTX (TMP, TMP.Allocator = TMP.TempAllocator)
 
-DEFINE_SECTION(ctxext, u08)
+/**
+ * @brief Declare a new context extension.
+ *
+ * Cannot register more than CONTEXT_EXTENSION_LIMIT extensions. Must have a
+ * corresponding #DEFINE_CONTEXT_EXTENSION somewhere in the same module.
+ *
+ * @param Type The type of value, must be no larger than a pointer.
+ * @param Name The name of the extension, must be at most
+ * CONTEXT_EXTENSION_NAME_LIMIT characters.
+ */
+#define DECLARE_CONTEXT_EXTENSION(Type, Name)                               \
+	static_assert(sizeof(Type) <= sizeof((context) {}.Extensions[0]));      \
+	static_assert(sizeof(#Name) - 1 <= CONTEXT_EXTENSION_NAME_LIMIT);       \
+	extern usize G_Context##Name##Id;                                       \
+	static inline Type GetContext##Name()                                   \
+	{ return (Type) GetContext()->Extensions[G_Context##Name##Id]; }        \
+	static inline Type SetContext##Name(Type Value)                         \
+	{                                                                       \
+		Type Prev									  = GetContext##Name(); \
+		GetContext()->Extensions[G_Context##Name##Id] = (void *) Value;     \
+		return Prev;                                                        \
+	}
 
 /**
- * @brief The total number of registered extensions so far.
+ * @brief Define a context extension.
  *
- * @code{.c}
- * #define MY_EXTENSION_ID CONTEXT_EXTENSION_COUNT
- * @endcode
+ * @param Name The name of the extension, must match that of
+ * #DECLARE_CONTEXT_EXTENSION.
  */
-#define REGISTER_EXTENSION(Type, Name)                                  \
-	section(ctxext) alignas(1) u08 G_Context##Name##_;                  \
-	static_assert(sizeof(Type) <= sizeof(void *));                      \
-	static inline Type GetContext##Name()                               \
-	{                                                                   \
-		Assert(                                                         \
-			(usize) (&G_Context##Name##_ - SECTION_START(ctxext))       \
-			< ARRAY_COUNT((context) {}.Extensions)                      \
-		);                                                              \
-		return (Type) GetContext()                                      \
-			->Extensions[&G_Context##Name##_ - SECTION_START(ctxext)];  \
-	}                                                                   \
-	static inline Type SetContext##Name(Type Value)                     \
-	{                                                                   \
-		Type Prev = GetContext##Name();                                 \
-		GetContext()                                                    \
-			->Extensions[&G_Context##Name##_ - SECTION_START(ctxext)] = \
-			(void *) Value;                                             \
-		return Prev;                                                    \
-	}
+#define DEFINE_CONTEXT_EXTENSION(Name)                              \
+	usize G_Context##Name##Id;                                      \
+	constructor static void RegisterContext##Name()                 \
+	{ G_Context##Name##Id = RegisterContextExtension(STR(#Name)); }
 
 /** @} */

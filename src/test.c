@@ -18,7 +18,8 @@
 
 DEFINE_SECTION(test, test_def)
 
-REGISTER_EXTENSION(test_result * nonnull, TestResults);
+DECLARE_CONTEXT_EXTENSION(test_result * nonnull, TestResults)
+DEFINE_CONTEXT_EXTENSION(TestResults)
 
 static void
 HandleAssert(
