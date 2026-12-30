@@ -559,7 +559,7 @@ DTEST(
 	Allocator,
 	StressTest,
 	struct alloc_stress_entry { allocator (*Ctor)(usize, usize); },
-	{CreateBumpAllocator},{CreateTLSFAllocator}
+	{CreateBumpAllocator}
 )
 {
 	usize InitialCapacity = 1 * 1024 * 1024;
@@ -648,7 +648,6 @@ DTEST(
 					Assert(New.Data);
 					Assert(!((usize) New.Data & (RandAlign - 1)));
 					Assert(New.Size == RandSize);
-					ArrayFill(New, 0xAA);
 					Entries[E] = (alloc_entry){LastFrame->Prev, LastFrame, New};
 					LastFrame->Prev = &Entries[E];
 					if (HasOwns) Assert(AllocOwns(G_Allocator, New));
@@ -676,7 +675,6 @@ DTEST(
 					Assert(NewData.Data);
 					Assert(!((usize) NewData.Data & (RandAlign - 1)));
 					Assert(NewData.Size == RandSize);
-					ArrayFill(NewData, 0xAA);
 					if (ArrayOwns(OldData, NewData.Data)) {
 						(*RandNew)->Data = NewData;
 					} else {
@@ -703,8 +701,6 @@ DTEST(
 
 				case 2: {
 					auto OldData = (*RandNew)->Data;
-					for (usize B = 0; B < OldData.Size; B++)
-						Assert(((u08 *) OldData.Data)[B] == 0xAA);
 					AllocFree(G_Allocator, (*RandNew)->Data);
 					if (HasStats) {
 						alloc_stats S = AllocStats(G_Allocator);

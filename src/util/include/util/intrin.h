@@ -11,6 +11,8 @@
 
 #include <shared.h>
 
+[[gnu::vector_size(16)]] typedef u08 v16u8;
+
 #ifdef X64
 
 static inline u16
