@@ -7,7 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <platform/platform.h>
+#include <platform.h>
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/basic.h>

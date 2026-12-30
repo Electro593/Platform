@@ -7,9 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "linux.h"
-
 #include <os.h>
+#include <os/linux.h>
 #include <shared.h>
 #include <util/intrin.h>
 

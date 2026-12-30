@@ -12,7 +12,7 @@
 #include "egl.h"
 #include "gbm.h"
 
-#include <os.h>
+#include <os/linux.h>
 #include <shared.h>
 #include <util/memory.h>
 #include <util/set.h>

@@ -12,9 +12,8 @@
 	#define _WINDOWS
 #endif
 
-#include "windows.h"
-
 #include <os.h>
+#include <os/windows.h>
 #include <shared.h>
 
 os_state G_Os;

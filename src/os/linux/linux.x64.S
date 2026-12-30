@@ -11,7 +11,7 @@
 .section .note.GNU-stack,"",@progbits
 .section .text
 
-#include "syscall.x64.h"
+#include <os/linux/syscall.x64.h>
 
 #define X(I, N, ...)                \
     .p2align 4;                     \

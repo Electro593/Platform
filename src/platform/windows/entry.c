@@ -12,11 +12,10 @@
 	#define _WINDOWS
 #endif
 
-#include "../platform.h"
-
 #include <os.h>
+#include <os/windows.h>
+#include <platform.h>
 #include <platform/opengl.h>
-#include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/alloc.h>

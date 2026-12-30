@@ -15,8 +15,7 @@ typedef struct os_thread_handle os_thread_handle;
 
 #ifdef _LINUX
 
-	#include "../linux/elf.h"	 // IWYU pragma: export
-	#include "../linux/linux.h"	 // IWYU pragma: export
+	#include "os/linux/elf.h"
 
 typedef struct os_state {
 	s32 ArgCount;
@@ -39,7 +38,7 @@ typedef struct os_mutex_handle {
 
 #else
 
-	#include "../windows/windows.h"	 // IWYU pragma: export
+	#include "os/windows.h"
 
 typedef struct os_state {
 	windows_teb * nonnull Teb;

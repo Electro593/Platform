@@ -9,8 +9,9 @@
 
 #pragma once
 
-#include "../../../linux/wire/macro.h"
 #include "core.h"
+
+#include <wayland/protocol/macro.h>
 
 typedef enum wl_drm_error {
 	WL_DRM_ERROR_AUTHENTICATE_FAIL = 0,

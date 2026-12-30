@@ -7,7 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include "../../../linux/wire/macro.h"
+#include <wayland/protocol/macro.h>
 #include "core.h"
 
 #define ZWP_RELATIVE_POINTER_MANAGER_V1(Def, Btn, Req, Evt, C)               \

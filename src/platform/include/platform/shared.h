@@ -19,9 +19,9 @@ typedef struct datetime	   datetime;
 typedef struct timestamp   timestamp;
 typedef struct file_handle file_handle;
 
-#include <os.h>
-
 #if defined(_WINDOWS)
+
+	#include <os/windows.h>
 
 struct datetime {
 	windows_file_time Value;
@@ -39,6 +39,8 @@ struct file_handle {
 		(file_handle) { .Handle = INVALID_HANDLE_VALUE }
 
 #else
+
+	#include <os/linux.h>
 
 struct datetime {
 	linux_statx_timestamp Value;

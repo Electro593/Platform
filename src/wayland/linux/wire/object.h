@@ -13,6 +13,7 @@
 
 #include <shared.h>
 #include <wayland/protocol/core.h>
+#include <wayland/protocol/macro.h>
 #include <wayland/wire.h>
 
 #define MIN_CLIENT_OBJECT_ID 1

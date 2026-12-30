@@ -13,7 +13,7 @@
 #include "debug.h"
 #include "object.h"
 
-#include <os.h>
+#include <os/linux.h>
 #include <shared.h>
 #include <util/basic.h>
 #include <util/intrin.h>
@@ -586,11 +586,11 @@ ReadEvent(client *Client)
 	Client->PartialEvent = nullptr;
 	return Event;
 
-cleanup:
-	for (
-		usize I = 1, BI = 0, CI = 0, WI = 0; BI < AI && I < Format.Length;
-		I++, BI++
-	)
+	cleanup
+		: for (
+			  usize I = 1, BI = 0, CI = 0, WI = 0; BI < AI && I < Format.Length;
+			  I++, BI++
+		  )
 	{
 		char C		  = Format.Text[I];
 		bool Nullable = I < Format.Length - 1 && Format.Text[I + 1] == '?';

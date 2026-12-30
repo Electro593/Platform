@@ -10,6 +10,7 @@
 #include "stable_linux_dmabuf_v1.h"
 
 #include <os.h>
+#include <os/linux.h>
 #include <platform/linux/drm.h>
 #include <shared.h>
 #include <util/memory.h>

@@ -14,12 +14,14 @@
 #include "queue.h"
 
 #include <os.h>
+#include <os/linux.h>
 #include <shared.h>
 #include <util/basic.h>
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/string.h>
 #include <wayland/protocol/core.h>
+#include <wayland/protocol/macro.h>
 #include <wayland/wire.h>
 
 #define REFCOUNT_BITS (IS_64BIT ? 15 : 7)

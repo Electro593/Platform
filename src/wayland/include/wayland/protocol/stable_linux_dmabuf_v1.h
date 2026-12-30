@@ -9,11 +9,11 @@
 
 #pragma once
 
-#include "../../../linux/wire/macro.h"
 #include "core.h"
 
-#include <os.h>
+#include <os/linux.h>
 #include <shared.h>
+#include <wayland/protocol/macro.h>
 
 #define ZWP_LINUX_DMABUF_V1(Def, Btn, Req, Evt, C)                    \
 	Def(ZwpLinuxDmabufV1, zwp_linux_dmabuf_v1, WL_REGISTRY, 6)        \

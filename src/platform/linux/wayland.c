@@ -14,9 +14,9 @@
 #include "gbm.h"
 
 #include <os.h>
-#include <platform/linux/drm.h>
+#include <os/linux.h>
+#include <platform.h>
 #include <platform/opengl.h>
-#include <platform/platform.h>
 #include <shared.h>
 #include <util/basic.h>
 #include <util/memory.h>

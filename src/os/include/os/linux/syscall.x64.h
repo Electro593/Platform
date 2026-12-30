@@ -7,6 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+// IWYU pragma: private, include <os/linux.h>
 #pragma once
 
 /* clang-format off */

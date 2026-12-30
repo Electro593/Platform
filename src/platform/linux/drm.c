@@ -7,7 +7,7 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <os.h>
+#include <os/linux.h>
 #include <platform/linux/drm.h>
 #include <shared.h>
 #include <util/memory.h>

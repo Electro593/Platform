@@ -9,7 +9,7 @@
 
 #pragma once
 
-#include "../../../linux/wire/macro.h"
+#include <wayland/protocol/macro.h>
 #include "core.h"
 
 #include <shared.h>

@@ -8,7 +8,7 @@
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 #include <os.h>
-#include <platform/platform.h>
+#include <platform.h>
 #include <shared.h>
 #include <test.h>
 #include <util/basic.h>

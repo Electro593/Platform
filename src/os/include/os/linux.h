@@ -12,8 +12,8 @@
 #include <shared.h>
 
 #if defined(X64)
-	#include "linux.x64.h"	  // IWYU pragma: export
-	#include "syscall.x64.h"  // IWYU pragma: export
+	#include "linux/linux.x64.h"
+	#include "linux/syscall.x64.h"
 #endif
 
 #ifndef _USE_LOADER

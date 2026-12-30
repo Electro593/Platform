@@ -15,6 +15,7 @@
 #include "timeout.h"
 
 #include <os.h>
+#include <os/linux.h>
 #include <shared.h>
 #include <util/basic.h>
 #include <util/intrin.h>

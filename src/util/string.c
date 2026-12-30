@@ -9,7 +9,7 @@
 
 #include "string.h"
 
-#include <platform/platform.h>
+#include <platform.h>
 #include <shared.h>
 #include <util/basic.h>
 #include <util/bigint.h>

@@ -16,7 +16,8 @@
 #include "timeout.h"
 
 #include <os.h>
-#include <platform/platform.h>
+#include <os/linux.h>
+#include <platform.h>
 #include <shared.h>
 #include <util/basic.h>
 #include <util/intrin.h>
@@ -24,6 +25,7 @@
 #include <util/scalar.h>
 #include <util/string.h>
 #include <wayland/protocol/core.h>
+#include <wayland/protocol/macro.h>
 #include <wayland/wire.h>
 
 static bool

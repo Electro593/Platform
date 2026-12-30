@@ -12,8 +12,10 @@
 #include "wayland.h"
 
 #include <os.h>
+#include <os/linux.h>
+#include <os/linux/elf.h>
+#include <platform.h>
 #include <platform/opengl.h>
-#include <platform/platform.h>
 #include <platform/shared.h>
 #include <shared.h>
 #include <util/alloc.h>
