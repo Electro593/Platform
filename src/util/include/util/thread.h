@@ -17,7 +17,6 @@
 
 #pragma once
 
-// FUTURE: Remove this to make the link type PRIVATE in static.cmake
 #include <os.h>
 #include <shared.h>
 #include <util/context.h>

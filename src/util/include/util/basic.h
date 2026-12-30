@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <os.h> // IWYU pragma: keep
 #include <shared.h>
 #include <util/intrin.h>
 #include <util/string.h>

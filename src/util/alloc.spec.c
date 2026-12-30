@@ -378,14 +378,26 @@ TEST(ReallocAligned, CallsAllocResizeWithAlign)
 	G_TestAlloc.Owns   = true;
 	auto Data		   = G_Data;
 	auto Result		   = ReallocAligned(&Data, G_Size, G_Align);
-	Assert(G_TestAlloc.ResizeCount--);
+	Assert(G_TestAlloc.ResizeCount-- == 1);
 #ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount--);
+	Assert(G_TestAlloc.OwnsCount-- == 1);
 #endif
-	AssertAllocState(G_Data, G_Size, G_Align, Data);
 	Assert(Result);
-	G_TestAlloc.Resize = false;
-	Assert(!Realloc(&Data, G_Size));
+	AssertAllocState(G_Data, G_Size, G_Align, Data);
+}
+
+TEST(ReallocAligned, ReturnsFalseOnFailure)
+{
+	G_TestAlloc.Owns = true;
+	auto Data		 = G_Data;
+	auto Result		 = ReallocAligned(&Data, G_Size, G_Align);
+#ifdef _DEBUG
+	Assert(G_TestAlloc.OwnsCount-- == 1);
+#endif
+	Assert(!Result);
+	Assert(Data.Data == G_Data.Data);
+	Assert(Data.Size == G_Data.Size);
+	AssertAllocState(G_Data, G_Size, G_Align, G_TestAlloc.Result);
 }
 
 TEST(Free, CallsAllocFree)

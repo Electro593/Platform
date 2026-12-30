@@ -112,7 +112,7 @@ AllocStats(allocator Allocator)
 
 array
 Alloc(usize Size)
-{ return AllocNew(GetContext()->Allocator, Size, 0); }
+{ return AllocAligned(Size, 0); }
 
 array
 AllocAligned(usize Size, usize Align)
@@ -120,16 +120,15 @@ AllocAligned(usize Size, usize Align)
 
 bool
 Realloc(array * nonnull Data, usize Size)
-{
-	*Data = AllocResize(GetContext()->Allocator, *Data, Size, 0);
-	return Data->Data;
-}
+{ return ReallocAligned(Data, Size, 0); }
 
 bool
 ReallocAligned(array * nonnull Data, usize Size, usize Align)
 {
-	*Data = AllocResize(GetContext()->Allocator, *Data, Size, Align);
-	return Data->Data;
+	array Resized = AllocResize(GetContext()->Allocator, *Data, Size, Align);
+	if (!Resized.Data) return false;
+	*Data = Resized;
+	return true;
 }
 
 void
@@ -141,7 +140,7 @@ Free(array * nonnull Data)
 
 array
 AllocTemp(usize Size)
-{ return AllocNew(GetContext()->TempAllocator, Size, 0); }
+{ return AllocTempAligned(Size, 0); }
 
 array
 AllocTempAligned(usize Size, usize Align)
