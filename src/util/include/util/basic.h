@@ -90,13 +90,15 @@ api(util) void DispatchAssert(
 	...
 );
 
-#define ASSERT_(X, E, M, ...)                                        \
+#define ASSERT__(X, E, M, ...)                                       \
 	DispatchAssert(                                                  \
 		X,                                                           \
 		CurrentLocation(),                                           \
 		E,                                                           \
 		MAC_IF_EMPTY (M)(nullstr, STR8(M)) __VA_OPT__(, __VA_ARGS__) \
 	)
+#define ASSERT_(X, E, ...)                                       \
+	ASSERT__(X, E, MAC_HEAD(__VA_ARGS__), MAC_REST(__VA_ARGS__))
 
 #ifdef _DEBUG
 	/**
@@ -107,36 +109,44 @@ api(util) void DispatchAssert(
 	 * @param Expression The expression to assert.
 	 * @param ... An optional reason message and format args.
 	 */
-	#define Assert(Expression, ...)                 \
-		((Expression) ? (void) 0                    \
-					  : (ASSERT_(                   \
-							 0,                     \
-							 STR8(#Expression),     \
-							 MAC_HEAD(__VA_ARGS__), \
-							 MAC_REST(__VA_ARGS__)  \
-						 ),                         \
+	#define Assert(Expression, ...)                                  \
+		((Expression) ? (void) 0                                     \
+					  : (ASSERT_(0, STR8(#Expression), __VA_ARGS__), \
 						 IntrinBreakpoint()))
+
+	/**
+	 * @brief Invokes the assertion handler with a fatal error code.
+	 *
+	 * Panic() should be called when an unrecoverable error occurs, to
+	 * immediately terminate the process.
+	 *
+	 * @param ... An optional reason message and format args.
+	 */
+	#define Panic(...)                                                     \
+		(ASSERT_(0, nullstr, __VA_ARGS__), IntrinBreakpoint(), OsExit(-1))
+
+	/**
+	 * @brief Requires that an expression is true.
+	 *
+	 * If the expression is false, the assertion handler is invoked with a fatal
+	 * error code and the process is terminated.
+	 *
+	 * @param Expression The expression to check.
+	 * @param ... An optional reason message and format args.
+	 */
+	#define Require(Expression, ...)                                 \
+		((Expression) ? (void) 0                                     \
+					  : (ASSERT_(0, STR8(#Expression), __VA_ARGS__), \
+						 IntrinBreakpoint(),                         \
+						 OsExit(-1)))
 #else
 	#define Assert(Expression, ...) ((void) 0)
+	#define Panic(...) (ASSERT_(-1, nullstr, __VA_ARGS__), OsExit(-1))
+	#define Require(Expression, ...)                                      \
+		((Expression)                                                     \
+			 ? (void) 0                                                   \
+			 : (ASSERT_(-1, STR8(#Expression), __VA_ARGS__), OsExit(-1)))
 #endif
-
-/**
- * @brief Requires that an expression is true.
- *
- * If the expression is false, the assertion handler is invoked with a fatal
- * error code.
- *
- * @param Expression The expression to check.
- * @param ... An optional reason message and format args.
- */
-#define Require(Expression, ...)               \
-	((Expression) ? (void) 0                   \
-				  : (ASSERT_(                  \
-						-1,                    \
-						STR8(#Expression),     \
-						MAC_HEAD(__VA_ARGS__), \
-						MAC_REST(__VA_ARGS__)  \
-					)))
 
 /**
  * @brief Verify that a pointer is not nullable.

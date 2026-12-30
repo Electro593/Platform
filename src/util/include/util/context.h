@@ -26,7 +26,7 @@
 #define CONTEXT_EXTENSION_LIMIT 32
 
 /** The maximum length of a context extension's key. */
-#define CONTEXT_EXTENSION_NAME_LIMIT 16
+#define CONTEXT_EXTENSION_NAME_LIMIT 32
 
 /**
  * @brief A thread context entry.

@@ -17,10 +17,11 @@
 #include <util/intrin.h>
 #include <util/string.h>
 
-static context G_ContextBase;
-static char G_Extensions[CONTEXT_EXTENSION_LIMIT][CONTEXT_EXTENSION_NAME_LIMIT];
-
+static context					G_ContextBase;
 thread_local context * nullable G_Context;
+
+static usize G_ExtensionCount;
+static char G_Extensions[CONTEXT_EXTENSION_LIMIT][CONTEXT_EXTENSION_NAME_LIMIT];
 
 static void
 HandleDefaultAssert(
@@ -93,31 +94,34 @@ PopContext(const context * restrict nonnull Context)
 usize
 RegisterContextExtension(string Name)
 {
+	if (!Name.Length && G_ExtensionCount < CONTEXT_EXTENSION_LIMIT)
+		return G_ExtensionCount++;
+
 	char Empty[CONTEXT_EXTENSION_NAME_LIMIT] = {};
 	char Key[CONTEXT_EXTENSION_NAME_LIMIT]	 = {};
 
-	Require(
+	Assert(
 		Name.Length <= sizeof(G_Extensions[0]),
 		"context extension key '%s' must be at most %zu bytes",
 		Name,
 		sizeof(G_Extensions[0])
 	);
 
-	MemCpy(Key, AssertNonnullConst(Name.Data), Name.Length);
+	MemCpy(Key, AssertNonnullConst(Name.Data), MIN(Name.Length, sizeof(Key)));
 
-	for (usize I = 0; I < CONTEXT_EXTENSION_LIMIT; I++) {
+	for (usize I = 0; I < G_ExtensionCount; I++)
 		if (!MemCmp(G_Extensions[I], Key, sizeof(Key))) return I;
+
+	for (usize I = G_ExtensionCount; I < CONTEXT_EXTENSION_LIMIT; I++) {
 		if (!MemCmp(G_Extensions[I], Empty, sizeof(Empty))) {
 			MemCpy(G_Extensions[I], Key, sizeof(Key));
+			G_ExtensionCount++;
 			return I;
 		}
 	}
 
-	// TODO: Proper LogFatal
-	Require(
-		false,
+	Panic(
 		"cannot register more than %zu context extensions",
 		CONTEXT_EXTENSION_LIMIT
 	);
-	return 0;
 }
