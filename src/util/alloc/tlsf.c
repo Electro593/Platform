@@ -25,6 +25,39 @@ TlsfMapping(usize Size, usize * nonnull FlOut, usize * nonnull SlOut)
 	*SlOut = (Size ^ (1 << *FlOut)) >> (*FlOut - TLSF_SLI);
 }
 
+static array
+TlsfAllocNew(tlsf_alloc * nonnull TlsfAlloc, usize Size, usize Align)
+{ return nullarr; }
+
+static void
+TlsfAllocFree(tlsf_alloc * nonnull TlsfAlloc, array Data)
+{ }
+
+static array
+TlsfAllocResize(
+	tlsf_alloc * nonnull TlsfAlloc,
+	array				 Data,
+	usize				 Size,
+	usize				 Align
+)
+{ return nullarr; }
+
+static void
+TlsfAllocTrim(tlsf_alloc * nonnull TlsfAlloc)
+{ }
+
+static void
+TlsfAllocReset(tlsf_alloc * nonnull TlsfAlloc)
+{ }
+
+static void
+TlsfAllocDestroy(tlsf_alloc * nonnull TlsfAlloc)
+{ }
+
+static array
+TlsfAllocOwns(tlsf_alloc * nonnull TlsfAlloc, array Data)
+{ return nullarr; }
+
 static void
 TlsfAllocCaps(tlsf_alloc * nonnull TlsfAlloc, array CapsOut)
 {
@@ -36,7 +69,6 @@ TlsfAllocCaps(tlsf_alloc * nonnull TlsfAlloc, array CapsOut)
 			ALLOC_NEW
 				| ALLOC_FREE
 				| ALLOC_RESIZE
-				| ALLOC_FRAME
 				| ALLOC_TRIM
 				| ALLOC_RESET
 				| ALLOC_DESTROY
@@ -62,17 +94,15 @@ TlsfAllocProc(
 	tlsf_alloc * nonnull TlsfAlloc = AssertNonnull(AllocData);
 
 	switch (Op) {
-		// case ALLOC_NEW	 : return TlsfAllocNew(TlsfAlloc, Size, Align);
-		// case ALLOC_FREE	 : TlsfAllocFree(TlsfAlloc, Data); break;
-		// case ALLOC_RESIZE: return TlsfAllocResize(TlsfAlloc, Data, Size,
-		// Align); case ALLOC_PUSH	 : return TlsfAllocPush(TlsfAlloc); case
-		// ALLOC_POP	 : TlsfAllocPop(TlsfAlloc, Data); break; case ALLOC_TRIM
-		// : TlsfAllocTrim(TlsfAlloc); break; case ALLOC_RESET :
-		// TlsfAllocReset(TlsfAlloc); break; case ALLOC_DESTROY:
-		// TlsfAllocDestroy(TlsfAlloc); break; case ALLOC_OWNS	  : return
-		// TlsfAllocOwns(TlsfAlloc, Data);
-		case ALLOC_CAPS: TlsfAllocCaps(TlsfAlloc, Data); break;
-		default		   : break;
+		case ALLOC_NEW	 : return TlsfAllocNew(TlsfAlloc, Size, Align);
+		case ALLOC_FREE	 : TlsfAllocFree(TlsfAlloc, Data); break;
+		case ALLOC_RESIZE: return TlsfAllocResize(TlsfAlloc, Data, Size, Align);
+		case ALLOC_TRIM	 : TlsfAllocTrim(TlsfAlloc); break;
+		case ALLOC_RESET : TlsfAllocReset(TlsfAlloc); break;
+		case ALLOC_DESTROY: TlsfAllocDestroy(TlsfAlloc); break;
+		case ALLOC_OWNS	  : return TlsfAllocOwns(TlsfAlloc, Data);
+		case ALLOC_CAPS	  : TlsfAllocCaps(TlsfAlloc, Data); break;
+		default			  : break;
 	}
 
 	return nullarr;
