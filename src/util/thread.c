@@ -38,7 +38,7 @@ CreateThread(
 	auto Ctx  = GetContext();
 	auto Temp = Ctx->TempAllocator;
 	if (!AllocCaps(Temp).Multithreaded)
-		Temp = CreateGrowableBumpAllocator(GetOsAllocator(), 0, 0);
+		Temp = CreateBumpAllocator(GetOsAllocator(), 0, 0);
 
 	*Thread =
 		(thread){.Context = *Ctx, .Callback = Callback, .UserData = UserData};

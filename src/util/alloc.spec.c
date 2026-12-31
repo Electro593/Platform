@@ -60,35 +60,48 @@ TestAllocProc(
 {
 	test_alloc *TestAlloc = AllocData;
 
-	if (Data.Data) TestAlloc->Data = Data;
-	if (Size) TestAlloc->Size = Size;
-	if (Align) TestAlloc->Align = Align;
-
 	switch (Op) {
 		case ALLOC_CAPS:
+			if (!TestAlloc->Caps) return nullarr;
+			TestAlloc->Data = Data;
 			TestAlloc->CapsCount++;
-			if (TestAlloc->Caps) MemSet(AssertNonnull(Data.Data), -1, 1);
+			MemSet(AssertNonnull(Data.Data), -1, 1);
 			return nullarr;
 		case ALLOC_NEW:
 			if (!TestAlloc->New) return nullarr;
+			TestAlloc->Data	 = Data;
+			TestAlloc->Size	 = Size;
+			TestAlloc->Align = Align;
 			TestAlloc->NewCount++;
 			break;
 		case ALLOC_RESIZE:
 			if (!TestAlloc->Resize) return nullarr;
+			TestAlloc->Data	 = Data;
+			TestAlloc->Size	 = Size;
+			TestAlloc->Align = Align;
 			TestAlloc->ResizeCount++;
 			break;
-		case ALLOC_FREE	  : TestAlloc->FreeCount++; return nullarr;
-		case ALLOC_PUSH	  : TestAlloc->PushCount++; break;
-		case ALLOC_POP	  : TestAlloc->PopCount++; return nullarr;
+		case ALLOC_FREE:
+			TestAlloc->Data = Data;
+			TestAlloc->FreeCount++;
+			return nullarr;
+		case ALLOC_PUSH: TestAlloc->PushCount++; break;
+		case ALLOC_POP:
+			TestAlloc->Data = Data;
+			TestAlloc->PopCount++;
+			return nullarr;
 		case ALLOC_RESET  : TestAlloc->ResetCount++; return nullarr;
 		case ALLOC_DESTROY: TestAlloc->DestroyCount++; return nullarr;
 		case ALLOC_OWNS:
+			if (!TestAlloc->Owns) return nullarr;
+			TestAlloc->Data = Data;
 			TestAlloc->OwnsCount++;
-			if (TestAlloc->Owns) break;
-			return nullarr;
+			break;
 		case ALLOC_STATS:
+			if (!TestAlloc->Stats) return nullarr;
+			TestAlloc->Data = Data;
 			TestAlloc->StatsCount++;
-			if (TestAlloc->Stats) MemSet(AssertNonnull(Data.Data), -1, 1);
+			MemSet(AssertNonnull(Data.Data), -1, 1);
 			return nullarr;
 		default: Assert(false); return nullarr;
 	}
@@ -123,10 +136,9 @@ TEST(AllocProc, HandlesNull)
 	allocator Allocator = {};
 
 	auto Caps = AllocCaps(Allocator);
-	Assert(!Caps.Multithreaded);
-	Assert(!Caps.Growable);
-	Assert(!Caps.SupportedOps);
-	Assert(!Caps.DefaultAlign);
+	Assert(Caps.SupportedOps == ALLOC_NEW);
+	Assert(Caps.DefaultAlign);
+	Assert(Caps.MaxSize);
 
 	auto Stats = AllocStats(Allocator);
 	Assert(!MemCmpT(&Stats, &(alloc_stats){}));
@@ -175,14 +187,14 @@ InitAlloc()
 TEST(AllocCaps, CallsCaps)
 {
 	auto Result = AllocCaps(G_Allocator);
+	Assert(!Result.Multithreaded);
+	G_TestAlloc.Caps = true;
+	Result			 = AllocCaps(G_Allocator);
 	Assert(G_TestAlloc.CapsCount-- == 1);
 	Assert(G_TestAlloc.Data.Data);
 	Assert(G_TestAlloc.Data.Size == sizeof(Result));
 	AssertAllocState(G_TestAlloc.Data, 0, 0, nullarr);
-	Assert(!MemCmp(&Result, &(alloc_caps){}, sizeof(Result)));
-	G_TestAlloc.Caps = true;
-	Result			 = AllocCaps(G_Allocator);
-	Assert(*(u08 *) &Result == 0xFF);
+	Assert(Result.Multithreaded);
 }
 
 TEST(AllocNew, CallsNew)
@@ -224,9 +236,8 @@ TEST(AllocResize, FreesAndReturnsNullarrWhenSizeIsZero)
 
 TEST(AllocResize, HandlesNoResize)
 {
-	G_TestAlloc.New	 = true;
-	G_TestAlloc.Owns = true;
-	auto Result		 = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
+	G_TestAlloc.New = true;
+	auto Result		= AllocResize(G_Allocator, G_Data, G_Size, G_Align);
 	Assert(G_TestAlloc.NewCount-- == 1);
 	Assert(G_TestAlloc.FreeCount-- == 1);
 	AssertAllocState(G_Data, G_Size, G_Align, Result);
@@ -234,16 +245,14 @@ TEST(AllocResize, HandlesNoResize)
 
 TEST(AllocResize, DoesNotFreeAndReturnsNullarrIfResizeFailed)
 {
-	G_TestAlloc.Owns = true;
-	auto Result		 = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
+	auto Result = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
 	Assert(!Result.Data);
 	Assert(!Result.Size);
-	AssertAllocState(G_Data, G_Size, G_Align, G_TestAlloc.Result);
+	AssertAllocState(nullarr, 0, 0, nullarr);
 }
 
 TEST(AllocFree, CallsFree)
 {
-	G_TestAlloc.Owns = true;
 	AllocFree(G_Allocator, G_Data);
 	Assert(G_TestAlloc.FreeCount-- == 1);
 	AssertAllocState(G_Data, 0, 0, nullarr);
@@ -280,24 +289,26 @@ TEST(AllocDestroy, CallsDestroy)
 TEST(AllocOwns, CallsOwns)
 {
 	auto Result = AllocOwns(G_Allocator, G_Data);
-	Assert(G_TestAlloc.OwnsCount-- == 1);
-	AssertAllocState(G_Data, 0, 0, nullarr);
 	Assert(!Result);
 	G_TestAlloc.Owns = true;
 	Assert(AllocOwns(G_Allocator, G_Data));
+	Assert(G_TestAlloc.OwnsCount-- == 1);
+	AssertAllocState(G_Data, 0, 0, G_TestAlloc.Result);
+	Assert(G_TestAlloc.Result.Data);
+	Assert(!G_TestAlloc.Result.Size);
 }
 
 TEST(AllocStats, CallsStats)
 {
 	auto Result = AllocStats(G_Allocator);
+	Assert(!Result.Used);
+	G_TestAlloc.Stats = true;
+	Result			  = AllocStats(G_Allocator);
 	Assert(G_TestAlloc.StatsCount-- == 1);
 	Assert(G_TestAlloc.Data.Data);
 	Assert(G_TestAlloc.Data.Size == sizeof(Result));
 	AssertAllocState(G_TestAlloc.Data, 0, 0, nullarr);
-	Assert(!MemCmpT(&Result, &(alloc_stats){}));
-	G_TestAlloc.Stats = true;
-	Result			  = AllocStats(G_Allocator);
-	Assert(*(u08 *) &Result == 0xFF);
+	Assert(Result.Used);
 }
 
 TEST(Alloc, CallsAllocNew)
@@ -364,19 +375,17 @@ TEST(ReallocAligned, CallsAllocResizeWithAlign)
 
 TEST(ReallocAligned, ReturnsFalseOnFailure)
 {
-	G_TestAlloc.Owns = true;
-	auto Data		 = G_Data;
-	auto Result		 = ReallocAligned(&Data, G_Size, G_Align);
+	auto Data	= G_Data;
+	auto Result = ReallocAligned(&Data, G_Size, G_Align);
 	Assert(!Result);
 	Assert(Data.Data == G_Data.Data);
 	Assert(Data.Size == G_Data.Size);
-	AssertAllocState(G_Data, G_Size, G_Align, G_TestAlloc.Result);
+	AssertAllocState(nullarr, 0, 0, nullarr);
 }
 
 TEST(Free, CallsAllocFree)
 {
-	G_TestAlloc.Owns = true;
-	auto Data		 = G_Data;
+	auto Data = G_Data;
 	Free(&Data);
 	Assert(G_TestAlloc.FreeCount--);
 	AssertAllocState(G_Data, 0, 0, nullarr);
@@ -535,17 +544,20 @@ typedef struct alloc_entry {
 
 allocator G_AllocCases[3];
 
-u08 G_FixedBacking[64 * 1024];
+fixed_alloc G_FixedAlloc;
+u08			G_FixedBacking[64 * 1024];
 
 static void
 InitAllocators()
 {
-	array	  Fixed	  = LArray(sizeof(G_FixedBacking), G_FixedBacking);
 	allocator OsAlloc = GetOsAllocator();
 
 	G_AllocCases[0] = OsAlloc;
-	G_AllocCases[1] = CreateFixedBumpAllocator(Fixed, 0);
-	G_AllocCases[2] = CreateGrowableBumpAllocator(OsAlloc, 0, 0);
+	G_AllocCases[1] = CreateFixedAllocator(
+		LArray(sizeof(G_FixedBacking), G_FixedBacking),
+		&G_FixedAlloc
+	);
+	G_AllocCases[2] = CreateBumpAllocator(OsAlloc, 0, 0);
 }
 
 static void
@@ -560,7 +572,6 @@ DTEST(Allocator, HasBaselineCaps, G_AllocCases)
 	G_Allocator = *Data;
 	auto Caps	= AllocCaps(G_Allocator);
 	if (!(Caps.SupportedOps & ALLOC_CAPS)) return;
-	Assert(Caps.SupportedOps & ALLOC_CAPS);
 	Assert(Caps.SupportedOps & ALLOC_NEW);
 	Assert(
 		!(Caps.SupportedOps & ALLOC_FRAME) || (Caps.SupportedOps & ALLOC_FREE)
@@ -568,6 +579,7 @@ DTEST(Allocator, HasBaselineCaps, G_AllocCases)
 	Assert(Caps.Granularity > 0);
 	Assert(Caps.DefaultAlign >= 2 * alignof(void *));
 	Assert(RaiseToPow2(Caps.DefaultAlign) == Caps.DefaultAlign);
+	Assert(Caps.MaxSize > 0);
 	Assert(Caps.Name.Text);
 	Assert(Caps.Name.Length);
 }
@@ -643,6 +655,7 @@ DTEST(Allocator, StressTest, G_AllocCases)
 			if (RandOp == 0 || RandOp == 1) {
 				RandSize  = S32_RandRange(&Rand, 1, MaxSize + 1);
 				RandAlign = 1 << S32_RandRange(&Rand, 0, MaxAlign);
+				RandSize  = MIN(RandSize, Caps.MaxSize);
 			}
 
 			switch (RandOp) {

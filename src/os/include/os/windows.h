@@ -1136,19 +1136,19 @@ typedef s32 (*windows_farproc)();
 typedef windows_hinstance windows_hmodule;
 typedef windows_pvoid	  windows_handle;
 
-typedef enum : windows_dword {
+typedef enum windows_create_thread_flags : windows_dword {
 	WINDOWS_CREATE_SUSPENDED				  = 0x00000004,
 	WINDOWS_STACK_SIZE_PARAM_IS_A_RESERVATION = 0x00010000,
 } windows_create_thread_flags;
 
-typedef enum : windows_dword {
+typedef enum windows_dll_entry_reason : windows_dword {
 	WINDOWS_DLL_PROCESS_DETACH = 0,
 	WINDOWS_DLL_PROCESS_ATTACH = 1,
 	WINDOWS_DLL_THREAD_ATTACH  = 2,
 	WINDOWS_DLL_THREAD_DETACH  = 3,
 } windows_dll_entry_reason;
 
-typedef enum : windows_ulong {
+typedef enum windows_page_protection : windows_ulong {
 	WINDOWS_PAGE_NOACCESS				= 0x00000001,
 	WINDOWS_PAGE_READONLY				= 0x00000002,
 	WINDOWS_PAGE_READWRITE				= 0x00000004,
@@ -1167,7 +1167,7 @@ typedef enum : windows_ulong {
 	WINDOWS_PAGE_ENCLAVE_THREAD_CONTROL = 0x80000000,
 } windows_page_protection;
 
-typedef enum : windows_dword64 {
+typedef enum windows_mem_extended_parameter_type: windows_dword64 {
 	WINDOWS_MEM_EXTENDED_PARAMETER_INVALID_TYPE = 0,
 	WINDOWS_MEM_EXTENDED_PARAMETER_ADDRESS_REQUIREMENTS,
 	WINDOWS_MEM_EXTENDED_PARAMETER_NUMA_NODE,
@@ -1178,14 +1178,14 @@ typedef enum : windows_dword64 {
 	WINDOWS_MEM_EXTENDED_PARAMETER_MAX
 } windows_mem_extended_parameter_type, * windows_pmem_extended_parameter_type;
 
-typedef enum : windows_dword64 {
+typedef enum windows_mem_extended_parameter_attribute_flags : windows_dword64 {
 	WINDOWS_MEM_EXTENDED_PARAMETER_NONPAGED		  = 0x02,
 	WINDOWS_MEM_EXTENDED_PARAMETER_NONPAGED_LARGE = 0x08,
 	WINDOWS_MEM_EXTENDED_PARAMETER_NONPAGED_HUGE  = 0x10,
 	WINDOWS_MEM_EXTENDED_PARAMETER_EC_CODE		  = 0x40,
 } windows_mem_extended_parameter_attribute_flags;
 
-typedef enum : windows_ulong {
+typedef enum windows_virtual_alloc_type : windows_ulong {
 	WINDOWS_MEM_COMMIT				= 0x00001000,
 	WINDOWS_MEM_RESERVE				= 0x00002000,
 	WINDOWS_MEM_REPLACE_PLACEHOLDER = 0x00004000,
@@ -1198,21 +1198,21 @@ typedef enum : windows_ulong {
 	WINDOWS_MEM_64K_PAGES = WINDOWS_MEM_LARGE_PAGES | WINDOWS_MEM_PHYSICAL,
 } windows_virtual_alloc_type;
 
-typedef enum : windows_dword {
+typedef enum windows_virtual_free_type : windows_dword {
 	WINDOWS_MEM_COALESCE_PLACEHOLDERS = 0x00000001,
 	WINDOWS_MEM_PRESERVE_PLACEHOLDER  = 0x00000002,
 	WINDOWS_MEM_DECOMMIT			  = 0x00004000,
 	WINDOWS_MEM_RELEASE				  = 0x00008000,
 } windows_virtual_free_type;
 
-typedef enum : windows_dword {
+typedef enum windows_wait : windows_dword {
 	WINDOWS_WAIT_OBJECT_0  = 0x00000000l,
 	WINDOWS_WAIT_ABANDONED = 0x00000080l,
 	WINDOWS_WAIT_TIMEOUT   = 0x00000102l,
 	WINDOWS_WAIT_FAILED	   = 0xFFFFFFFFl,
 } windows_wait;
 
-typedef struct {
+typedef struct windows_mem_extended_parameter {
 	windows_mem_extended_parameter_type Type;
 	union {
 		windows_dword64 ULong64;
@@ -1223,13 +1223,13 @@ typedef struct {
 	};
 } windows_mem_extended_parameter, *windows_pmem_extended_parameter;
 
-typedef struct {
+typedef struct windows_security_attributes {
 	windows_dword  Length;
 	windows_lpvoid SecurityDescriptor;
 	windows_bool   InheritHandle;
 } windows_security_attributes, *windows_lpsecurity_attributes;
 
-typedef struct {
+typedef struct windows_system_info {
 	union {
 		windows_dword OemId;
 		struct {

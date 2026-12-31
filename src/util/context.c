@@ -43,11 +43,10 @@ constructor(101) static void
 Init()
 {
 	PushContext(&G_ContextBase);
-	G_Context->Assert = HandleDefaultAssert;
-	G_Context->TempAllocator =
-		CreateGrowableBumpAllocator(GetOsAllocator(), 0, 0);
+	G_Context->Assert		 = HandleDefaultAssert;
+	G_Context->TempAllocator = CreateBumpAllocator(GetOsAllocator(), 0, 0);
 	// TODO: Replace with a better allocator
-	G_Context->Allocator = GetOsAllocator();
+	G_Context->Allocator	 = GetOsAllocator();
 }
 
 destructor(101) static void

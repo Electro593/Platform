@@ -139,16 +139,23 @@ typedef struct alloc_caps {
 	alloc_op SupportedOps;
 
 	/**
-	 * The minimum allocatable size. Any sizes less than this are rounded up. A
-	 * granularity of zero should be treated as 1.
+	 * The minimum allocatable size. Any sizes less than this are rounded up.
+	 * Must not be zero.
 	 */
 	usize Granularity;
 
 	/**
-	 * The default power-of-two alignment when left unspecified. A default align
-	 * of zero should be treated as "at least 2 * alignof(void *)".
+	 * The default power-of-two alignment when left unspecified. Must not be
+	 * zero.
 	 */
 	usize DefaultAlign;
+
+	/**
+	 * The maximum supported allocation size. Any allocations larger than this
+	 * will return nullarr. Must not be zero. USIZE_MAX represents "as much as
+	 * the backing allocator will allow".
+	 */
+	usize MaxSize;
 
 	/** A human-readable string describing the allocator. */
 	string Name;
@@ -218,6 +225,15 @@ typedef struct allocator {
 	/** The allocator's dispatch procedure. */
 	nullable alloc_Proc Proc;
 } allocator;
+
+/** Metadata for FixedAllocator. */
+typedef struct fixed_alloc {
+	/** The fixed-size backing to allocate from. */
+	array Backing;
+
+	/** A cursor pointer into Backing. */
+	usize Used;
+} fixed_alloc;
 
 /**
  * @brief Queries an allocator's capabilities.
@@ -511,24 +527,22 @@ api(util) void ResetTemp();
 	)
 
 /**
- * @brief Create a new bump allocator.
+ * @brief Creates a fixed-size allocator from an array.
  *
- * Bump allocators are very efficient, though restricted in that you can't free
- * granular allocations.
+ * This allocator is extremely minimal, only supporting a bump-style AllocNew()
+ * until it runs out of capacity. This is useful to pass into a composable
+ * allocator, to allow it to be backed by a fixed-size array.
  *
- * @param Backing The backing array to allocate from. Must not be nullarr.
- * @param DefaultAlign The default allocation alignment when not explicitly
- * specified. If 0, it will default to 2 times the operating system's data word
- * alignment.
- * @return The new allocator.
+ * @param Array The array to use as backing.
+ * @param[out] Metadata The allocator's metadata. Passed as a param to avoid
+ * needing to store it within Array itself. Must outlive the returned allocator.
+ * @result The new allocator.
  */
-api(util) allocator CreateFixedBumpAllocator(array Backing, usize DefaultAlign);
+api(util) allocator
+CreateFixedAllocator(array Array, fixed_alloc * nonnull Metadata);
 
 /**
- * @brief Create a new bump allocator.
- *
- * Bump allocators are very efficient, though restricted in that you can't free
- * granular allocations.
+ * @brief Creates a new bump allocator.
  *
  * @param Backing The backing allocator to request new blocks from.
  * @param InitialCapacity The base capacity of the allocator. Additional
@@ -539,14 +553,14 @@ api(util) allocator CreateFixedBumpAllocator(array Backing, usize DefaultAlign);
  * alignment.
  * @return The new allocator.
  */
-api(util) allocator CreateGrowableBumpAllocator(
+api(util) allocator CreateBumpAllocator(
 	allocator Backing,
 	usize	  InitialCapacity,
 	usize	  DefaultAlign
 );
 
 /**
- * @brief Create a new TLSF allocator.
+ * @brief Creates a new TLSF allocator.
  *
  * Based on the paper at
  * http://www.gii.upv.es/tlsf/files/papers/ecrts04_tlsf.pdf by Masmano et al.

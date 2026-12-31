@@ -61,6 +61,7 @@ BumpAllocCaps(bump_alloc * nonnull BumpAlloc, array CapsOut)
 		Ops,
 		1,
 		BumpAlloc->DefaultAlign,
+		AllocCaps(BumpAlloc->Backing).MaxSize,
 		Growable ? STR("single-threaded growable frame bump allocator")
 				 : STR("single-threaded fixed frame bump allocator")
 	};
@@ -85,8 +86,8 @@ BumpAllocNew(bump_alloc * nonnull BumpAlloc, usize Size, usize Align)
 
 		usize DataSize	  = Capacity + sizeof(*Block);
 		usize Granularity = AllocCaps(BumpAlloc->Backing).Granularity;
-		if (!Granularity) Granularity = 1;
 		DataSize = (DataSize + Granularity - 1) / Granularity * Granularity;
+		DataSize = MIN(DataSize, AllocCaps(BumpAlloc->Backing).MaxSize);
 		Capacity = DataSize - sizeof(*Block);
 
 		array Data = AllocNew(
@@ -385,15 +386,7 @@ InitData(array Data, usize DefaultAlign)
 }
 
 allocator
-CreateFixedBumpAllocator(array Backing, usize DefaultAlign)
-{
-	if (!DefaultAlign) DefaultAlign = 2 * alignof(void *);
-	else DefaultAlign = RaiseToPow2(DefaultAlign);
-	return (allocator){InitData(Backing, DefaultAlign), BumpAllocProc};
-}
-
-allocator
-CreateGrowableBumpAllocator(
+CreateBumpAllocator(
 	allocator Backing,
 	usize	  InitialCapacity,
 	usize	  DefaultAlign
@@ -407,9 +400,8 @@ CreateGrowableBumpAllocator(
 	usize DataSize =
 		ALIGN_UP(InitialCapacity + sizeof(bump_alloc), alignof(bump_alloc));
 	usize Granularity = AllocCaps(Backing).Granularity;
-	if (!Granularity) Granularity = 1;
-	DataSize = (DataSize + Granularity - 1) / Granularity * Granularity;
-
+	DataSize   = (DataSize + Granularity - 1) / Granularity * Granularity;
+	DataSize   = MIN(DataSize, AllocCaps(Backing).MaxSize);
 	array Data = AllocNew(Backing, DataSize, alignof(bump_alloc));
 
 	auto BumpAlloc = InitData(Data, DefaultAlign);

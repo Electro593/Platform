@@ -27,7 +27,7 @@ static thread_local allocator			 G_Allocator;
 static void
 BeforeEach()
 {
-	G_Allocator = CreateGrowableBumpAllocator(
+	G_Allocator = CreateBumpAllocator(
 		GetOsAllocator(),
 		GetPageSize() - sizeof(bump_alloc),
 		0

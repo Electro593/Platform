@@ -10,15 +10,25 @@
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/array.h>
+#include <util/basic.h>
 #include <util/context.h>
+#include <util/scalar.h>
+#include <util/string.h>
 
 alloc_caps
 AllocCaps(allocator Allocator)
 {
-	alloc_caps Caps = {};
+	alloc_caps Caps = {
+		.SupportedOps = ALLOC_NEW,
+		.Granularity  = 1,
+		.DefaultAlign = 2 * alignof(void *),
+		.MaxSize	  = USIZE_MAX,
+		.Name		  = STR("unnamed allocator")
+	};
 	if (!Allocator.Proc) return Caps;
 	array Arr = {sizeof(Caps), (u08 *) &Caps};
 	Allocator.Proc(Allocator.Data, ALLOC_CAPS, Arr, 0, 0);
+
 	return Caps;
 }
 
@@ -27,6 +37,7 @@ AllocNew(allocator Allocator, usize Size, usize Align)
 {
 	if (!Allocator.Proc) return nullarr;
 	if (!Size) return nullarr;
+	if (Size > AllocCaps(Allocator).MaxSize) return nullarr;
 	return Allocator.Proc(Allocator.Data, ALLOC_NEW, nullarr, Size, Align);
 }
 
@@ -162,3 +173,53 @@ PopTemp(alloc_frame * nullable * nonnull Frame)
 void
 ResetTemp()
 { AllocReset(GetContext()->TempAllocator); }
+
+static array
+FixedAllocProc(
+	void * nullable AllocData,
+	alloc_op		Op,
+	array			Data,
+	usize			Size,
+	usize			Align
+)
+{
+	if (!AllocData) return nullarr;
+	fixed_alloc * nonnull FixedAlloc = AssertNonnull(AllocData);
+
+	switch (Op) {
+		case ALLOC_CAPS:
+			ArrayCopy(
+				Data,
+				ArrayT(&((alloc_caps){
+					false,
+					false,
+					ALLOC_NEW,
+					1,
+					2 * alignof(void *),
+					FixedAlloc->Backing.Size,
+					STR("fixed allocator")
+				}))
+			);
+			return nullarr;
+
+		case ALLOC_NEW:
+			if (Align) Align = RaiseToPow2(Align);
+			else Align = 2 * alignof(void *);
+			usize Base	= (usize) FixedAlloc->Backing.Data;
+			usize Start = ALIGN_UP(Base + FixedAlloc->Used, Align);
+			usize End	= Start + Size;
+			if (Base + FixedAlloc->Backing.Size < End) return nullarr;
+			FixedAlloc->Used = End - Base;
+			return LArray(Size, (void *) Start);
+
+		default: return nullarr;
+	}
+}
+
+allocator
+CreateFixedAllocator(array Array, fixed_alloc * nonnull Metadata)
+{
+	if (!Array.Data || !Array.Size) return (allocator){};
+	InitT(*Metadata, Array, 0);
+	return (allocator){Metadata, FixedAllocProc};
+}

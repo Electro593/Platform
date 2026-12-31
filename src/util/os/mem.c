@@ -96,6 +96,7 @@ OsAllocProc(
 					ALLOC_NEW | ALLOC_FREE | ALLOC_CAPS,
 					GetPageSize(),
 					GetPageSize(),
+					USIZE_MAX,
 					STR("os allocator")
 				}))
 			);
