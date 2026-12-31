@@ -12,7 +12,7 @@
 #include "core.h"
 
 #include <shared.h>
-#include <wayland/protocol/macro.h>
+#include <wayland/internal/macro.h>
 
 #define XDG_WM_BASE(Def, Btn, Req, Evt, C)                  \
 	Def(XdgWmBase, xdg_wm_base, WL_REGISTRY, 7)             \

@@ -174,7 +174,7 @@ TEST(BumpAllocProc, HandlesPushIntoNewBlock)
 	);
 	Assert(G_BumpAlloc->Last->Prev == &G_BumpAlloc->FirstBlock);
 	Assert(ArrayContains(
-		LArray(G_BumpAlloc->Last->Size, G_BumpAlloc->Last->Data),
+		LArray(G_BumpAlloc->Last->Used, G_BumpAlloc->Last->Data),
 		LArray(sizeof(bump_alloc_frame), Frame)
 	));
 

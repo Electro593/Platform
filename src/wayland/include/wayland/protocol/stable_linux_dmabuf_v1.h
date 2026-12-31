@@ -13,7 +13,7 @@
 
 #include <os/linux.h>
 #include <shared.h>
-#include <wayland/protocol/macro.h>
+#include <wayland/internal/macro.h>
 
 #define ZWP_LINUX_DMABUF_V1(Def, Btn, Req, Evt, C)                    \
 	Def(ZwpLinuxDmabufV1, zwp_linux_dmabuf_v1, WL_REGISTRY, 6)        \

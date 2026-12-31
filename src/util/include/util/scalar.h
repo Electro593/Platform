@@ -10,7 +10,7 @@
 #pragma once
 
 #include <shared.h>
-#include <util/private/scalar.h>
+#include <util/internal/scalar.h>
 
 #define S08_MIN ((s08) 0x80ll)
 #define U08_MIN ((u08) 0x00ull)

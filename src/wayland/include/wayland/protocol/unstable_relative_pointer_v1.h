@@ -9,7 +9,7 @@
 
 #include "core.h"
 
-#include <wayland/protocol/macro.h>
+#include <wayland/internal/macro.h>
 
 #define ZWP_RELATIVE_POINTER_MANAGER_V1(Def, Btn, Req, Evt, C)               \
 	Def(ZwpRelativePointerManagerV1,                                         \

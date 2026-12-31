@@ -9,14 +9,23 @@
 
 #include "tlsf.h"
 
+#include "../alloc.h"
+
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/array.h>
-#include <util/os/mem.h>
+#include <util/basic.h>
 #include <util/scalar.h>
 
+unused static void
+TlsfMapping(usize Size, usize * nonnull FlOut, usize * nonnull SlOut)
+{
+	*FlOut = Log2(Size);
+	*SlOut = (Size ^ (1 << *FlOut)) >> (*FlOut - TLSF_SLI);
+}
+
 static array
-TLSFAllocProc(
+TlsfAllocProc(
 	unused void * nullable AllocData,
 	unused alloc_op		   Op,
 	unused array		   Data,
@@ -26,12 +35,37 @@ TLSFAllocProc(
 { return nullarr; }
 
 allocator
-CreateTLSFAllocator(usize InitialCapacity, usize DefaultAlign)
+CreateTlsfAllocator(
+	allocator Backing,
+	usize	  InitialCapacity,
+	usize	  DefaultAlign
+)
 {
 	if (!DefaultAlign) DefaultAlign = 2 * alignof(void *);
 	else DefaultAlign = RaiseToPow2(DefaultAlign);
+	if (!InitialCapacity) InitialCapacity = 64 * 1024;
 
-	usize PageSize	= GetPageSize();
-	InitialCapacity = ALIGN_UP(InitialCapacity, PageSize);
-	return (allocator){nullptr, TLSFAllocProc};
+	tlsf_alloc * nullable TlsfAlloc;
+
+	array Data = AllocateFromBacking(
+		Backing,
+		InitialCapacity,
+		0,
+		sizeof(tlsf_alloc),
+		alignof(tlsf_alloc),
+		(void *) &TlsfAlloc
+	);
+	if (!TlsfAlloc) return (allocator){};
+
+	tlsf_free_block * nonnull First = AssertNonnull(Data.Data);
+	InitT(*First, .Header = {.Meta = Data.Size | TLSF_META_FREE});
+
+	InitT(
+		*TlsfAlloc,
+		.Pool		  = {{TLSF_META_LAST, (void *) First}, nullptr, Data},
+		.Backing	  = Backing,
+		.DefaultAlign = DefaultAlign
+	);
+
+	return (allocator){TlsfAlloc, TlsfAllocProc};
 }

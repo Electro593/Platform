@@ -94,20 +94,20 @@ typedef enum alloc_op : u32 {
 	ALLOC_DESTROY = 0x0040,
 
 	/**
-	 * @brief Query the allocator's capabilities.
-	 *
-	 * Size and Align are unused. Data is the alloc_caps output array. Returns
-	 * nullarr.
-	 */
-	ALLOC_CAPS = 0x0100,
-
-	/**
 	 * @brief Check whether the allocator owns a given block of memory.
 	 *
 	 * Size and Align are unused. Returns a non-null array on success, or
 	 * nullarr on failure.
 	 */
-	ALLOC_OWNS = 0x0200,
+	ALLOC_OWNS = 0x0100,
+
+	/**
+	 * @brief Query the allocator's capabilities.
+	 *
+	 * Size and Align are unused. Data is the alloc_caps output array. Returns
+	 * nullarr.
+	 */
+	ALLOC_CAPS = 0x0200,
 
 	/**
 	 * @brief Query run-time stats about the allocator.
@@ -534,12 +534,12 @@ api(util) void ResetTemp();
  * allocator, to allow it to be backed by a fixed-size array.
  *
  * @param Array The array to use as backing.
- * @param[out] Metadata The allocator's metadata. Passed as a param to avoid
- * needing to store it within Array itself. Must outlive the returned allocator.
+ * @param[out] Metadata The allocator's metadata. If null, the metadata will be
+ * stored at the top of Array. Must outlive the returned allocator.
  * @result The new allocator.
  */
 api(util) allocator
-CreateFixedAllocator(array Array, fixed_alloc * nonnull Metadata);
+CreateFixedAllocator(array Array, fixed_alloc * nullable Metadata);
 
 /**
  * @brief Creates a new bump allocator.
@@ -565,6 +565,7 @@ api(util) allocator CreateBumpAllocator(
  * Based on the paper at
  * http://www.gii.upv.es/tlsf/files/papers/ecrts04_tlsf.pdf by Masmano et al.
  *
+ * @param Backing The backing allocator to request new blocks from.
  * @param InitialCapacity The base capacity of the allocator. Additional
  * capacity will be requested as needed.
  * @param DefaultAlign The default allocation alignment when not explicitly
@@ -572,7 +573,10 @@ api(util) allocator CreateBumpAllocator(
  * alignment.
  * @return The new allocator.
  */
-api(util) allocator
-CreateTLSFAllocator(usize InitialCapacity, usize DefaultAlign);
+api(util) allocator CreateTlsfAllocator(
+	allocator Backing,
+	usize	  InitialCapacity,
+	usize	  DefaultAlign
+);
 
 /** @} */

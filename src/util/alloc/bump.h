@@ -33,18 +33,12 @@ struct bump_alloc_frame {
 #endif
 };
 
-/** A single contiguous memory block in a bump allocator. */
 struct bump_alloc_block {
-	/** The previous block in the stack. */
 	bump_alloc_block * nullable Prev;
 
-	/** The base address of the block. */
 	void * nonnull Data;
 
-	/** The block's allocated size. */
-	usize Size;
-
-	/** The block's reserved size, minus metadata. */
+	usize Used;
 	usize Capacity;
 
 #if INCLUDE_STATS
@@ -52,18 +46,12 @@ struct bump_alloc_block {
 #endif
 };
 
-/** A bump allocator's metadata. */
 typedef struct bump_alloc {
-	/** The backing memory source. */
 	allocator Backing;
 
-	/** The bottommost block in the stack. */
-	bump_alloc_block FirstBlock;
-
-	/** The topmost block in the stack. */
+	bump_alloc_block		   FirstBlock;
 	bump_alloc_block * nonnull Last;
 
-	/** Default alignment when not otherwise specified. */
 	usize DefaultAlign;
 
 #if INCLUDE_STATS

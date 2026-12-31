@@ -14,7 +14,7 @@
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/string.h>
-#include <wayland/protocol/macro.h>
+#include <wayland/internal/macro.h>
 #include <wayland/wire.h>
 
 #undef WL_BUILTINS

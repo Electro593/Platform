@@ -544,8 +544,7 @@ typedef struct alloc_entry {
 
 allocator G_AllocCases[3];
 
-fixed_alloc G_FixedAlloc;
-u08			G_FixedBacking[64 * 1024];
+u08 G_FixedBacking[64 * 1024];
 
 static void
 InitAllocators()
@@ -555,7 +554,7 @@ InitAllocators()
 	G_AllocCases[0] = OsAlloc;
 	G_AllocCases[1] = CreateFixedAllocator(
 		LArray(sizeof(G_FixedBacking), G_FixedBacking),
-		&G_FixedAlloc
+		nullptr
 	);
 	G_AllocCases[2] = CreateBumpAllocator(OsAlloc, 0, 0);
 }
@@ -791,6 +790,7 @@ DTEST(Allocator, StressTest, G_AllocCases)
 			PrevStats = Stats;
 		}
 
+		if (I % 2 == 0) AllocTrim(G_Allocator);
 		if (!HasReset) break;
 		if (HasStats) Stats = AllocStats(G_Allocator);
 		AllocReset(G_Allocator);

@@ -20,8 +20,8 @@
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/string.h>
+#include <wayland/internal/macro.h>
 #include <wayland/protocol/core.h>
-#include <wayland/protocol/macro.h>
 #include <wayland/wire.h>
 
 #define REFCOUNT_BITS (IS_64BIT ? 15 : 7)
@@ -196,16 +196,13 @@ UnpackRef(object_ref Ref)
 static object_ref
 NewObjectRef(const client *Client, const object *Object)
 {
-	usize Offset = ((usize) Object - (usize) Client->Heap) >> SIZE_ALIGN_EXP;
+	usize Offset = ((usize) Object - (usize) Client->Heap) >> SIZE_EXP;
 	return PackRef((unpacked_ref){Offset, false, false, 1});
 }
 
 static object *
 GetUnpackedObject(const client *Client, unpacked_ref Unpacked)
-{
-	return (object *) ((u08 *) Client->Heap
-					   + (Unpacked.Offset << SIZE_ALIGN_EXP));
-}
+{ return (object *) ((u08 *) Client->Heap + (Unpacked.Offset << SIZE_EXP)); }
 
 static usize
 GetInterfaceOffset(client *Client, const wl_interface *Interface)
@@ -345,7 +342,7 @@ AllocateChunk(client *Client, u32 Id)
 {
 	usize ChunkId  = ObjectRefChunkId(Id);
 	usize ChunkExp = ObjectRefChunkExp(Id);
-	usize SizeExp  = ChunkExp + SIZE_ALIGN_EXP;
+	usize SizeExp  = ChunkExp + SIZE_EXP;
 
 	usize Size = (usize) 1 << SizeExp;
 	Size	   = ALIGN_UP(Size, 1 << Client->PageExp);
@@ -427,7 +424,7 @@ RegisterObject(client *Client, const object *Object)
 			"the object at %p is more than %#zx bytes away from the heap's "
 			"base",
 			Object,
-			MASK(POINTER_BITS - REFCOUNT_BITS - 2 + SIZE_ALIGN_EXP)
+			MASK(POINTER_BITS - REFCOUNT_BITS - 2 + SIZE_EXP)
 		);
 		return false;
 	}

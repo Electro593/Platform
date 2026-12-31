@@ -9,6 +9,8 @@
 
 #include "bump.h"
 
+#include "../alloc.h"
+
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/array.h>
@@ -27,7 +29,7 @@ GetFrame(bump_alloc * nonnull BumpAlloc, array Data)
 	auto Frame = Block->LastFrame;
 	while (
 		Frame->Prev
-		&& ArrayOwns(LArray(Block->Size, Block->Data), Frame)
+		&& ArrayOwns(LArray(Block->Used, Block->Data), Frame)
 		&& (usize) Data.Data + Data.Size <= (usize) Frame
 	)
 		Frame = AssertNonnull(Frame->Prev);
@@ -41,31 +43,30 @@ GetFrame(bump_alloc * nonnull BumpAlloc, array Data)
 static void
 BumpAllocCaps(bump_alloc * nonnull BumpAlloc, array CapsOut)
 {
-	alloc_op Ops = ALLOC_CAPS
-				 | ALLOC_NEW
-				 | ALLOC_FREE
-				 | ALLOC_FRAME
-				 | ALLOC_RESET
-				 | ALLOC_DESTROY
-				 | ALLOC_OWNS
-				 | ALLOC_TRIM;
+	ArrayCopy(
+		CapsOut,
+		ArrayT(&((alloc_caps){
+			false,
+			BumpAlloc->Backing.Proc,
+			ALLOC_NEW
+				| ALLOC_FREE
+				| ALLOC_RESIZE
+				| ALLOC_FRAME
+				| ALLOC_TRIM
+				| ALLOC_RESET
+				| ALLOC_DESTROY
+				| ALLOC_CAPS
+				| ALLOC_OWNS
 #if INCLUDE_STATS
-	Ops |= ALLOC_STATS;
+				| ALLOC_STATS
 #endif
-
-	bool Growable = BumpAlloc->Backing.Proc;
-
-	alloc_caps Caps = {
-		false,
-		Growable,
-		Ops,
-		1,
-		BumpAlloc->DefaultAlign,
-		AllocCaps(BumpAlloc->Backing).MaxSize,
-		Growable ? STR("single-threaded growable frame bump allocator")
-				 : STR("single-threaded fixed frame bump allocator")
-	};
-	ArrayCopy(CapsOut, ArrayT(&Caps));
+			,
+			1,
+			BumpAlloc->DefaultAlign,
+			AllocCaps(BumpAlloc->Backing).MaxSize,
+			STR("bump allocator")
+		}))
+	);
 }
 
 static array
@@ -78,43 +79,35 @@ BumpAllocNew(bump_alloc * nonnull BumpAlloc, usize Size, usize Align)
 	else Align = BumpAlloc->DefaultAlign;
 
 	array Result =
-		LArray(Size, (void *) ALIGN_UP(BlockData + Block->Size, Align));
+		LArray(Size, (void *) ALIGN_UP(BlockData + Block->Used, Align));
 
 	if (BlockData + Block->Capacity < (usize) Result.Data + Size) {
-		usize Capacity = MAX(Size, BumpAlloc->Last->Capacity);
-		Capacity	   = ALIGN_UP(Capacity, alignof(typeof(*Block)));
-
-		usize DataSize	  = Capacity + sizeof(*Block);
-		usize Granularity = AllocCaps(BumpAlloc->Backing).Granularity;
-		DataSize = (DataSize + Granularity - 1) / Granularity * Granularity;
-		DataSize = MIN(DataSize, AllocCaps(BumpAlloc->Backing).MaxSize);
-		Capacity = DataSize - sizeof(*Block);
-
-		array Data = AllocNew(
+		array Data = AllocateFromBacking(
 			BumpAlloc->Backing,
-			DataSize,
-			MAX(Align, alignof(typeof(*Block)))
+			MAX(Size, BumpAlloc->Last->Capacity),
+			Align,
+			sizeof(bump_alloc_block),
+			alignof(bump_alloc_block),
+			(void *) &Block
 		);
 		if (!Data.Data) return nullarr;
-		BlockData = (usize) Data.Data;
 
-		Block = (bump_alloc_block *) (BlockData + Capacity);
 		InitT(
 			*Block,
 			.Data	  = AssertNonnull(Data.Data),
 			.Prev	  = BumpAlloc->Last,
-			.Capacity = Capacity
+			.Capacity = Data.Size
 		);
 		BumpAlloc->Last = Block;
 		Result.Data		= Data.Data;
 
 #if INCLUDE_STATS
-		BumpAlloc->Reserved += Data.Size;
+		BumpAlloc->Reserved += Data.Size + sizeof(bump_alloc_block);
 		Block->LastFrame	 = Block->Prev->LastFrame;
 #endif
 	}
 
-	Block->Size = (usize) Result.Data + Result.Size - BlockData;
+	Block->Used = (usize) Result.Data + Result.Size - (usize) Block->Data;
 
 #if INCLUDE_STATS
 	auto Frame	 = Block->LastFrame;
@@ -140,8 +133,8 @@ BumpAllocFree(bump_alloc * nonnull BumpAlloc, array Data)
 	Frame->Allocations--;
 #endif
 
-	if ((usize) Data.Data + Data.Size == BlockData + Block->Size)
-		Block->Size = (usize) Data.Data - BlockData;
+	if ((usize) Data.Data + Data.Size == BlockData + Block->Used)
+		Block->Used = (usize) Data.Data - BlockData;
 }
 
 static array
@@ -161,13 +154,13 @@ BumpAllocResize(
 	void *NewBase = (void *) ALIGN_UP((usize) Data.Data, Align);
 
 	bool InPlace  = Data.Data;
-	InPlace		 &= (usize) Data.Data + Data.Size == BlockData + Block->Size;
+	InPlace		 &= (usize) Data.Data + Data.Size == BlockData + Block->Used;
 	InPlace		 &= (usize) NewBase + Size <= BlockData + Block->Capacity;
 
 	if (InPlace) {
 		array Result = LArray(Size, NewBase);
 		ArrayCopy(Result, Data);
-		Block->Size = (usize) Result.Data + Result.Size - BlockData;
+		Block->Used = (usize) Result.Data + Result.Size - BlockData;
 
 #if INCLUDE_STATS
 		auto Frame	 = GetFrame(BumpAlloc, Data);
@@ -232,23 +225,30 @@ BumpAllocPop(bump_alloc * nonnull BumpAlloc, array Data)
 	Assert(!Data.Size);
 	bump_alloc_frame * nonnull Frame = AssertNonnull(Data.Data);
 
-	BumpAllocFree(BumpAlloc, ArrayT(Frame));
-
 	while (BumpAlloc->Last->Prev) {
 		usize Base		= (usize) BumpAlloc->Last->Data;
-		usize BlockSize = BumpAlloc->Last->Size;
+		usize BlockSize = BumpAlloc->Last->Used;
 		if (Base <= (usize) Frame && (usize) Frame <= Base + BlockSize) break;
 		FreeLastBlock(BumpAlloc);
 	}
 
+	BumpAllocFree(BumpAlloc, ArrayT(Frame));
+
 	auto  Block = BumpAlloc->Last;
 	usize Base	= (usize) Block->Data;
-	Assert(Base <= (usize) Frame && (usize) Frame <= Base + Block->Size);
-	Block->Size = (usize) Frame - Base;
+	Assert(Base <= (usize) Frame && (usize) Frame <= Base + Block->Used);
+	Block->Used = (usize) Frame - Base;
 
 #if INCLUDE_STATS
 	Block->LastFrame = AssertNonnull(Frame->Prev);
 #endif
+}
+
+static void
+BumpAllocTrim(bump_alloc * nonnull BumpAlloc)
+{
+	if (BumpAlloc->Last->Prev && !BumpAlloc->Last->Used)
+		FreeLastBlock(BumpAlloc);
 }
 
 static void
@@ -258,7 +258,7 @@ BumpAllocReset(bump_alloc * nonnull BumpAlloc)
 	auto Block = BumpAlloc->Last;
 	Assert(Block == &BumpAlloc->FirstBlock);
 
-	Block->Size		= 0;
+	Block->Used		= 0;
 	BumpAlloc->Last = Block;
 
 #if INCLUDE_STATS
@@ -294,7 +294,7 @@ BumpAllocOwns(bump_alloc * nonnull BumpAlloc, array Data)
 	bump_alloc_block * nullable Block = BumpAlloc->Last;
 	while (Block) {
 		usize Base = (usize) Block->Data;
-		if (Base <= Start && End <= Base + Block->Size) return Data;
+		if (Base <= Start && End <= Base + Block->Used) return Data;
 		Block = Block->Prev;
 	}
 
@@ -309,7 +309,7 @@ BumpAllocStats(unused bump_alloc * nonnull BumpAlloc, array StatsOut)
 	bump_alloc_frame * nullable Frame = Block->LastFrame;
 
 	alloc_stats Stats = {
-		.Free			  = Block->Capacity - Block->Size,
+		.Free			  = Block->Capacity - Block->Used,
 		.Reserved		  = BumpAlloc->Reserved,
 		.TotalAllocations = BumpAlloc->TotalAllocations,
 		.TotalFrames	  = BumpAlloc->TotalFrames,
@@ -338,51 +338,26 @@ BumpAllocProc(
 	usize			Align
 )
 {
-	if (!AllocData) return nullarr;
 	bump_alloc * nonnull BumpAlloc = AssertNonnull(AllocData);
 
 	// TODO: Sanitizer
 
 	switch (Op) {
-		case ALLOC_CAPS	 : BumpAllocCaps(BumpAlloc, Data); break;
 		case ALLOC_NEW	 : return BumpAllocNew(BumpAlloc, Size, Align);
 		case ALLOC_FREE	 : BumpAllocFree(BumpAlloc, Data); break;
 		case ALLOC_RESIZE: return BumpAllocResize(BumpAlloc, Data, Size, Align);
 		case ALLOC_PUSH	 : return BumpAllocPush(BumpAlloc);
 		case ALLOC_POP	 : BumpAllocPop(BumpAlloc, Data); break;
+		case ALLOC_TRIM	 : BumpAllocTrim(BumpAlloc); break;
 		case ALLOC_RESET : BumpAllocReset(BumpAlloc); break;
 		case ALLOC_DESTROY: BumpAllocDestroy(BumpAlloc); break;
 		case ALLOC_OWNS	  : return BumpAllocOwns(BumpAlloc, Data);
+		case ALLOC_CAPS	  : BumpAllocCaps(BumpAlloc, Data); break;
 		case ALLOC_STATS  : BumpAllocStats(BumpAlloc, Data); break;
 		default			  : Assert(false);
 	}
 
 	return nullarr;
-}
-
-static bump_alloc * nullable
-InitData(array Data, usize DefaultAlign)
-{
-	if (!Data.Data) return nullptr;
-	auto Base = AssertNonnull(Data.Data);
-
-	usize MetaBase = (usize) Base + Data.Size - sizeof(bump_alloc);
-	MetaBase	   = ALIGN_DOWN(MetaBase, alignof(bump_alloc));
-	if (MetaBase <= (usize) Base) return nullptr;
-	usize Capacity = (usize) MetaBase - (usize) Base;
-
-	auto BumpAlloc = (bump_alloc * nonnull) MetaBase;
-	auto Block	   = &BumpAlloc->FirstBlock;
-
-	InitT(*BumpAlloc, .Last = Block, .DefaultAlign = DefaultAlign);
-	InitT(*Block, .Data = Base, .Capacity = Capacity);
-
-#if INCLUDE_STATS
-	Block->LastFrame	= &BumpAlloc->FirstFrame;
-	BumpAlloc->Reserved = Data.Size;
-#endif
-
-	return BumpAlloc;
 }
 
 allocator
@@ -394,17 +369,34 @@ CreateBumpAllocator(
 {
 	if (!DefaultAlign) DefaultAlign = 2 * alignof(void *);
 	else DefaultAlign = RaiseToPow2(DefaultAlign);
-
 	if (!InitialCapacity) InitialCapacity = 64 * 1024;
 
-	usize DataSize =
-		ALIGN_UP(InitialCapacity + sizeof(bump_alloc), alignof(bump_alloc));
-	usize Granularity = AllocCaps(Backing).Granularity;
-	DataSize   = (DataSize + Granularity - 1) / Granularity * Granularity;
-	DataSize   = MIN(DataSize, AllocCaps(Backing).MaxSize);
-	array Data = AllocNew(Backing, DataSize, alignof(bump_alloc));
+	bump_alloc * nullable BumpAlloc;
 
-	auto BumpAlloc = InitData(Data, DefaultAlign);
-	if (BumpAlloc) BumpAlloc->Backing = Backing;
+	array Data = AllocateFromBacking(
+		Backing,
+		InitialCapacity,
+		0,
+		sizeof(bump_alloc),
+		alignof(bump_alloc),
+		(void *) &BumpAlloc
+	);
+	if (!BumpAlloc) return (allocator){};
+
+	auto Block = &BumpAlloc->FirstBlock;
+
+	InitT(
+		*BumpAlloc,
+		.Backing	  = Backing,
+		.Last		  = Block,
+		.DefaultAlign = DefaultAlign
+	);
+	InitT(*Block, .Data = AssertNonnull(Data.Data), .Capacity = Data.Size);
+
+#if INCLUDE_STATS
+	Block->LastFrame	= &BumpAlloc->FirstFrame;
+	BumpAlloc->Reserved = Data.Size + sizeof(bump_alloc);
+#endif
+
 	return (allocator){BumpAlloc, BumpAllocProc};
 }

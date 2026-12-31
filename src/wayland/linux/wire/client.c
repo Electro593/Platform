@@ -25,8 +25,8 @@
 #include <util/os/mem.h>
 #include <util/scalar.h>
 #include <util/string.h>
+#include <wayland/internal/macro.h>
 #include <wayland/protocol/core.h>
-#include <wayland/protocol/macro.h>
 #include <wayland/wire.h>
 
 static bool

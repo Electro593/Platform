@@ -10,7 +10,7 @@
 #include <shared.h>
 #include <util/basic.h>
 #include <util/intrin.h>
-#include <util/private/scalar.h>
+#include <util/internal/scalar.h>
 #include <util/scalar.h>
 
 // clang-format off

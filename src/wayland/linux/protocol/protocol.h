@@ -16,5 +16,5 @@
 #include "../wire/request.h"  // IWYU pragma: export
 #include "../wire/timeout.h"  // IWYU pragma: export
 
-#include <wayland/protocol/macro.h>	 // IWYU pragma: export
+#include <wayland/internal/macro.h>	 // IWYU pragma: export
 #include <wayland/wire.h>			 // IWYU pragma: export

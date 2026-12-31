@@ -106,7 +106,7 @@ typedef char			c08;
 typedef u16				c16;
 typedef u32				c32;
 
-#define SIZE_ALIGN_EXP (IS_64BIT ? 3 : 2)
+#define SIZE_EXP (IS_64BIT ? 3 : 2)
 
 #define FORCE_CAST(OldType, Constant, NewType) \
 	(((union {                                 \

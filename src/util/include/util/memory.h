@@ -12,7 +12,7 @@
 #include <os.h>
 #include <shared.h>
 
-#define ALLOC_ALIGN_EXP (SIZE_ALIGN_EXP + 1)
+#define ALLOC_ALIGN_EXP (SIZE_EXP + 1)
 
 #define HEAP(Type) heap_handle *
 

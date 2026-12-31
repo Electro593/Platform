@@ -174,6 +174,46 @@ void
 ResetTemp()
 { AllocReset(GetContext()->TempAllocator); }
 
+array
+AllocateFromBacking(
+	allocator				   Backing,
+	usize					   Size,
+	usize					   Align,
+	usize					   MetaSize,
+	usize					   MetaAlign,
+	void * nullable * nullable MetaOut
+)
+{
+	Assert(Size);
+
+	if (!MetaSize) {
+		Assert(!MetaAlign);
+		Assert(!MetaOut);
+		return AllocNew(Backing, Size, Align);
+	}
+
+	Assert(MetaAlign);
+	Assert(MetaOut);
+	*MetaOut = nullptr;
+
+	usize ReqSize	  = ALIGN_UP(Size + MetaSize, MetaAlign);
+	usize Granularity = AllocCaps(Backing).Granularity;
+	usize DataSize	  = (ReqSize + Granularity - 1) / Granularity * Granularity;
+	DataSize		  = MIN(DataSize, AllocCaps(Backing).MaxSize);
+	if (DataSize < ReqSize) return nullarr;
+
+	array Data = AllocNew(Backing, DataSize, MAX(Align, MetaAlign));
+	if (!Data.Data) return nullarr;
+
+	auto  Base	   = AssertNonnull(Data.Data);
+	usize MetaBase = (usize) Base + Data.Size - MetaSize;
+	Assert(MetaBase == ALIGN_DOWN(MetaBase, MetaAlign));
+	Assert(MetaBase >= (usize) Base + Size);
+	Data.Size = (usize) MetaBase - (usize) Base;
+	*MetaOut  = (void *) MetaBase;
+	return Data;
+}
+
 static array
 FixedAllocProc(
 	void * nullable AllocData,
@@ -183,7 +223,6 @@ FixedAllocProc(
 	usize			Align
 )
 {
-	if (!AllocData) return nullarr;
 	fixed_alloc * nonnull FixedAlloc = AssertNonnull(AllocData);
 
 	switch (Op) {
@@ -217,9 +256,19 @@ FixedAllocProc(
 }
 
 allocator
-CreateFixedAllocator(array Array, fixed_alloc * nonnull Metadata)
+CreateFixedAllocator(array Array, fixed_alloc * nullable Metadata)
 {
 	if (!Array.Data || !Array.Size) return (allocator){};
+
+	if (!Metadata) {
+		Metadata = (fixed_alloc *) ALIGN_DOWN(
+			(usize) Array.Data + Array.Size - sizeof(fixed_alloc),
+			alignof(fixed_alloc)
+		);
+		if ((usize) Metadata <= (usize) Array.Data) return (allocator){};
+		Array.Size = (usize) Metadata - (usize) Array.Data;
+	}
+
 	InitT(*Metadata, Array, 0);
 	return (allocator){Metadata, FixedAllocProc};
 }

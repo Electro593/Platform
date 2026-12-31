@@ -12,15 +12,15 @@
 #include "macro.h"
 
 #include <shared.h>
+#include <wayland/internal/macro.h>
 #include <wayland/protocol/core.h>
-#include <wayland/protocol/macro.h>
 #include <wayland/wire.h>
 
 #define MIN_CLIENT_OBJECT_ID 1
 #define MIN_SERVER_OBJECT_ID 0xFF000000
 
 #define CHUNK_SIZE_MIN_EXP	12
-#define CHUNK_COUNT_MIN_EXP (CHUNK_SIZE_MIN_EXP - SIZE_ALIGN_EXP)
+#define CHUNK_COUNT_MIN_EXP (CHUNK_SIZE_MIN_EXP - SIZE_EXP)
 #define CLIENT_CHUNK_COUNT	(32 - (CHUNK_COUNT_MIN_EXP - 1))
 #define SERVER_CHUNK_COUNT	(24 - (CHUNK_COUNT_MIN_EXP - 1))
 
