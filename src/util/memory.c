@@ -11,10 +11,12 @@
 #include <platform.h>
 #include <platform/shared.h>
 #include <shared.h>
+#include <util/alloc.h>
 #include <util/basic.h>
 #include <util/intrin.h>
 #include <util/memory.h>
 #include <util/module.h>
+#include <util/os/mem.h>
 #include <util/string.h>
 #include <util/tls.h>
 
@@ -647,7 +649,7 @@ Stack_Get(void)
 	util_tls *Tls = Tls_Get(&G_Util.Tls);
 
 	if (!Tls->Stack) {
-		vptr Mem   = OsAlloc(G_Util.StackSize);
+		vptr Mem   = AllocNew(GetOsAllocator(), G_Util.StackSize, 0).Data;
 		Tls->Stack = Stack_Init(Mem, G_Util.StackSize);
 	}
 

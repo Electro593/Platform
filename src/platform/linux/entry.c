@@ -21,6 +21,7 @@
 #include <util/basic.h>
 #include <util/memory.h>
 #include <util/module.h>
+#include <util/os/mem.h>
 #include <util/set.h>
 #include <util/string.h>
 #include <util/tls.h>
@@ -351,7 +352,7 @@ Platform_CEntry()
 	OsInit();
 
 	usize HeapSize	 = 8 * 1024 * 1024;
-	vptr  Mem		 = OsAlloc(HeapSize);
+	vptr  Mem		 = AllocNew(GetOsAllocator(), HeapSize, 0).Data;
 	_G.Heap			 = Heap_Init(Mem, HeapSize);
 	G_Util.StackSize = 64 * 1024 * 1024;
 	G_Util.Tls		 = Tls_Init(_G.Heap, sizeof(util_tls));

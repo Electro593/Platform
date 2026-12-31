@@ -46,9 +46,6 @@ typedef struct os_mutex_handle {
 
 #endif
 
-api(os) void * nullable OsAlloc(usize Size);
-api(os) void OsFree(void * nonnull Data, usize Size);
-
 api(os) bool CreateOsMutex(os_mutex_handle * nonnull MutexOut);
 api(os) void LockOsMutex(os_mutex_handle * nonnull Mutex);
 api(os) void UnlockOsMutex(os_mutex_handle * nonnull Mutex);

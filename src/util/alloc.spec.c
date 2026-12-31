@@ -566,6 +566,7 @@ DTEST(Allocator, HasBaselineCaps, G_AllocCases)
 		!(Caps.SupportedOps & ALLOC_FRAME) || (Caps.SupportedOps & ALLOC_FREE)
 	);
 	Assert(Caps.Granularity > 0);
+	Assert(Caps.DefaultAlign >= 2 * alignof(void *));
 	Assert(RaiseToPow2(Caps.DefaultAlign) == Caps.DefaultAlign);
 	Assert(Caps.Name.Text);
 	Assert(Caps.Name.Length);

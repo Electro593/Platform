@@ -26,21 +26,6 @@ WINDOWS_KERNEL32_IMPORTS(X)
 WINDOWS_IMPORTS(X)
 #undef X
 
-void * nullable
-OsAlloc(usize Size)
-{
-	return WindowsVirtualAlloc(
-		0,
-		Size,
-		WINDOWS_MEM_COMMIT | WINDOWS_MEM_RESERVE,
-		WINDOWS_PAGE_READWRITE
-	);
-}
-
-void
-OsFree(void * nonnull Base, unused usize Size)
-{ WindowsVirtualFree(Base, 0, WINDOWS_MEM_RELEASE); }
-
 bool
 CreateOsMutex(os_mutex_handle * nonnull MutexOut)
 {

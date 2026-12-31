@@ -387,7 +387,7 @@ InitData(array Data, usize DefaultAlign)
 allocator
 CreateFixedBumpAllocator(array Backing, usize DefaultAlign)
 {
-	if (!DefaultAlign) DefaultAlign = (2 << SIZE_ALIGN_EXP);
+	if (!DefaultAlign) DefaultAlign = 2 * alignof(void *);
 	else DefaultAlign = RaiseToPow2(DefaultAlign);
 	return (allocator){InitData(Backing, DefaultAlign), BumpAllocProc};
 }
@@ -399,7 +399,7 @@ CreateGrowableBumpAllocator(
 	usize	  DefaultAlign
 )
 {
-	if (!DefaultAlign) DefaultAlign = (2 << SIZE_ALIGN_EXP);
+	if (!DefaultAlign) DefaultAlign = 2 * alignof(void *);
 	else DefaultAlign = RaiseToPow2(DefaultAlign);
 
 	if (!InitialCapacity) InitialCapacity = 64 * 1024;

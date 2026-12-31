@@ -7,6 +7,8 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
+#include <util/array.h>
+#include <util/os/mem.h>
 #ifndef _WINDOWS
 	#undef _LINUX
 	#define _WINDOWS
@@ -424,11 +426,13 @@ Platform_WriteConsole(string Message)
 	windows_handle Handle = WindowsGetStdHandle(STD_OUTPUT_HANDLE);
 	WindowsWriteConsoleA(Handle, Message.Text, Message.Length, NULL, NULL);
 
-	c08 *StringCopy = OsAlloc(Message.Length + 1);
-	Mem_Cpy(StringCopy, Message.Text, Message.Length);
-	StringCopy[Message.Length] = 0;
-	WindowsOutputDebugStringA(StringCopy);
-	OsFree(StringCopy, Message.Length + 1);
+	// TODO: Just FPrintL these
+	array Buffer = AllocNew(GetOsAllocator(), Message.Length + 1, 0);
+	c08	 *C		 = Buffer.Data;
+	Mem_Cpy(C, Message.Text, Message.Length);
+	C[Message.Length] = 0;
+	WindowsOutputDebugStringA(C);
+	AllocFree(GetOsAllocator(), Buffer);
 }
 
 void
@@ -437,11 +441,12 @@ Platform_WriteError(string Message, u32 Exit)
 	windows_handle Handle = WindowsGetStdHandle(STD_ERROR_HANDLE);
 	WindowsWriteConsoleA(Handle, Message.Text, Message.Length, NULL, NULL);
 
-	c08 *StringCopy = OsAlloc(Message.Length + 1);
-	Mem_Cpy(StringCopy, Message.Text, Message.Length);
-	StringCopy[Message.Length] = 0;
-	WindowsOutputDebugStringA(StringCopy);
-	OsFree(StringCopy, Message.Length + 1);
+	array Buffer = AllocNew(GetOsAllocator(), Message.Length + 1, 0);
+	c08	 *C		 = Buffer.Data;
+	Mem_Cpy(C, Message.Text, Message.Length);
+	C[Message.Length] = 0;
+	WindowsOutputDebugStringA(C);
+	AllocFree(GetOsAllocator(), Buffer);
 
 	if (Exit) OsExit(Exit);
 }
@@ -708,9 +713,10 @@ Platform_SetupArgTable(void)
 	// TODO: Can this be retrieved from the TIB?
 
 	// Get and split the CLI arguments
-	c16	 *CmdLine = WindowsGetCommandLineW();
-	c16 **Args	  = WindowsCommandLineToArgvW(CmdLine, (s32 *) &_G.ArgCount);
-	u32	 *Sizes	  = OsAlloc(_G.ArgCount * sizeof(u32));
+	c16	 *CmdLine	= WindowsGetCommandLineW();
+	c16 **Args		= WindowsCommandLineToArgvW(CmdLine, (s32 *) &_G.ArgCount);
+	array SizesData = AllocNew(GetOsAllocator(), _G.ArgCount * sizeof(u32), 0);
+	u32	 *Sizes		= SizesData.Data;
 
 	// Find and allocate the total size after converting to utf-8
 	u32 Size = _G.ArgCount * sizeof(string);
@@ -727,7 +733,7 @@ Platform_SetupArgTable(void)
 		);
 		Size += Sizes[I];
 	}
-	_G.Args = OsAlloc(Size);
+	_G.Args = AllocNew(GetOsAllocator(), Size, 0).Data;
 
 	c08 *Cursor = (c08 *) (_G.Args + _G.ArgCount);
 	for (u32 I = 0; I < _G.ArgCount; I++) {
@@ -751,7 +757,7 @@ Platform_SetupArgTable(void)
 	}
 
 	WindowsLocalFree(Args);
-	OsFree(Sizes, _G.ArgCount * sizeof(u32));
+	AllocFree(GetOsAllocator(), SizesData);
 }
 
 static void
@@ -808,7 +814,7 @@ Entry()
 	OsInit();
 
 	usize HeapSize	 = 8 * 1024 * 1024;
-	vptr  Mem		 = OsAlloc(HeapSize);
+	vptr  Mem		 = AllocNew(GetOsAllocator(), HeapSize, 0).Data;
 	_G.Heap			 = Heap_Init(Mem, HeapSize);
 	G_Util.StackSize = 64 * 1024 * 1024;
 	G_Util.Tls		 = Tls_Init(_G.Heap, sizeof(util_tls));

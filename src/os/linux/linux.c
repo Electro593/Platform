@@ -15,23 +15,6 @@
 
 os_state G_Os;
 
-void * nullable
-OsAlloc(usize Size)
-{
-	return LinuxMMap(
-		nullptr,
-		Size,
-		LINUX_PROT_READ | LINUX_PROT_WRITE,
-		LINUX_MAP_PRIVATE | LINUX_MAP_ANONYMOUS,
-		-1,
-		0
-	);
-}
-
-void
-OsFree(void * nonnull Base, usize Size)
-{ LinuxMUnmap(Base, Size); }
-
 bool
 CreateOsMutex(os_mutex_handle * nonnull MutexOut)
 {

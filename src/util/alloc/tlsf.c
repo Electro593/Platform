@@ -28,7 +28,7 @@ TLSFAllocProc(
 allocator
 CreateTLSFAllocator(usize InitialCapacity, usize DefaultAlign)
 {
-	if (!DefaultAlign) DefaultAlign = (2 << SIZE_ALIGN_EXP);
+	if (!DefaultAlign) DefaultAlign = 2 * alignof(void *);
 	else DefaultAlign = RaiseToPow2(DefaultAlign);
 
 	usize PageSize	= GetPageSize();
