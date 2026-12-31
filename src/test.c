@@ -40,7 +40,7 @@ HandleAssert(
 }
 
 static void
-RunTest(test_def Test, usize I)
+RunTest(test_def Test, usize I, usize Count)
 {
 	// TODO: Split description into words
 	auto Location	   = Test.Location;
@@ -51,12 +51,13 @@ RunTest(test_def Test, usize I)
 		Test.TestName,
 		Test.Description
 	);
-	if (Test.Type == TEST_DATA) FPrintL("%s #%zu...\n", Description, I + 1);
+	if (Test.Type == TEST_DATA)
+		FPrintL("%s (%zu/%zu)...\n", Description, I + 1, Count);
 	else FPrintL("%s...\n", Description);
 
 	SetContextTestResults(&Test.Results[I]);
 
-	if (Test.Before) Test.Before();
+	if (!I && Test.Before) Test.Before();
 
 	switch (Test.Type) {
 		case TEST_UNIT: Test.Unit.Test(); break;
@@ -65,7 +66,7 @@ RunTest(test_def Test, usize I)
 			break;
 	}
 
-	if (Test.After) Test.After();
+	if (I + 1 == Count && Test.After) Test.After();
 }
 
 api() void
@@ -76,10 +77,10 @@ Test()
 			// TODO: Multithreaded, 5s timeout
 
 			switch (Test->Type) {
-				case TEST_UNIT: RunTest(*Test, 0); break;
+				case TEST_UNIT: RunTest(*Test, 0, 1); break;
 				case TEST_DATA:
 					for (usize I = 0; I < Test->Data.Count; I++)
-						RunTest(*Test, I);
+						RunTest(*Test, I, Test->Data.Count);
 					break;
 			}
 

@@ -7,13 +7,10 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <os.h>
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/array.h>
-#include <util/basic.h>
 #include <util/context.h>
-#include <util/scalar.h>
 
 alloc_caps
 AllocCaps(allocator Allocator)
@@ -37,7 +34,6 @@ array
 AllocResize(allocator Allocator, array Data, usize Size, usize Align)
 {
 	if (!Allocator.Proc) return nullarr;
-	Assert(AllocOwns(Allocator, Data));
 
 	if (!Size) {
 		AllocFree(Allocator, Data);
@@ -59,7 +55,6 @@ void
 AllocFree(allocator Allocator, array Data)
 {
 	if (!Allocator.Proc) return;
-	Assert(AllocOwns(Allocator, Data));
 	Allocator.Proc(Allocator.Data, ALLOC_FREE, Data, 0, 0);
 }
 
@@ -108,6 +103,13 @@ AllocStats(allocator Allocator)
 	array Arr = {sizeof(Stats), (u08 *) &Stats};
 	Allocator.Proc(Allocator.Data, ALLOC_STATS, Arr, 0, 0);
 	return Stats;
+}
+
+void
+AllocTrim(allocator Allocator)
+{
+	if (!Allocator.Proc) return;
+	Allocator.Proc(Allocator.Data, ALLOC_TRIM, nullarr, 0, 0);
 }
 
 array
@@ -160,12 +162,3 @@ PopTemp(alloc_frame * nullable * nonnull Frame)
 void
 ResetTemp()
 { AllocReset(GetContext()->TempAllocator); }
-
-usize
-AlignOsAllocSize(usize Size, usize Align)
-{
-	Assert(AlignUpPow2(Align) == Align);
-	usize PageSize = GetPageSize();
-	if (Align < PageSize) Align = PageSize;
-	return ALIGN_UP(Size, Align) + Align - PageSize;
-}

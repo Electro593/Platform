@@ -19,9 +19,9 @@
 	X(5,   FileStat,     s32,     u32 FileDescriptor, linux_stat *Stat) \
 	X(7,   Poll,         s32,     linux_pollfd *FileDescriptors, s32 FileDescriptorCount, s32 Timeout) \
 	X(8,   Seek,         ssize,   u32 FileDescriptor, ssize Offset, s32 Whence) \
-	X(9,   MMap,         void*,   void *Address, usize Length, linux_prot Protection, linux_map Flags, linux_fd Fd, s64 Offset) \
-	X(10,  MProtect,     s32,     void *Address, usize Length, linux_prot Protection) \
-	X(11,  MUnmap,       s32,     void *Address, usize Length) \
+	X(9,   MMap,         void * nullable,	void * nullable Address, usize Length, linux_prot Protection, linux_map Flags, linux_fd Fd, s64 Offset) \
+	X(10,  MProtect,     s32,				void * nonnull Address, usize Length, linux_prot Protection) \
+	X(11,  MUnmap,       s32,				void * nullable Address, usize Length) \
 	X(16,  IoCtl,        s32,     s32 FileDescriptor, usize Op, vptr Data) \
 	X(35,  NanoSleep,    s32,     linux_timespec *Duration, linux_timespec *Rem) \
 	X(41,  Socket,       s32,     s32 Domain, s32 Type, s32 Protocol) \

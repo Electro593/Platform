@@ -26,10 +26,6 @@ typedef struct os_state {
 	char	**Args;
 	char	**Env;
 	elf_auxv *Aux;
-
-	void (* const nonnull * nonnull FiniArrayStart)();
-	void (* const nonnull * nonnull FiniArrayEnd)();
-	usize FiniArrayCount;
 } os_state;
 
 typedef struct os_mutex_handle {
@@ -52,9 +48,6 @@ typedef struct os_mutex_handle {
 
 api(os) void * nullable OsAlloc(usize Size);
 api(os) void OsFree(void * nonnull Data, usize Size);
-
-pure api(os)
-usize GetPageSize();
 
 api(os) bool CreateOsMutex(os_mutex_handle * nonnull MutexOut);
 api(os) void LockOsMutex(os_mutex_handle * nonnull Mutex);

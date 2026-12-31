@@ -9,10 +9,10 @@
 
 #include "tlsf.h"
 
-#include <os.h>
 #include <shared.h>
 #include <util/alloc.h>
 #include <util/array.h>
+#include <util/os/mem.h>
 #include <util/scalar.h>
 
 static array
@@ -29,7 +29,7 @@ allocator
 CreateTLSFAllocator(usize InitialCapacity, usize DefaultAlign)
 {
 	if (!DefaultAlign) DefaultAlign = (2 << SIZE_ALIGN_EXP);
-	else DefaultAlign = AlignUpPow2(DefaultAlign);
+	else DefaultAlign = RaiseToPow2(DefaultAlign);
 
 	usize PageSize	= GetPageSize();
 	InitialCapacity = ALIGN_UP(InitialCapacity, PageSize);

@@ -10,8 +10,12 @@
 /**
  * @defgroup util util
  * @brief Shared utilities and libc replacements for Platform modules.
- *
- * @{
+ */
+
+/**
+ * @defgroup util_os util_os
+ * @ingroup util
+ * @brief Utilities for interacting with OS primitives.
  */
 
 #pragma once
@@ -31,5 +35,3 @@ typedef struct util_tls {
 } util_tls;
 
 api(util) extern util_state G_Util;
-
-/** @} */

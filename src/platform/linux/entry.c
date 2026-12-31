@@ -13,7 +13,6 @@
 
 #include <os.h>
 #include <os/linux.h>
-#include <os/linux/elf.h>
 #include <platform.h>
 #include <platform/opengl.h>
 #include <platform/shared.h>
@@ -28,11 +27,6 @@
 #include <util/vector.h>
 
 platform_state _G;
-
-extern void (* const nonnull __init_array_start[])();
-extern void (* const nonnull __init_array_end[])();
-extern void (* const nonnull __fini_array_start[])();
-extern void (* const nonnull __fini_array_end[])();
 
 #define CHECK(Status) ((ssize) (Status) >= 0 || (ssize) (Status) < -4096)
 
@@ -354,9 +348,6 @@ Platform_RunTests()
 void
 Platform_CEntry()
 {
-	void (* const nonnull *Init)() = __init_array_start;
-	while (Init < __init_array_end) (*Init++)();
-
 	OsInit();
 
 	usize HeapSize	 = 8 * 1024 * 1024;
@@ -442,26 +433,3 @@ Platform_CEntry()
 
 	OsExit(0);
 }
-
-static void
-PreInit(s32 ArgCount, char **Args, char **Env)
-{
-	G_Os.ArgCount = ArgCount;
-	G_Os.Args	  = Args;
-	G_Os.Env	  = Env;
-	for (; G_Os.Env[G_Os.EnvCount]; G_Os.EnvCount++);
-	G_Os.Aux = (void *) (G_Os.Env + G_Os.EnvCount + 1);
-	for (;; G_Os.AuxCount++) {
-		elf_auxv Aux = G_Os.Aux[G_Os.AuxCount];
-		switch (Aux.Type) {
-			case ELF_AT_NULL  : goto done;
-			case ELF_AT_PAGESZ: G_Os.PageSize = Aux.Val;
-		}
-	}
-done:
-
-	G_Os.FiniArrayStart = __fini_array_start;
-	G_Os.FiniArrayEnd	= __fini_array_end;
-}
-
-section(.preinit_array) static auto PreInitProc = PreInit;

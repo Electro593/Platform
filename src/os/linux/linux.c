@@ -9,6 +9,7 @@
 
 #include <os.h>
 #include <os/linux.h>
+#include <os/linux/elf.h>
 #include <shared.h>
 #include <util/intrin.h>
 
@@ -30,10 +31,6 @@ OsAlloc(usize Size)
 void
 OsFree(void * nonnull Base, usize Size)
 { LinuxMUnmap(Base, Size); }
-
-usize
-GetPageSize()
-{ return G_Os.PageSize; }
 
 bool
 CreateOsMutex(os_mutex_handle * nonnull MutexOut)
@@ -96,16 +93,43 @@ void
 ExitOsThread(s32 Code)
 { pthread_exit((void *) (usize) Code); }
 
+extern void (* const nonnull __init_array_start[])();
+extern void (* const nonnull __init_array_end[])();
+extern void (* const nonnull __fini_array_start[])();
+extern void (* const nonnull __fini_array_end[])();
+
 void
 OsInit()
-{ }
+{
+	void (* const nonnull *Init)() = __init_array_start;
+	while (Init < __init_array_end) (*Init++)();
+}
 
 void
 OsExit(s32 Code)
 {
-	void (* const nonnull *Fini)() = G_Os.FiniArrayEnd;
-	while (Fini > G_Os.FiniArrayStart) (*--Fini)();
+	void (* const nonnull *Fini)() = __fini_array_end;
+	while (Fini > __fini_array_start) (*--Fini)();
 
 	LinuxExitGroup(Code);
 	while (1);
 }
+
+static void
+PreInit(s32 ArgCount, char **Args, char **Env)
+{
+	G_Os.ArgCount = ArgCount;
+	G_Os.Args	  = Args;
+	G_Os.Env	  = Env;
+	for (; G_Os.Env[G_Os.EnvCount]; G_Os.EnvCount++);
+	G_Os.Aux = (void *) (G_Os.Env + G_Os.EnvCount + 1);
+	for (;; G_Os.AuxCount++) {
+		elf_auxv Aux = G_Os.Aux[G_Os.AuxCount];
+		switch (Aux.Type) {
+			case ELF_AT_NULL  : return;
+			case ELF_AT_PAGESZ: G_Os.PageSize = Aux.Val;
+		}
+	}
+}
+
+section(.preinit_array) static auto PreInitProc = PreInit;

@@ -126,8 +126,8 @@ typedef u32				c32;
 #define MIN(A, B)				((A) < (B) ? (A) : (B))
 #define MAX(A, B)				((A) > (B) ? (A) : (B))
 #define FLAG_SET(Value, Flag)	(((Value) & (Flag)) == (Flag))
-#define ALIGN_DOWN(Value, Size) ((Value) & ~((Size) - 1))
-#define ALIGN_UP(Value, Size)	ALIGN_DOWN((Value) + ((Size) - 1), Size)
+#define ALIGN_DOWN(Value, Pow2) ((Value) & ~((Pow2) - 1))
+#define ALIGN_UP(Value, Pow2)	ALIGN_DOWN((Value) + ((Pow2) - 1), Pow2)
 
 #define InitT(Name, ...) ((Name) = (typeof(Name)) {__VA_ARGS__})
 

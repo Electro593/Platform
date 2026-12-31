@@ -468,8 +468,8 @@ R32_RandRange(random *Random, r32 Min, r32 Max)
 		return IntrinBitScanReverse(Value); \
 	}
 
-#define SCALAR_DEFINE_U_ALIGN_UP_POW2(P, T) \
-	T P##AlignUpPow2(T Value)               \
+#define SCALAR_DEFINE_U_RAISE_TO_POW2(P, T) \
+	T P##RaiseToPow2(T Value)               \
 	{                                       \
 		if (Value <= 1) return 1;           \
 		Value = P##Log2(Value - 1) + 1;     \

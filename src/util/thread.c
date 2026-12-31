@@ -12,6 +12,7 @@
 #include <util/alloc.h>
 #include <util/context.h>
 #include <util/memory.h>
+#include <util/os/mem.h>
 #include <util/thread.h>
 
 static s32
@@ -37,7 +38,7 @@ CreateThread(
 	auto Ctx  = GetContext();
 	auto Temp = Ctx->TempAllocator;
 	if (!AllocCaps(Temp).Multithreaded)
-		Temp = CreateBumpAllocator(1 * 1024 * 1024, 0);
+		Temp = CreateGrowableBumpAllocator(GetOsAllocator(), 0, 0);
 
 	*Thread =
 		(thread){.Context = *Ctx, .Callback = Callback, .UserData = UserData};
@@ -61,7 +62,8 @@ JoinThread(thread * nullable Thread)
 {
 	if (!Thread) return 0;
 	auto Result = JoinOsThread(Thread->Handle);
-	AllocDestroy(Thread->Context.TempAllocator);
+	if (!AllocCaps(Thread->Context.TempAllocator).Multithreaded)
+		AllocDestroy(Thread->Context.TempAllocator);
 	Heap_FreeA(Thread);
 	return Result;
 }

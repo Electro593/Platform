@@ -54,6 +54,9 @@ struct bump_alloc_block {
 
 /** A bump allocator's metadata. */
 typedef struct bump_alloc {
+	/** The backing memory source. */
+	allocator Backing;
+
 	/** The bottommost block in the stack. */
 	bump_alloc_block FirstBlock;
 

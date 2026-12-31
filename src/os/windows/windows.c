@@ -41,10 +41,6 @@ void
 OsFree(void * nonnull Base, unused usize Size)
 { WindowsVirtualFree(Base, 0, WINDOWS_MEM_RELEASE); }
 
-usize
-GetPageSize()
-{ return 4096; }
-
 bool
 CreateOsMutex(os_mutex_handle * nonnull MutexOut)
 {

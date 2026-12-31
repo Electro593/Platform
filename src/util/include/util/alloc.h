@@ -32,31 +32,24 @@ typedef struct alloc_frame alloc_frame;
  */
 typedef enum alloc_op : u32 {
 	/**
-	 * @brief Query the allocator's capabilities.
-	 *
-	 * Size and Align are unused. Data must be alloc_caps*. Returns nullarr.
-	 */
-	ALLOC_CAPS = 0x01,
-
-	/**
 	 * @brief Allocate a new block of memory.
 	 *
 	 * Data is unused.
 	 */
-	ALLOC_NEW = 0x02,
+	ALLOC_NEW = 0x0001,
 
 	/**
 	 * @brief Free an existing block of memory.
 	 *
 	 * Size and Align are unused. Returns nullarr.
 	 */
-	ALLOC_FREE = 0x04,
+	ALLOC_FREE = 0x0002,
 
-	/** Resize an existing block of memory. */
-	ALLOC_RESIZE = ALLOC_NEW | ALLOC_FREE,
+	/** Resize an existing block of memory, in-place if possible. */
+	ALLOC_RESIZE = 0x0004,
 
 	/** Push or pop frames on the allocator's stack. */
-	ALLOC_FRAME = 0x08,
+	ALLOC_FRAME = 0x0008,
 
 	/**
 	 * @brief Push frames on the allocator's stack.
@@ -76,11 +69,37 @@ typedef enum alloc_op : u32 {
 	 */
 	ALLOC_POP = ALLOC_FRAME | ALLOC_FREE,
 
-	/** Free all memory allocated by this allocator. */
-	ALLOC_RESET = 0x10,
+	/**
+	 * @brief Hint to return free memory to the backing allocator.
+	 *
+	 * Even if an allocator supports this op, it may choose to do nothing even
+	 * if it has available free memory.
+	 *
+	 * All parameters are unused. Returns nullarr.
+	 */
+	ALLOC_TRIM = 0x0010,
 
-	/** Destroy this allocator. */
-	ALLOC_DESTROY = 0x20,
+	/**
+	 * @brief Free all memory allocated by this allocator.
+	 *
+	 * All parameters are unused. Returns nullarr.
+	 */
+	ALLOC_RESET = 0x0020,
+
+	/**
+	 * @brief Destroy this allocator.
+	 *
+	 * All parameters are unused. Returns nullarr.
+	 */
+	ALLOC_DESTROY = 0x0040,
+
+	/**
+	 * @brief Query the allocator's capabilities.
+	 *
+	 * Size and Align are unused. Data is the alloc_caps output array. Returns
+	 * nullarr.
+	 */
+	ALLOC_CAPS = 0x0100,
 
 	/**
 	 * @brief Check whether the allocator owns a given block of memory.
@@ -88,41 +107,42 @@ typedef enum alloc_op : u32 {
 	 * Size and Align are unused. Returns a non-null array on success, or
 	 * nullarr on failure.
 	 */
-	ALLOC_OWNS = 0x40,
+	ALLOC_OWNS = 0x0200,
 
-	/** Query run-time stats about the allocator. */
-	ALLOC_STATS = 0x80,
-
-	/** The allocator supports all features. */
-	ALLOC_ALL = ALLOC_CAPS
-		| ALLOC_NEW
-		| ALLOC_FREE
-		| ALLOC_FRAME
-		| ALLOC_RESET
-		| ALLOC_DESTROY
-		| ALLOC_OWNS
-		| ALLOC_STATS,
+	/**
+	 * @brief Query run-time stats about the allocator.
+	 *
+	 * Size and Align are unused. Data is the alloc_stats output array. Returns
+	 * nullarr.
+	 */
+	ALLOC_STATS = 0x0400,
 
 	/** Available flag space for custom operation flags. */
-	ALLOC_CUSTOM = 0xFFFFFF00
+	ALLOC_CUSTOM = 0xFFFF0000
 } alloc_op;
 
 /** Baseline capabilities of an allocator, queried by AllocCaps(). */
 typedef struct alloc_caps {
 	/**
-	 * @brief Whether the allocator can be used across multiple threads without
-	 * any additional synchronization logic.
+	 * Whether the allocator can be used across multiple threads without any
+	 * additional synchronization logic.
 	 */
 	bool Multithreaded;
 
 	/** Whether the allocator can request more capacity as needed. */
-	bool Resizeable;
+	bool Growable;
 
 	/**
-	 * @brief A bitmask of the allocator's supported operations. Unsupported
-	 * operations will act as no-ops.
+	 * A bitmask of the allocator's supported operations. Unsupported operations
+	 * will act as no-ops.
 	 */
 	alloc_op SupportedOps;
+
+	/**
+	 * The minimum allocatable size. Any sizes less than this are rounded up. A
+	 * granularity of zero should be treated as 1.
+	 */
+	usize Granularity;
 
 	/** The default power-of-two alignment when left unspecified. */
 	usize DefaultAlign;
@@ -140,7 +160,7 @@ typedef struct alloc_stats {
 	/** The number of bytes currently allocated by objects. */
 	usize Used;
 
-	/** The number of bytes reserved from the OS. */
+	/** The number of bytes reserved from the backing allocator. */
 	usize Reserved;
 
 	/** The number of bytes available before more capacity is needed. */
@@ -335,6 +355,15 @@ nodiscard() api(util) bool AllocOwns(allocator Allocator, array Data);
 nodiscard() api(util) alloc_stats AllocStats(allocator Allocator);
 
 /**
+ * @brief Hints to return free memory to the backing allocator.
+ *
+ * The allocator may choose to do nothing even if it supports this op.
+ *
+ * @param Allocator The allocator to trim.
+ */
+api(util) void AllocTrim(allocator Allocator);
+
+/**
  * @brief Allocates a new block of memory from context.Allocator.
  *
  * See AllocNew() for details.
@@ -479,14 +508,18 @@ api(util) void ResetTemp();
 	)
 
 /**
- * @brief Align an alloc size such that it can be allocated via OsAlloc and
- * aligned to Align with a minimum of Capacity bytes after.
+ * @brief Create a new bump allocator.
  *
- * @param Size The minimum bytes after alignment.
- * @param Align The minimum alignment needed.
- * @return The number of bytes to allocate from the OS.
+ * Bump allocators are very efficient, though restricted in that you can't free
+ * granular allocations.
+ *
+ * @param Backing The backing array to allocate from. Must not be nullarr.
+ * @param DefaultAlign The default allocation alignment when not explicitly
+ * specified. If 0, it will default to 2 times the operating system's data word
+ * alignment.
+ * @return The new allocator.
  */
-api(util) usize AlignOsAllocSize(usize Size, usize Align);
+api(util) allocator CreateFixedBumpAllocator(array Backing, usize DefaultAlign);
 
 /**
  * @brief Create a new bump allocator.
@@ -494,15 +527,20 @@ api(util) usize AlignOsAllocSize(usize Size, usize Align);
  * Bump allocators are very efficient, though restricted in that you can't free
  * granular allocations.
  *
+ * @param Backing The backing allocator to request new blocks from.
  * @param InitialCapacity The base capacity of the allocator. Additional
- * capacity will be requested as needed.
+ * capacity will be requested from Backing as needed. If 0, it will default to a
+ * reasonable size.
  * @param DefaultAlign The default allocation alignment when not explicitly
  * specified. If 0, it will default to 2 times the operating system's data word
  * alignment.
  * @return The new allocator.
  */
-api(util) allocator
-CreateBumpAllocator(usize InitialCapacity, usize DefaultAlign);
+api(util) allocator CreateGrowableBumpAllocator(
+	allocator Backing,
+	usize	  InitialCapacity,
+	usize	  DefaultAlign
+);
 
 /**
  * @brief Create a new TLSF allocator.

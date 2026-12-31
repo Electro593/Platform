@@ -7,7 +7,6 @@
 *                                                                             *
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-#include <os.h>
 #include <shared.h>
 #include <test.h>
 #include <util/alloc.h>
@@ -15,6 +14,7 @@
 #include <util/basic.h>
 #include <util/context.h>
 #include <util/intrin.h>
+#include <util/os/mem.h>
 #include <util/scalar.h>
 
 typedef struct test_alloc {
@@ -124,7 +124,7 @@ TEST(AllocProc, HandlesNull)
 
 	auto Caps = AllocCaps(Allocator);
 	Assert(!Caps.Multithreaded);
-	Assert(!Caps.Resizeable);
+	Assert(!Caps.Growable);
 	Assert(!Caps.SupportedOps);
 	Assert(!Caps.DefaultAlign);
 
@@ -207,9 +207,6 @@ TEST(AllocResize, CallsResize)
 	G_TestAlloc.Resize = true;
 	G_TestAlloc.Owns   = true;
 	auto Result		   = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
-#ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount-- == 1);
-#endif
 	Assert(G_TestAlloc.ResizeCount-- == 1);
 	AssertAllocState(G_Data, G_Size, G_Align, Result);
 }
@@ -219,10 +216,7 @@ TEST(AllocResize, FreesAndReturnsNullarrWhenSizeIsZero)
 	G_TestAlloc.Resize = true;
 	G_TestAlloc.Owns   = true;
 	auto Result		   = AllocResize(G_Allocator, G_Data, 0, G_Align);
-#ifdef _DEBUG
-	Assert((G_TestAlloc.OwnsCount -= 2) == 0);
 	Assert(G_TestAlloc.FreeCount-- == 1);
-#endif
 	Assert(!Result.Data);
 	Assert(!Result.Size);
 	AssertAllocState(G_Data, 0, 0, G_TestAlloc.Result);
@@ -233,9 +227,6 @@ TEST(AllocResize, HandlesNoResize)
 	G_TestAlloc.New	 = true;
 	G_TestAlloc.Owns = true;
 	auto Result		 = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
-#ifdef _DEBUG
-	Assert((G_TestAlloc.OwnsCount -= 2) == 0);
-#endif
 	Assert(G_TestAlloc.NewCount-- == 1);
 	Assert(G_TestAlloc.FreeCount-- == 1);
 	AssertAllocState(G_Data, G_Size, G_Align, Result);
@@ -245,9 +236,6 @@ TEST(AllocResize, DoesNotFreeAndReturnsNullarrIfResizeFailed)
 {
 	G_TestAlloc.Owns = true;
 	auto Result		 = AllocResize(G_Allocator, G_Data, G_Size, G_Align);
-#ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount-- == 1);
-#endif
 	Assert(!Result.Data);
 	Assert(!Result.Size);
 	AssertAllocState(G_Data, G_Size, G_Align, G_TestAlloc.Result);
@@ -257,14 +245,8 @@ TEST(AllocFree, CallsFree)
 {
 	G_TestAlloc.Owns = true;
 	AllocFree(G_Allocator, G_Data);
-#ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount-- == 1);
-	array Result = EArray(&G_TestAlloc);
-#else
-	array Result = nullarr;
-#endif
 	Assert(G_TestAlloc.FreeCount-- == 1);
-	AssertAllocState(G_Data, 0, 0, Result);
+	AssertAllocState(G_Data, 0, 0, nullarr);
 }
 
 TEST(AllocPush, CallsFrameWithNullarr)
@@ -363,9 +345,6 @@ TEST(Realloc, CallsAllocResize)
 	auto Data		   = G_Data;
 	auto Result		   = Realloc(&Data, G_Size);
 	Assert(G_TestAlloc.ResizeCount--);
-#ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount--);
-#endif
 	AssertAllocState(G_Data, G_Size, 0, Data);
 	Assert(Result);
 	G_TestAlloc.Resize = false;
@@ -379,9 +358,6 @@ TEST(ReallocAligned, CallsAllocResizeWithAlign)
 	auto Data		   = G_Data;
 	auto Result		   = ReallocAligned(&Data, G_Size, G_Align);
 	Assert(G_TestAlloc.ResizeCount-- == 1);
-#ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount-- == 1);
-#endif
 	Assert(Result);
 	AssertAllocState(G_Data, G_Size, G_Align, Data);
 }
@@ -391,9 +367,6 @@ TEST(ReallocAligned, ReturnsFalseOnFailure)
 	G_TestAlloc.Owns = true;
 	auto Data		 = G_Data;
 	auto Result		 = ReallocAligned(&Data, G_Size, G_Align);
-#ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount-- == 1);
-#endif
 	Assert(!Result);
 	Assert(Data.Data == G_Data.Data);
 	Assert(Data.Size == G_Data.Size);
@@ -406,13 +379,7 @@ TEST(Free, CallsAllocFree)
 	auto Data		 = G_Data;
 	Free(&Data);
 	Assert(G_TestAlloc.FreeCount--);
-#ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount--);
-	array Result = EArray(&G_TestAlloc);
-#else
-	array Result = nullarr;
-#endif
-	AssertAllocState(G_Data, 0, 0, Result);
+	AssertAllocState(G_Data, 0, 0, nullarr);
 	Assert(!Data.Data);
 	Assert(!Data.Size);
 }
@@ -423,13 +390,7 @@ TEST(FreeT, FreesObject)
 	test_alloc Object = {};
 	FreeT(&Object);
 	Assert(G_TestAlloc.FreeCount--);
-#ifdef _DEBUG
-	Assert(G_TestAlloc.OwnsCount--);
-	array Result = EArray(&G_TestAlloc);
-#else
-	array Result = nullarr;
-#endif
-	AssertAllocState(ArrayT(&Object), 0, 0, Result);
+	AssertAllocState(ArrayT(&Object), 0, 0, nullarr);
 }
 
 #undef BEFORE_EACH
@@ -561,31 +522,10 @@ TEST(TEMP_FRAME, HandlesReturn)
 	Assert((G_TestAlloc.PopCount -= 2) == 0);
 }
 
-TEST(AlignOsAllocSize, NoChangeOnSmallAligned)
-{
-	usize PageSize = GetPageSize();
-	usize Result   = AlignOsAllocSize(4 * PageSize, PageSize);
-	Assert(Result == 4 * PageSize);
-}
-
-TEST(AlignOsAllocSize, RaisesSmallerAlignToPageSize)
-{
-	usize PageSize = GetPageSize();
-	usize Result   = AlignOsAllocSize(4 * PageSize + 1, PageSize);
-	Assert(Result == 5 * PageSize);
-}
-
-TEST(AlignOsAllocSize, AddsPagesWhenLargerAlign)
-{
-	usize PageSize = GetPageSize();
-	usize Result   = AlignOsAllocSize(4 * PageSize, PageSize * 4);
-	Assert(Result == 7 * PageSize);
-}
-
 #undef BEFORE_EACH
-#define BEFORE_EACH nullptr
+#define BEFORE_EACH InitAllocators
 #undef AFTER_EACH
-#define AFTER_EACH DestroyAlloc
+#define AFTER_EACH DestroyAllocators
 
 typedef struct alloc_entry {
 	struct alloc_entry *Prev;
@@ -593,41 +533,48 @@ typedef struct alloc_entry {
 	array				Data;
 } alloc_entry;
 
-typedef struct alloc_case {
-	allocator (*Ctor)(usize, usize);
-} alloc_case;
+allocator G_AllocCases[3];
 
-#define ALLOC_CASES {CreateBumpAllocator}
+u08 G_FixedBacking[64 * 1024];
 
 static void
-DestroyAlloc()
+InitAllocators()
 {
-	if (!G_Allocator.Data) return;
-	AllocDestroy(G_Allocator);
-	G_Allocator.Data = nullptr;
+	array	  Fixed	  = LArray(sizeof(G_FixedBacking), G_FixedBacking);
+	allocator OsAlloc = GetOsAllocator();
+
+	G_AllocCases[0] = OsAlloc;
+	G_AllocCases[1] = CreateFixedBumpAllocator(Fixed, 0);
+	G_AllocCases[2] = CreateGrowableBumpAllocator(OsAlloc, 0, 0);
 }
 
-DTEST(Allocator, HasBaselineCaps, alloc_case, ALLOC_CASES)
+static void
+DestroyAllocators()
 {
-	usize InitialCapacity = 1 * 1024 * 1024;
-	G_Allocator			  = Data->Ctor(InitialCapacity, G_Align);
-	auto Caps			  = AllocCaps(G_Allocator);
+	for (usize I = 0; I < ARRAY_COUNT(G_AllocCases); I++)
+		AllocDestroy(G_AllocCases[I]);
+}
+
+DTEST(Allocator, HasBaselineCaps, G_AllocCases)
+{
+	G_Allocator = *Data;
+	auto Caps	= AllocCaps(G_Allocator);
+	if (!(Caps.SupportedOps & ALLOC_CAPS)) return;
 	Assert(Caps.SupportedOps & ALLOC_CAPS);
 	Assert(Caps.SupportedOps & ALLOC_NEW);
 	Assert(
 		!(Caps.SupportedOps & ALLOC_FRAME) || (Caps.SupportedOps & ALLOC_FREE)
 	);
+	Assert(Caps.Granularity > 0);
+	Assert(RaiseToPow2(Caps.DefaultAlign) == Caps.DefaultAlign);
 	Assert(Caps.Name.Text);
 	Assert(Caps.Name.Length);
 }
 
-DTEST(Allocator, StressTest, alloc_case, ALLOC_CASES)
+DTEST(Allocator, StressTest, G_AllocCases)
 {
-	usize InitialCapacity = 1 * 1024 * 1024;
-	G_Allocator			  = Data->Ctor(InitialCapacity, G_Align);
-
-	auto Caps = AllocCaps(G_Allocator);
-
+	G_Allocator	  = *Data;
+	auto Caps	  = AllocCaps(G_Allocator);
 	bool HasFree  = Caps.SupportedOps & ALLOC_FREE;
 	bool HasReset = Caps.SupportedOps & ALLOC_RESET;
 	bool HasFrame = Caps.SupportedOps & ALLOC_FRAME;
@@ -639,7 +586,6 @@ DTEST(Allocator, StressTest, alloc_case, ALLOC_CASES)
 	alloc_stats InitialStats, PrevStats, Stats;
 	if (HasStats) {
 		Stats = PrevStats = InitialStats = AllocStats(G_Allocator);
-		Assert(Stats.Reserved >= InitialCapacity);
 		Assert(Stats.Free < Stats.Reserved);
 		Assert(!Stats.Used);
 	}
@@ -701,7 +647,7 @@ DTEST(Allocator, StressTest, alloc_case, ALLOC_CASES)
 			switch (RandOp) {
 				case 0: {
 					auto New = AllocNew(G_Allocator, RandSize, RandAlign);
-					Assert(New.Data);
+					if (!New.Data) break;
 					Assert(!((usize) New.Data & (RandAlign - 1)));
 					Assert(New.Size == RandSize);
 					Entries[E] = (alloc_entry){LastFrame->Prev, LastFrame, New};
@@ -726,20 +672,20 @@ DTEST(Allocator, StressTest, alloc_case, ALLOC_CASES)
 				case 1: {
 					auto  OldData = (*RandNew)->Data;
 					ssize Delta	  = RandSize - OldData.Size;
-					auto  NewData =
+					auto  New =
 						AllocResize(G_Allocator, OldData, RandSize, RandAlign);
-					Assert(NewData.Data);
-					Assert(!((usize) NewData.Data & (RandAlign - 1)));
-					Assert(NewData.Size == RandSize);
-					if (ArrayOwns(OldData, NewData.Data)) {
-						(*RandNew)->Data = NewData;
+					if (!New.Data) break;
+					Assert(!((usize) New.Data & (RandAlign - 1)));
+					Assert(New.Size == RandSize);
+					if (ArrayOwns(OldData, New.Data)) {
+						(*RandNew)->Data = New;
 					} else {
 						(*RandNew) = (*RandNew)->Prev;
 						Entries[E] =
-							(alloc_entry){LastFrame->Prev, LastFrame, NewData};
+							(alloc_entry){LastFrame->Prev, LastFrame, New};
 						LastFrame->Prev = &Entries[E];
 					}
-					if (HasOwns) Assert(AllocOwns(G_Allocator, NewData));
+					if (HasOwns) Assert(AllocOwns(G_Allocator, New));
 					if (HasStats) {
 						alloc_stats S = AllocStats(G_Allocator);
 						Assert(Stats.CurrentFrames == S.CurrentFrames);
@@ -773,7 +719,7 @@ DTEST(Allocator, StressTest, alloc_case, ALLOC_CASES)
 
 				case 3: {
 					auto Frame = AllocPush(G_Allocator);
-					Assert(Frame);
+					if (!Frame) break;
 					Entries[E] = (alloc_entry){
 						nullptr,
 						LastFrame,

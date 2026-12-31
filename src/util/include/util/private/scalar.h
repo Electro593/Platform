@@ -13,8 +13,8 @@
 #include <shared.h>
 
 #define SCALAR_DECLARE_U_LOG2(P, T) api(util) T P##Log2(T Value);
-#define SCALAR_DECLARE_U_ALIGN_UP_POW2(P, T) \
-	api(util) T P##AlignUpPow2(T Value);
+#define SCALAR_DECLARE_U_RAISE_TO_POW2(P, T) \
+	api(util) T P##RaiseToPow2(T Value);
 
 #define SCALAR_SIGNED(N, Def)     \
 	Def(N, Shh, signed char)      \
@@ -31,7 +31,7 @@
 	Def(N, Ull, unsigned long long)
 
 #define SCALAR_OPS(Def)                                                \
-	SCALAR_UNSIGNED(U_LOG2, Def) SCALAR_UNSIGNED(U_ALIGN_UP_POW2, Def)
+	SCALAR_UNSIGNED(U_LOG2, Def) SCALAR_UNSIGNED(U_RAISE_TO_POW2, Def)
 
 #define SCALAR_DECLARE(N, P, T) MAC_CAT2(SCALAR_DECLARE_, N)(P, T)
 #define SCALAR_DEFINE(N, P, T)	MAC_CAT2(SCALAR_DEFINE_, N)(P, T)

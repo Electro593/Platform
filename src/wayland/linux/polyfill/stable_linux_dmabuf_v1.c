@@ -13,6 +13,7 @@
 #include <os/linux.h>
 #include <platform/linux/drm.h>
 #include <shared.h>
+#include <util/basic.h>
 #include <util/memory.h>
 #include <util/set.h>
 #include <wayland/polyfill/stable_linux_dmabuf_v1.h>
@@ -60,7 +61,7 @@ HandleLegacyFormatsDone(wl_callback * nonnull This, unused wl_uint Data)
 		Tracker->LegacyFormatTable[I++] = It;
 
 	LinuxMProtect(
-		Tracker->LegacyFormatTable,
+		AssertNonnull(Tracker->LegacyFormatTable),
 		Tracker->LegacyFormatTableSize,
 		LINUX_PROT_READ
 	);

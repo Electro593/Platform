@@ -89,16 +89,6 @@ typedef s64 (*func_Win32_WindowCallback)(
 	s64			   LParam
 );
 
-typedef enum windows_page {
-	WINDOWS_PAGE_READWRITE = 0x04,
-} windows_page;
-
-typedef enum windows_mem {
-	WINDOWS_MEM_COMMIT	= 0x1000,
-	WINDOWS_MEM_RESERVE = 0x2000,
-	WINDOWS_MEM_RELEASE = 0x8000,
-} windows_mem;
-
 #define WS_OVERLAPPED  0x00000000
 #define WS_MAXIMIZEBOX 0x00010000
 #define WS_MINIMIZEBOX 0x00020000
@@ -1131,11 +1121,12 @@ typedef struct windows_find_data_a {
 
 WINDOWS_DECLARE_HANDLE(windows_hinstance);
 
-typedef void		 windows_void;
+typedef void		 windows_void, *windows_pvoid, *windows_lpvoid;
 typedef s32			 windows_bool;
-typedef u32			 windows_dword, *windows_lpdword;
-typedef uptr		 windows_ulong_ptr, windows_size_t;
-typedef void		*windows_pvoid, *windows_lpvoid;
+typedef u16			 windows_word;
+typedef u32			 windows_ulong, windows_dword, *windows_lpdword;
+typedef u64			 windows_dword64;
+typedef uptr		 windows_ulong_ptr, windows_dword_ptr, windows_size;
 typedef const char	*windows_lpcstr;
 typedef const wchar *windows_lpcwstr;
 typedef wchar		*windows_lpwch, *windows_lpwstr;
@@ -1145,19 +1136,76 @@ typedef s32 (*windows_farproc)();
 typedef windows_hinstance windows_hmodule;
 typedef windows_pvoid	  windows_handle;
 
-typedef enum windows_create_thread_flags : windows_dword {
+typedef enum : windows_dword {
 	WINDOWS_CREATE_SUSPENDED				  = 0x00000004,
 	WINDOWS_STACK_SIZE_PARAM_IS_A_RESERVATION = 0x00010000,
 } windows_create_thread_flags;
 
-typedef enum windows_dll_entry_reason : windows_dword {
+typedef enum : windows_dword {
 	WINDOWS_DLL_PROCESS_DETACH = 0,
 	WINDOWS_DLL_PROCESS_ATTACH = 1,
 	WINDOWS_DLL_THREAD_ATTACH  = 2,
 	WINDOWS_DLL_THREAD_DETACH  = 3,
 } windows_dll_entry_reason;
 
-typedef enum windows_wait : windows_dword {
+typedef enum : windows_ulong {
+	WINDOWS_PAGE_NOACCESS				= 0x00000001,
+	WINDOWS_PAGE_READONLY				= 0x00000002,
+	WINDOWS_PAGE_READWRITE				= 0x00000004,
+	WINDOWS_PAGE_WRITECOPY				= 0x00000008,
+	WINDOWS_PAGE_EXECUTE				= 0x00000010,
+	WINDOWS_PAGE_EXECUTE_READ			= 0x00000020,
+	WINDOWS_PAGE_EXECUTE_READWRITE		= 0x00000040,
+	WINDOWS_PAGE_EXECUTE_WRITECOPY		= 0x00000080,
+	WINDOWS_PAGE_GUARD					= 0x00000100,
+	WINDOWS_PAGE_NOCACHE				= 0x00000200,
+	WINDOWS_PAGE_WRITECOMBINE			= 0x00000400,
+	WINDOWS_PAGE_ENCLAVE_DECOMMIT		= 0x10000000,
+	WINDOWS_PAGE_ENCLAVE_UNVALIDATED	= 0x20000000,
+	WINDOWS_PAGE_TARGETS_INVALID		= 0x40000000,
+	WINDOWS_PAGE_TARGETS_NO_UPDATE		= WINDOWS_PAGE_TARGETS_INVALID,
+	WINDOWS_PAGE_ENCLAVE_THREAD_CONTROL = 0x80000000,
+} windows_page_protection;
+
+typedef enum : windows_dword64 {
+	WINDOWS_MEM_EXTENDED_PARAMETER_INVALID_TYPE = 0,
+	WINDOWS_MEM_EXTENDED_PARAMETER_ADDRESS_REQUIREMENTS,
+	WINDOWS_MEM_EXTENDED_PARAMETER_NUMA_NODE,
+	WINDOWS_MEM_EXTENDED_PARAMETER_PARTITION_HANDLE,
+	WINDOWS_MEM_EXTENDED_PARAMETER_USER_PHYSICAL_HANDLE,
+	WINDOWS_MEM_EXTENDED_PARAMETER_ATTRIBUTE_FLAGS,
+	WINDOWS_MEM_EXTENDED_PARAMETER_IMAGE_MACHINE,
+	WINDOWS_MEM_EXTENDED_PARAMETER_MAX
+} windows_mem_extended_parameter_type, * windows_pmem_extended_parameter_type;
+
+typedef enum : windows_dword64 {
+	WINDOWS_MEM_EXTENDED_PARAMETER_NONPAGED		  = 0x02,
+	WINDOWS_MEM_EXTENDED_PARAMETER_NONPAGED_LARGE = 0x08,
+	WINDOWS_MEM_EXTENDED_PARAMETER_NONPAGED_HUGE  = 0x10,
+	WINDOWS_MEM_EXTENDED_PARAMETER_EC_CODE		  = 0x40,
+} windows_mem_extended_parameter_attribute_flags;
+
+typedef enum : windows_ulong {
+	WINDOWS_MEM_COMMIT				= 0x00001000,
+	WINDOWS_MEM_RESERVE				= 0x00002000,
+	WINDOWS_MEM_REPLACE_PLACEHOLDER = 0x00004000,
+	WINDOWS_MEM_RESERVE_PLACEHOLDER = 0x00040000,
+	WINDOWS_MEM_RESET				= 0x00080000,
+	WINDOWS_MEM_TOP_DOWN			= 0x00100000,
+	WINDOWS_MEM_PHYSICAL			= 0x00400000,
+	WINDOWS_MEM_RESET_UNDO			= 0x01000000,
+	WINDOWS_MEM_LARGE_PAGES			= 0x20000000,
+	WINDOWS_MEM_64K_PAGES = WINDOWS_MEM_LARGE_PAGES | WINDOWS_MEM_PHYSICAL,
+} windows_virtual_alloc_type;
+
+typedef enum : windows_dword {
+	WINDOWS_MEM_COALESCE_PLACEHOLDERS = 0x00000001,
+	WINDOWS_MEM_PRESERVE_PLACEHOLDER  = 0x00000002,
+	WINDOWS_MEM_DECOMMIT			  = 0x00004000,
+	WINDOWS_MEM_RELEASE				  = 0x00008000,
+} windows_virtual_free_type;
+
+typedef enum : windows_dword {
 	WINDOWS_WAIT_OBJECT_0  = 0x00000000l,
 	WINDOWS_WAIT_ABANDONED = 0x00000080l,
 	WINDOWS_WAIT_TIMEOUT   = 0x00000102l,
@@ -1165,10 +1213,40 @@ typedef enum windows_wait : windows_dword {
 } windows_wait;
 
 typedef struct {
+	windows_mem_extended_parameter_type Type;
+	union {
+		windows_dword64 ULong64;
+		windows_pvoid	Pointer;
+		windows_size	Size;
+		windows_handle	Handle;
+		windows_dword	ULong;
+	};
+} windows_mem_extended_parameter, *windows_pmem_extended_parameter;
+
+typedef struct {
 	windows_dword  Length;
 	windows_lpvoid SecurityDescriptor;
 	windows_bool   InheritHandle;
 } windows_security_attributes, *windows_lpsecurity_attributes;
+
+typedef struct {
+	union {
+		windows_dword OemId;
+		struct {
+			windows_word ProcessorArchitecture;
+			windows_word Reserved;
+		};
+	};
+	windows_dword	  PageSize;
+	windows_lpvoid	  MinimumApplicationAddress;
+	windows_lpvoid	  MaximumApplicationAddress;
+	windows_dword_ptr ActiveProcessorMask;
+	windows_dword	  NumberOfProcessors;
+	windows_dword	  ProcessorType;
+	windows_dword	  AllocationGranularity;
+	windows_word	  ProcessorLevel;
+	windows_word	  ProcessorRevision;
+} windows_system_info, *windows_lpsystem_info;
 
 typedef windows_dword (*windows_lpthread_start_routine)(nullable windows_lpvoid
 															Parameter);
@@ -1177,13 +1255,16 @@ typedef windows_dword (*windows_lpthread_start_routine)(nullable windows_lpvoid
 #define WINDOWS_KERNEL32_IMPORTS(X) \
 	X(CloseHandle,			windows_bool,				nonnull windows_handle Object) \
 	X(CreateMutexW,			nullable windows_handle,	nullable windows_lpsecurity_attributes MutexAttributes, windows_bool InitialOwner, nullable windows_lpcwstr Name) \
-	X(CreateThread,			nullable windows_handle,	nullable windows_lpsecurity_attributes ThreadAttributes, windows_size_t StackSize, nonnull windows_lpthread_start_routine StartAddress, nullable windows_lpvoid Parameter, windows_create_thread_flags CreationFlags, nullable windows_lpdword ThreadIdOut) \
+	X(CreateThread,			nullable windows_handle,	nullable windows_lpsecurity_attributes ThreadAttributes, windows_size StackSize, nonnull windows_lpthread_start_routine StartAddress, nullable windows_lpvoid Parameter, windows_create_thread_flags CreationFlags, nullable windows_lpdword ThreadIdOut) \
 	X(ExitThread,			windows_void,				windows_dword ExitCode) \
 	X(GetCurrentThreadId,	windows_dword) \
 	X(GetExitCodeThread,	windows_bool,				nonnull windows_handle Thread, nonnull windows_lpdword ExitCode) \
 	X(GetProcAddress,		nullable windows_farproc,	nonnull windows_hmodule Module, nonnull windows_lpcstr ProcName) \
+	X(GetSystemInfo,		windows_void,				nonnull windows_lpsystem_info SystemInfo) \
 	X(LoadLibraryW,			nullable windows_hmodule,	nonnull windows_lpcwstr LibFileName) \
 	X(ReleaseMutex,			windows_bool,				nonnull windows_handle Mutex) \
+	X(VirtualAlloc2,		nullable windows_lpvoid,	nullable windows_handle Process, nullable windows_pvoid BaseAddress, windows_size Size, windows_virtual_alloc_type AllocationType, windows_page_protection PageProtection, nullable windows_mem_extended_parameter *ExtendedParameters, windows_ulong ParameterCount) \
+	X(VirtualFree,			windows_bool,				nonnull windows_lpvoid Address, windows_size Size, windows_virtual_free_type FreeType) \
 	X(WaitForSingleObject,	windows_wait,				nonnull windows_handle Handle, windows_dword Milliseconds) \
 
 #define WINDOWS_IMPORTS(X) \
@@ -1242,7 +1323,6 @@ typedef windows_dword (*windows_lpthread_start_routine)(nullable windows_lpvoid
     X(Gdi32,    b32,                  SwapBuffers,               windows_device_context DeviceContext) \
     X(User32,   b32,                  TranslateMessage,          windows_message *Message) \
     X(Kernel32, vptr,                 VirtualAlloc,              vptr Address, u64 Size, u32 AllocationType, u32 Protect) \
-    X(Kernel32, b32,                  VirtualFree,               vptr Address, u64 Size, u32 FreeType) \
     X(User32,   b32,                  WaitMessage,               void) \
     X(Kernel32, s32,                  WideCharToMultiByte,       u32 CodePage, u32 Flags, c16 *Src, s32 SrcLen, c08 *Dest, s32 DestLen, c08 *DefaultChar, b32 *UsedDefaultChar) \
     X(Kernel32, b32,                  WriteConsoleA,             windows_handle Handle, vptr Buffer, u32 Count, u32 *NumWritten, vptr Reserved) \

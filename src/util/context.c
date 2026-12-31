@@ -15,6 +15,7 @@
 #include <util/basic.h>
 #include <util/context.h>
 #include <util/intrin.h>
+#include <util/os/mem.h>
 #include <util/string.h>
 
 static context					G_ContextBase;
@@ -42,9 +43,11 @@ constructor(101) static void
 Init()
 {
 	PushContext(&G_ContextBase);
-	G_Context->Assert		 = HandleDefaultAssert;
-	G_Context->TempAllocator = CreateBumpAllocator(1 * 1024 * 1024, 0);
-	G_Context->Allocator	 = CreateTLSFAllocator(64 * 1024 * 1024, 0);
+	G_Context->Assert = HandleDefaultAssert;
+	G_Context->TempAllocator =
+		CreateGrowableBumpAllocator(GetOsAllocator(), 0, 0);
+	// TODO: Replace with a better allocator
+	G_Context->Allocator = GetOsAllocator();
 }
 
 destructor(101) static void

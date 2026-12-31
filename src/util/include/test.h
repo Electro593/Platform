@@ -64,26 +64,26 @@ typedef struct test_def {
 	};                                                                  \
 	static void Test_##Function##_##Name()
 
-#define DTEST(Function, Name, DataType, ...)                              \
-	static void Test_##Function##_##Name(const DataType * nonnull Data);  \
-	static const DataType TestData_##Function##_##Name[] = {__VA_ARGS__}; \
-	section(test) static const test_def TestDef_##Function##_##Name = {   \
-		.Location	 = CurrentLocation(),                                 \
-		.TestName	 = STR(#Function),                                    \
-		.Description = STR(#Name),                                        \
-		.Before		 = BEFORE_EACH,                                       \
-		.After		 = AFTER_EACH,                                        \
-		.Results =                                                        \
-			(test_result[ARRAY_COUNT(TestData_##Function##_##Name)]) {},  \
-		.Type = TEST_DATA,                                                \
-		.Data = {                                                         \
-			.Test	= (void *) Test_##Function##_##Name,                  \
-			.Data	= &TestData_##Function##_##Name,                      \
-			.Count	= ARRAY_COUNT(TestData_##Function##_##Name),          \
-			.Stride = sizeof(DataType)                                    \
-		}                                                                 \
-	};                                                                    \
-	static void Test_##Function##_##Name(const DataType * nonnull Data)
+#define DTEST(Function, Name, CArray)                                   \
+	static void Test_##Function##_##Name(                               \
+		const typeof(CArray[0]) * nonnull Data                          \
+	);                                                                  \
+	section(test) static const test_def TestDef_##Function##_##Name = { \
+		.Location	 = CurrentLocation(),                               \
+		.TestName	 = STR(#Function),                                  \
+		.Description = STR(#Name),                                      \
+		.Before		 = BEFORE_EACH,                                     \
+		.After		 = AFTER_EACH,                                      \
+		.Results	 = (test_result[ARRAY_COUNT(CArray)]) {},           \
+		.Type		 = TEST_DATA,                                       \
+		.Data		 = {                                                \
+			.Test	= (void *) Test_##Function##_##Name,                \
+			.Data	= CArray,                                           \
+			.Count	= ARRAY_COUNT(CArray),                              \
+			.Stride = sizeof(CArray[0])                                 \
+		}                                                               \
+	};                                                                  \
+	static void Test_##Function##_##Name(const typeof(CArray[0]) * nonnull Data)
 
 #ifndef _DEBUG
 	#include <util/intrin.h>

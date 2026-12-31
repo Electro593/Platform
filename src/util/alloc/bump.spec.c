@@ -9,12 +9,12 @@
 
 #include "bump.h"
 
-#include <os.h>
 #include <shared.h>
 #include <test.h>
 #include <util/alloc.h>
 #include <util/array.h>
 #include <util/basic.h>
+#include <util/os/mem.h>
 
 static thread_local bump_alloc * nonnull G_BumpAlloc;
 static thread_local allocator			 G_Allocator;
@@ -27,7 +27,11 @@ static thread_local allocator			 G_Allocator;
 static void
 BeforeEach()
 {
-	G_Allocator = CreateBumpAllocator(GetPageSize(), 0);
+	G_Allocator = CreateGrowableBumpAllocator(
+		GetOsAllocator(),
+		GetPageSize() - sizeof(bump_alloc),
+		0
+	);
 	G_BumpAlloc = AssertNonnull(G_Allocator.Data);
 }
 
@@ -43,8 +47,10 @@ TEST(BumpAllocProc, TracksReservedAcrossBlocks)
 	Assert(!HasStats || AllocStats(G_Allocator).Reserved == GetPageSize());
 	auto Arr = AllocNew(G_Allocator, 1, GetPageSize());
 	Assert(G_BumpAlloc->Last->Prev == &G_BumpAlloc->FirstBlock);
+	Assert(!HasStats || AllocStats(G_Allocator).Reserved == 2 * GetPageSize());
 	Arr = AllocResize(G_Allocator, Arr, 2, GetPageSize());
 	Assert(G_BumpAlloc->Last->Prev == &G_BumpAlloc->FirstBlock);
+	Assert(!HasStats || AllocStats(G_Allocator).Reserved == 2 * GetPageSize());
 	AllocFree(G_Allocator, Arr);
 	Assert(G_BumpAlloc->Last->Prev == &G_BumpAlloc->FirstBlock);
 	Assert(!HasStats || AllocStats(G_Allocator).Reserved == 2 * GetPageSize());
