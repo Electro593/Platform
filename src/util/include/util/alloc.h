@@ -99,7 +99,7 @@ typedef enum alloc_op : u32 {
 	 * Size and Align are unused. Returns a non-null array on success, or
 	 * nullarr on failure.
 	 */
-	ALLOC_OWNS = 0x0100,
+	ALLOC_OWNS = 0x0080,
 
 	/**
 	 * @brief Query the allocator's capabilities.
@@ -107,7 +107,7 @@ typedef enum alloc_op : u32 {
 	 * Size and Align are unused. Data is the alloc_caps output array. Returns
 	 * nullarr.
 	 */
-	ALLOC_CAPS = 0x0200,
+	ALLOC_CAPS = 0x0100,
 
 	/**
 	 * @brief Query run-time stats about the allocator.
@@ -115,7 +115,7 @@ typedef enum alloc_op : u32 {
 	 * Size and Align are unused. Data is the alloc_stats output array. Returns
 	 * nullarr.
 	 */
-	ALLOC_STATS = 0x0400,
+	ALLOC_STATS = 0x0200,
 
 	/** Available flag space for custom operation flags. */
 	ALLOC_CUSTOM = 0xFFFF0000
@@ -225,15 +225,6 @@ typedef struct allocator {
 	/** The allocator's dispatch procedure. */
 	nullable alloc_Proc Proc;
 } allocator;
-
-/** Metadata for FixedAllocator. */
-typedef struct fixed_alloc {
-	/** The fixed-size backing to allocate from. */
-	array Backing;
-
-	/** A cursor pointer into Backing. */
-	usize Used;
-} fixed_alloc;
 
 /**
  * @brief Queries an allocator's capabilities.
@@ -525,58 +516,5 @@ api(util) void ResetTemp();
 		Name##_;                                                           \
 		Name##_ = nullptr                                                  \
 	)
-
-/**
- * @brief Creates a fixed-size allocator from an array.
- *
- * This allocator is extremely minimal, only supporting a bump-style AllocNew()
- * until it runs out of capacity. This is useful to pass into a composable
- * allocator, to allow it to be backed by a fixed-size array.
- *
- * @param Array The array to use as backing.
- * @param[out] Metadata The allocator's metadata. If null, the metadata will be
- * stored at the top of Array. Must outlive the returned allocator.
- * @result The new allocator.
- */
-api(util) allocator
-CreateFixedAllocator(array Array, fixed_alloc * nullable Metadata);
-
-/**
- * @brief Creates a new bump allocator.
- *
- * @param Backing The backing allocator to request new blocks from.
- * @param InitialCapacity The base capacity of the allocator. Additional
- * capacity will be requested from Backing as needed. If 0, it will default to a
- * reasonable size.
- * @param DefaultAlign The default allocation alignment when not explicitly
- * specified. If 0, it will default to 2 times the operating system's data word
- * alignment.
- * @return The new allocator.
- */
-api(util) allocator CreateBumpAllocator(
-	allocator Backing,
-	usize	  InitialCapacity,
-	usize	  DefaultAlign
-);
-
-/**
- * @brief Creates a new TLSF allocator.
- *
- * Based on the paper at
- * http://www.gii.upv.es/tlsf/files/papers/ecrts04_tlsf.pdf by Masmano et al.
- *
- * @param Backing The backing allocator to request new blocks from.
- * @param InitialCapacity The base capacity of the allocator. Additional
- * capacity will be requested as needed.
- * @param DefaultAlign The default allocation alignment when not explicitly
- * specified. If 0, it will default to 2 times the operating system's data word
- * alignment.
- * @return The new allocator.
- */
-api(util) allocator CreateTlsfAllocator(
-	allocator Backing,
-	usize	  InitialCapacity,
-	usize	  DefaultAlign
-);
 
 /** @} */

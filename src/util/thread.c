@@ -10,6 +10,7 @@
 #include <os.h>
 #include <shared.h>
 #include <util/alloc.h>
+#include <util/alloc/bump.h>
 #include <util/context.h>
 #include <util/memory.h>
 #include <util/os/mem.h>

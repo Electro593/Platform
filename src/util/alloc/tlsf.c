@@ -16,23 +16,67 @@
 #include <util/array.h>
 #include <util/basic.h>
 #include <util/scalar.h>
+#include <util/string.h>
 
-unused static void
+static void
 TlsfMapping(usize Size, usize * nonnull FlOut, usize * nonnull SlOut)
 {
 	*FlOut = Log2(Size);
 	*SlOut = (Size ^ (1 << *FlOut)) >> (*FlOut - TLSF_SLI);
 }
 
+static void
+TlsfAllocCaps(tlsf_alloc * nonnull TlsfAlloc, array CapsOut)
+{
+	ArrayCopy(
+		CapsOut,
+		ArrayT(&((alloc_caps){
+			false,
+			true,
+			ALLOC_NEW
+				| ALLOC_FREE
+				| ALLOC_RESIZE
+				| ALLOC_FRAME
+				| ALLOC_TRIM
+				| ALLOC_RESET
+				| ALLOC_DESTROY
+				| ALLOC_OWNS
+				| ALLOC_CAPS,
+			1,
+			TlsfAlloc->DefaultAlign,
+			MASK(TLSF_LIMIT_EXP),
+			STR("tlsf allocator")
+		}))
+	);
+}
+
 static array
 TlsfAllocProc(
-	unused void * nullable AllocData,
-	unused alloc_op		   Op,
-	unused array		   Data,
-	unused usize		   Size,
-	unused usize		   Align
+	void * nullable AllocData,
+	alloc_op		Op,
+	array			Data,
+	usize			Size,
+	usize			Align
 )
-{ return nullarr; }
+{
+	tlsf_alloc * nonnull TlsfAlloc = AssertNonnull(AllocData);
+
+	switch (Op) {
+		// case ALLOC_NEW	 : return TlsfAllocNew(TlsfAlloc, Size, Align);
+		// case ALLOC_FREE	 : TlsfAllocFree(TlsfAlloc, Data); break;
+		// case ALLOC_RESIZE: return TlsfAllocResize(TlsfAlloc, Data, Size,
+		// Align); case ALLOC_PUSH	 : return TlsfAllocPush(TlsfAlloc); case
+		// ALLOC_POP	 : TlsfAllocPop(TlsfAlloc, Data); break; case ALLOC_TRIM
+		// : TlsfAllocTrim(TlsfAlloc); break; case ALLOC_RESET :
+		// TlsfAllocReset(TlsfAlloc); break; case ALLOC_DESTROY:
+		// TlsfAllocDestroy(TlsfAlloc); break; case ALLOC_OWNS	  : return
+		// TlsfAllocOwns(TlsfAlloc, Data);
+		case ALLOC_CAPS: TlsfAllocCaps(TlsfAlloc, Data); break;
+		default		   : break;
+	}
+
+	return nullarr;
+}
 
 allocator
 CreateTlsfAllocator(

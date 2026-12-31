@@ -12,6 +12,7 @@
 #include <platform.h>
 #include <shared.h>
 #include <util/alloc.h>
+#include <util/alloc/bump.h>
 #include <util/basic.h>
 #include <util/context.h>
 #include <util/intrin.h>

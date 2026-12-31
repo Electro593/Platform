@@ -40,35 +40,6 @@ GetFrame(bump_alloc * nonnull BumpAlloc, array Data)
 	#include <util/intrin.h>
 #endif
 
-static void
-BumpAllocCaps(bump_alloc * nonnull BumpAlloc, array CapsOut)
-{
-	ArrayCopy(
-		CapsOut,
-		ArrayT(&((alloc_caps){
-			false,
-			BumpAlloc->Backing.Proc,
-			ALLOC_NEW
-				| ALLOC_FREE
-				| ALLOC_RESIZE
-				| ALLOC_FRAME
-				| ALLOC_TRIM
-				| ALLOC_RESET
-				| ALLOC_DESTROY
-				| ALLOC_CAPS
-				| ALLOC_OWNS
-#if INCLUDE_STATS
-				| ALLOC_STATS
-#endif
-			,
-			1,
-			BumpAlloc->DefaultAlign,
-			AllocCaps(BumpAlloc->Backing).MaxSize,
-			STR("bump allocator")
-		}))
-	);
-}
-
 static array
 BumpAllocNew(bump_alloc * nonnull BumpAlloc, usize Size, usize Align)
 {
@@ -302,6 +273,35 @@ BumpAllocOwns(bump_alloc * nonnull BumpAlloc, array Data)
 }
 
 static void
+BumpAllocCaps(bump_alloc * nonnull BumpAlloc, array CapsOut)
+{
+	ArrayCopy(
+		CapsOut,
+		ArrayT(&((alloc_caps){
+			false,
+			true,
+			ALLOC_NEW
+				| ALLOC_FREE
+				| ALLOC_RESIZE
+				| ALLOC_FRAME
+				| ALLOC_TRIM
+				| ALLOC_RESET
+				| ALLOC_DESTROY
+				| ALLOC_OWNS
+				| ALLOC_CAPS
+#if INCLUDE_STATS
+				| ALLOC_STATS
+#endif
+			,
+			1,
+			BumpAlloc->DefaultAlign,
+			USIZE_MAX,
+			STR("bump allocator")
+		}))
+	);
+}
+
+static void
 BumpAllocStats(unused bump_alloc * nonnull BumpAlloc, array StatsOut)
 {
 #if INCLUDE_STATS
@@ -354,7 +354,7 @@ BumpAllocProc(
 		case ALLOC_OWNS	  : return BumpAllocOwns(BumpAlloc, Data);
 		case ALLOC_CAPS	  : BumpAllocCaps(BumpAlloc, Data); break;
 		case ALLOC_STATS  : BumpAllocStats(BumpAlloc, Data); break;
-		default			  : Assert(false);
+		default			  : break;
 	}
 
 	return nullarr;

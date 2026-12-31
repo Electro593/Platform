@@ -10,6 +10,9 @@
 #include <shared.h>
 #include <test.h>
 #include <util/alloc.h>
+#include <util/alloc/bump.h>
+#include <util/alloc/fixed.h>
+#include <util/alloc/tlsf.h>
 #include <util/array.h>
 #include <util/basic.h>
 #include <util/context.h>
@@ -542,7 +545,7 @@ typedef struct alloc_entry {
 	array				Data;
 } alloc_entry;
 
-allocator G_AllocCases[3];
+allocator G_AllocCases[4];
 
 u08 G_FixedBacking[64 * 1024];
 
@@ -557,6 +560,7 @@ InitAllocators()
 		nullptr
 	);
 	G_AllocCases[2] = CreateBumpAllocator(OsAlloc, 0, 0);
+	G_AllocCases[3] = CreateTlsfAllocator(OsAlloc, 0, 0);
 }
 
 static void

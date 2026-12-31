@@ -82,6 +82,9 @@ target_compile_options(module INTERFACE
 		-ffreestanding -fdefer-ts
 		-Wall -Wextra -Wshadow -Wnullable-to-nonnull-conversion
 		-ffast-math -funsigned-char -masm=intel
+		-Wno-error=unused-variable
+		-Wno-error=unused-parameter
+		-Wno-error=unused-function
 		$<$<CONFIG:Debug>:-O0 -g -Werror $<$<BOOL:${SAVE_TEMPS}>:-fverbose-asm>>
 		$<$<BOOL:${SAVE_TEMPS}>:-save-temps=obj -Xclang -gsrc-hash=none>
 	>

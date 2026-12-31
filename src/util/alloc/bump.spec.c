@@ -12,6 +12,7 @@
 #include <shared.h>
 #include <test.h>
 #include <util/alloc.h>
+#include <util/alloc/bump.h>
 #include <util/array.h>
 #include <util/basic.h>
 #include <util/os/mem.h>
