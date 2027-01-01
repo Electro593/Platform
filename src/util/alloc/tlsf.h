@@ -11,24 +11,25 @@
 
 #include <shared.h>
 #include <util/alloc.h>
-#include <util/array.h>
+
+#pragma clang assume_nonnull begin
 
 #ifndef TLSF_CONFIG
-	#define TLSF_SLI	   5
-	#define TLSF_ALIGN_EXP 4
+	#define TLSF_SLI_EXP   5
 	#define TLSF_LIMIT_EXP 48
 #endif
 
-static_assert(TLSF_ALIGN_EXP > 2);
-static_assert(TLSF_ALIGN_EXP < TLSF_LIMIT_EXP);
-static_assert(TLSF_LIMIT_EXP + TLSF_SLI < SIZE_BITS);
+#define TLSF_MBS_EXP   (SIZE_EXP + 2)
+#define TLSF_ALIGN_EXP (SIZE_EXP + 1)
 
-#define TLSF_FL_LEN (TLSF_LIMIT_EXP - TLSF_ALIGN_EXP)
-#define TLSF_SL_LEN ((usize) 1 << (TLSF_SLI + TLSF_ALIGN_EXP))
+#define TLSF_FLI   (TLSF_LIMIT_EXP - TLSF_ALIGN_EXP)
+#define TLSF_SLI   ((usize) 1 << TLSF_SLI_EXP)
+#define TLSF_MBS   ((usize) 1 << TLSF_MBS_EXP)
+#define TLSF_ALIGN (2 * alignof(void *))
 
-#define TLSF_META_FREE 1
-#define TLSF_META_LAST 2
-#define TLSF_META_SIZE (USIZE_MAX << SIZE_EXP)
+#define TLSF_META_FREE ((usize) 1)
+#define TLSF_META_POOL ((usize) 2)
+#define TLSF_META_SIZE (USIZE_MAX << 2)
 
 typedef struct tlsf_block_header tlsf_block_header;
 typedef struct tlsf_free_block	 tlsf_free_block;
@@ -37,33 +38,38 @@ typedef struct tlsf_alloc		 tlsf_alloc;
 
 struct tlsf_block_header {
 	usize Meta;
-
-	tlsf_block_header * nullable PrevPhys;
 };
 
 struct tlsf_free_block {
+	tlsf_block_header * nullable PrevPhys;
+	
 	tlsf_block_header Header;
-
+	
 	tlsf_free_block * nullable Next;
 	tlsf_free_block * nullable Prev;
 };
+
+static_assert(TLSF_MBS_EXP < TLSF_LIMIT_EXP);
+static_assert(TLSF_FLI < SIZE_BITS);
+static_assert(TLSF_SLI < SIZE_BITS);
+static_assert(TLSF_ALIGN == (usize) 1 << TLSF_ALIGN_EXP);
 
 struct tlsf_pool {
 	tlsf_block_header Sentinel;
 
 	tlsf_pool * nullable Next;
-
-	array Data;
 };
 
 struct tlsf_alloc {
 	tlsf_pool Pool;
 
 	allocator Backing;
-	usize	  DefaultAlign;
+	usize	  PoolCapacity;
 
 	usize FlBitmap;
-	usize SlBitmaps[TLSF_FL_LEN];
+	usize SlBitmaps[TLSF_FLI];
 
-	tlsf_block_header * nullable SlBlocks[TLSF_FL_LEN][TLSF_SL_LEN];
+	tlsf_free_block * nullable Blocks[TLSF_FLI][TLSF_SLI];
 };
+
+#pragma clang assume_nonnull end

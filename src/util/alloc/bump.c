@@ -43,11 +43,10 @@ GetFrame(bump_alloc * nonnull BumpAlloc, array Data)
 static array
 BumpAllocNew(bump_alloc * nonnull BumpAlloc, usize Size, usize Align)
 {
+	if (!Align) Align = BumpAlloc->DefaultAlign;
+
 	auto  Block		= BumpAlloc->Last;
 	usize BlockData = (usize) Block->Data;
-
-	if (Align) Align = RaiseToPow2(Align);
-	else Align = BumpAlloc->DefaultAlign;
 
 	array Result =
 		LArray(Size, (void *) ALIGN_UP(BlockData + Block->Used, Align));
@@ -367,8 +366,7 @@ CreateBumpAllocator(
 	usize	  DefaultAlign
 )
 {
-	if (!DefaultAlign) DefaultAlign = 2 * alignof(void *);
-	else DefaultAlign = RaiseToPow2(DefaultAlign);
+	DefaultAlign = RaiseToPow2(MAX(DefaultAlign, 2 * alignof(void *)));
 	if (!InitialCapacity) InitialCapacity = 64 * 1024;
 
 	bump_alloc * nullable BumpAlloc;

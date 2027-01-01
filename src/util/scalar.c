@@ -10,7 +10,6 @@
 #include <shared.h>
 #include <util/basic.h>
 #include <util/intrin.h>
-#include <util/internal/scalar.h>
 #include <util/scalar.h>
 
 // clang-format off
@@ -129,17 +128,10 @@ R32_Exponent(r32 N)
 }
 
 // TODO make defines for these (like with the vectors)
-r32
-R32_Max(r32 A, r32 B)
-{ return (A < B) ? B : A; }
-
-r32
-R32_Min(r32 A, r32 B)
-{ return (A < B) ? A : B; }
 
 r32
 R32_Median(r32 A, r32 B, r32 C)
-{ return R32_Max(R32_Min(A, B), R32_Min(R32_Max(A, B), C)); }
+{ return Max(Min(A, B), Min(Max(A, B), C)); }
 
 r32
 R32_Lerp(r32 S, r32 E, r32 t)
@@ -362,28 +354,12 @@ S32_Clamp(s32 N, s32 S, s32 E)
 }
 
 u08
-U08_Max(u08 A, u08 B)
-{ return (A < B) ? B : A; }
-
-u08
-U08_Min(u08 A, u08 B)
-{ return (A < B) ? A : B; }
-
-u08
 U08_Median(u08 A, u08 B, u08 C)
-{ return U08_Max(U08_Min(A, B), U08_Min(U08_Max(A, B), C)); }
+{ return Max(Min(A, B), Min(Max(A, B), C)); }
 
 u08
 U08_Lerp(u08 A, u08 B, r32 T)
 { return A + (u08) (T * ((r32) B - A)); }
-
-u32
-U32_Max(u32 A, u32 B)
-{ return (A > B) ? A : B; }
-
-u32
-U32_Min(u32 A, u32 B)
-{ return (A < B) ? A : B; }
 
 u32
 U32_Abs(u32 N)
@@ -460,20 +436,3 @@ R32_RandRange(random *Random, r32 Min, r32 Max)
 	Assert(Min < Max);
 	return R32_Random(Random) * (Max - Min) + Min;
 }
-
-#define SCALAR_DEFINE_U_LOG2(P, T)          \
-	T P##Log2(T Value)                      \
-	{                                       \
-		Assert(Value > 0);                  \
-		return IntrinBitScanReverse(Value); \
-	}
-
-#define SCALAR_DEFINE_U_RAISE_TO_POW2(P, T) \
-	T P##RaiseToPow2(T Value)               \
-	{                                       \
-		if (Value <= 1) return 1;           \
-		Value = P##Log2(Value - 1) + 1;     \
-		return (T) 1 << Value;              \
-	}
-
-SCALAR_OPS(SCALAR_DEFINE)

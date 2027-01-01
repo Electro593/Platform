@@ -275,9 +275,15 @@ typedef enum atomic_fence {
 
 #define IntrinBreakpoint __builtin_debugtrap
 
-#define IntrinBitScanReverse(Value)                   \
-	(sizeof(Value) == 8 ? 63 - __builtin_clzll(Value) \
-						: 31 - __builtin_clz(Value))
+#define IntrinCountTrailingZeroes(Value, ...)       \
+	__builtin_ctzg(Value __VA_OPT__(, __VA_ARGS__))
+#define IntrinCountLeadingZeroes(Value, ...)        \
+	__builtin_clzg(Value __VA_OPT__(, __VA_ARGS__))
+
+#define IntrinBitScanForward(Value, ...)          \
+	IntrinCountTrailingZeroes(Value, __VA_ARGS__)
+#define IntrinBitScanReverse(Value, ...)                                   \
+	(sizeof(Value) * 8 - 1 - IntrinCountLeadingZeroes(Value, __VA_ARGS__))
 
 api(util) void * nonnull memset(void * nonnull Dest, s32 Byte, usize Size);
 api(util) void * nonnull

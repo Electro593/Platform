@@ -145,8 +145,8 @@ typedef struct alloc_caps {
 	usize Granularity;
 
 	/**
-	 * The default power-of-two alignment when left unspecified. Must not be
-	 * zero.
+	 * The default power-of-two alignment when left unspecified. Must be at
+	 * least twice the alignment of a pointer.
 	 */
 	usize DefaultAlign;
 

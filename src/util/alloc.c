@@ -38,6 +38,7 @@ AllocNew(allocator Allocator, usize Size, usize Align)
 	if (!Allocator.Proc) return nullarr;
 	if (!Size) return nullarr;
 	if (Size > AllocCaps(Allocator).MaxSize) return nullarr;
+	Align = RaiseToPow2(Align);
 	return Allocator.Proc(Allocator.Data, ALLOC_NEW, nullarr, Size, Align);
 }
 
@@ -51,6 +52,7 @@ AllocResize(allocator Allocator, array Data, usize Size, usize Align)
 		return nullarr;
 	}
 
+	Align	  = RaiseToPow2(Align);
 	array New = Allocator.Proc(Allocator.Data, ALLOC_RESIZE, Data, Size, Align);
 	if (New.Data) return New;
 
@@ -196,10 +198,11 @@ AllocateFromBacking(
 	Assert(MetaOut);
 	*MetaOut = nullptr;
 
-	usize ReqSize	  = ALIGN_UP(Size + MetaSize, MetaAlign);
+	usize ReqSize	  = ALIGN_UP(Size, MetaAlign) + MetaSize;
 	usize Granularity = AllocCaps(Backing).Granularity;
 	usize DataSize	  = (ReqSize + Granularity - 1) / Granularity * Granularity;
 	DataSize		  = MIN(DataSize, AllocCaps(Backing).MaxSize);
+	DataSize		  = ALIGN_DOWN(DataSize - MetaSize, MetaAlign) + MetaSize;
 	if (DataSize < ReqSize) return nullarr;
 
 	array Data = AllocNew(Backing, DataSize, MAX(Align, MetaAlign));

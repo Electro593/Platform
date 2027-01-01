@@ -319,7 +319,7 @@ TEST(Alloc, CallsAllocNew)
 	G_TestAlloc.New = true;
 	auto Result		= Alloc(G_Size);
 	Assert(G_TestAlloc.NewCount--);
-	AssertAllocState(nullarr, G_Size, 0, Result);
+	AssertAllocState(nullarr, G_Size, 1, Result);
 }
 
 TEST(AllocAligned, CallsAllocNewWithAlign)
@@ -359,7 +359,7 @@ TEST(Realloc, CallsAllocResize)
 	auto Data		   = G_Data;
 	auto Result		   = Realloc(&Data, G_Size);
 	Assert(G_TestAlloc.ResizeCount--);
-	AssertAllocState(G_Data, G_Size, 0, Data);
+	AssertAllocState(G_Data, G_Size, 1, Data);
 	Assert(Result);
 	G_TestAlloc.Resize = false;
 	Assert(!Realloc(&Data, G_Size));
@@ -422,7 +422,7 @@ TEST(AllocTemp, CallsTempNew)
 	G_TestAlloc.New = true;
 	auto Result		= AllocTemp(G_Size);
 	Assert(G_TestAlloc.NewCount--);
-	AssertAllocState(nullarr, G_Size, 0, Result);
+	AssertAllocState(nullarr, G_Size, 1, Result);
 }
 
 TEST(AllocTempAligned, CallsTempNewWithAlign)

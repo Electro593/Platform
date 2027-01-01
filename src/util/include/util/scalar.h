@@ -128,8 +128,6 @@ api(util) r32 R32_Abs(r32 N);
 api(util) r32 R32_Sign(r32 N);
 api(util) r32 R32_Round(r32 N);
 api(util) s32 R32_Exponent(r32 N);
-api(util) r32 R32_Max(r32 A, r32 B);
-api(util) r32 R32_Min(r32 A, r32 B);
 api(util) r32 R32_Median(r32 A, r32 B, r32 C);
 api(util) r32 R32_Lerp(r32 S, r32 E, r32 t);
 api(util) r32 R32_Remainder(r32 Dividend, r32 Divisor);
@@ -147,13 +145,9 @@ api(util) u32 R32_SolveCubic(r32 C3, r32 C2, r32 C1, r32 C0, r32 *Roots);
 api(util) s32 S32_Sign(s32 N);
 api(util) s32 S32_Abs(s32 N);
 api(util) s32 S32_Clamp(s32 N, s32 S, s32 E);
-api(util) u08 U08_Max(u08 A, u08 B);
-api(util) u08 U08_Min(u08 A, u08 B);
 api(util) u08 U08_Median(u08 A, u08 B, u08 C);
 api(util) u08 U08_Lerp(u08 A, u08 B, r32 T);
 api(util) u32 U32_Abs(u32 N);
-api(util) u32 U32_Min(u32 A, u32 B);
-api(util) u32 U32_Max(u32 A, u32 B);
 api(util) u32 U32_RoundUpPow2(u32 N);
 api(util) random Rand_Init(u32 Seed);
 api(util) u32 Rand_Next(random *Random);
@@ -161,5 +155,8 @@ api(util) s32 S32_RandRange(random *Random, s32 Min, s32 Max);
 api(util) r32 R32_Random(random *Random);
 api(util) r32 R32_RandRange(random *Random, r32 Min, r32 Max);
 
-#define Log2(Value)		   SCALAR_GENERIC_U1(Log2, Value)
-#define RaiseToPow2(Value) SCALAR_GENERIC_U1(RaiseToPow2, Value)
+#define Min(A, B)	SCALAR_GENERIC_2_(SCALAR_ALL_, Min, A, B)
+#define Max(A, B)	SCALAR_GENERIC_2_(SCALAR_ALL_, Max, A, B)
+#define Log2(Value) SCALAR_GENERIC_1_(SCALAR_UNSIGNED_, Log2, Value)
+#define RaiseToPow2(Value)                                  \
+	SCALAR_GENERIC_1_(SCALAR_UNSIGNED_, RaiseToPow2, Value)
